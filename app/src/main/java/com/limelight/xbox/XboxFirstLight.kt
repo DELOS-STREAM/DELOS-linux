@@ -93,7 +93,7 @@ internal class XboxReport(val name: String, val settings: XboxStreamSettings) {
         failure?.let { add("Failed step: ${it.step}, HTTP ${it.status ?: "none"}, code ${it.code ?: "none"} (${it.failure})") }
         add("Test: $name, identity ${settings.identity.os}, offer ${settings.offer.name}")
         add("Session: ${counted(states, " → ")}")
-        region?.let { add("Region: ${XboxLog.code(it.name) ?: "?"}${if (it.default) ", the service's default" else ", chosen"}${XboxRegions.chosen?.takeIf { name -> name != it.name }?.let { ", because the chosen one refused" }.orEmpty()}") }
+        region?.let { add("Region: ${XboxLog.code(it.name) ?: "?"}${if (it.default) ", the service's default" else ", chosen"}") }
         startMs?.let { add("Start: ready after ${it / 1000} s, ${queueMs / 1000} s of it in the queue") }
         if (links.isNotEmpty()) add("Connection: ${links.joinToString(" → ")}")
         answer.forEach { add("Answer: $it") }

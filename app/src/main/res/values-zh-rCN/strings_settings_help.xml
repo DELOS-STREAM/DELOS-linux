@@ -52,13 +52,13 @@
     <string name="help_checkbox_gamepad_touchpad_as_mouse">始终将手柄触控板转换为电脑鼠标移动。关闭后，若电脑和游戏支持，将发送原生触控板输入。</string>
     <string name="help_checkbox_gamepad_motion_sensors">将外接手柄的陀螺仪和加速度计数据发送到电脑。需要系统可读取的手柄传感器。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。</string>
     <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。</string>
-    <string name="help_checkbox_gamepad_motion_fallback">当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可向电脑提供体感输入，电脑可能会识别为PlayStation手柄。</string>
+    <string name="help_checkbox_gamepad_motion_fallback">当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可提供体感输入，游戏可能会识别为PlayStation手柄。</string>
     <string name="help_checkbox_force_device_motion">即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。请同时开启“设备内置陀螺仪”。适合想通过移动掌机而非手柄来瞄准时使用。</string>
     <string name="help_seekbar_gyro_smoothing">过滤传感器的细小抖动，让陀螺仪瞄准更稳定。值为0时关闭平滑。值越高，慢速移动越稳，但会增加一些延迟；快速甩动仍保持灵敏。设置在下次串流时生效；串流菜单中的“更多”可实时更改。</string>
     <string name="help_checkbox_enable_joyconfix">为按键缺失或映射错误的Joy-Con应用兼容性修复。如果你的Joy-Con已能正确报告按键，请保持关闭。</string>
     <string name="help_checkbox_gamepad_enable_battery_report">向电脑报告已连接手柄的电量。部分设备在读取电量时会短暂中断触控或鼠标输入；如果发现输入周期性卡顿，请关闭此项。</string>
     <string name="help_checkbox_enable_rumble">将游戏请求的震动传递给兼容的手柄。可用效果取决于手柄及其连接方式和驱动。这与在 DELOS 菜单中导航时的振动无关。</string>
-    <string name="help_list_rumble_feel">更改电脑游戏震动的播放方式，不影响菜单导航时的振动。此处的选择从下次串流开始生效；在串流菜单中可以即时比较各预设。</string>
+    <string name="help_list_rumble_feel">更改游戏震动的播放方式，不影响菜单导航时的振动。此处的选择从下次串流开始生效；在串流菜单中可以即时比较各预设。</string>
     <string name="help_checkbox_vibrate_fallback">当连接的手柄无法震动时，通过本设备的振动马达播放游戏震动。需要内置振动马达；它不会为手柄增加震动硬件。</string>
     <string name="help_checkbox_enable_device_rumble">即使连接的手柄也能震动，仍通过本设备的振动马达播放游戏震动。使用USB手柄驱动时此选项无效。</string>
     <string name="help_seekbar_vibrate_fallback_strength">调整本设备播放游戏震动的强度，不影响界面触感反馈。需要支持振幅控制的振动马达；不支持的设备无法呈现不同强度。</string>
@@ -88,7 +88,7 @@
     <string name="help_checkbox_enable_sticky_modifier_key_virtual_keyboard">点按 Shift、Ctrl、Alt 等屏幕修饰键后保持其激活。这样可以逐个按键输入快捷键，而不必同时按住多个虚拟按键。</string>
     <string name="help_checkbox_disable_warnings">隐藏串流画面上的连接质量警告。这不会解决网络问题，也不会隐藏统计信息面板；排查问题时请保留警告。</string>
     <string name="help_checkbox_remember_zoom_pan">在之后的会话中恢复串流的缩放和画面位置。关闭时，当前串流结束后会丢弃缩放和平移调整。</string>
-    <string name="help_checkbox_enable_pip">使用其他 Android 应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要控制电脑，请返回完整串流。</string>
+    <string name="help_checkbox_enable_pip">使用其他 Android 应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要进行操作，请返回完整串流。</string>
     <string name="help_checkbox_window_fullscreen">DELOS 以全屏方式打开，而不是在窗口中打开。随时可按 F11 在全屏和窗口之间切换。</string>
     <string name="help_checkbox_show_onscreen_controls">在画面上显示虚拟手柄，用于触控游玩。游玩时也可以通过串流菜单显示或隐藏这些按键。</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">连接实体手柄时自动隐藏虚拟手柄。该手柄断开后，触控按键会重新出现。</string>
@@ -114,7 +114,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">设置多点触控游戏输入的垂直灵敏度。数值越高，同样的手指移动产生的垂直移动或转向越大；数值越低，控制越精细。</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">设置触屏触控板模式和自定义虚拟触控板的水平指针速度。调高可用更短的滑动划过桌面；调低可更精确地定位。</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">设置触屏触控板模式和自定义虚拟触控板的垂直指针速度。调高可加快上下移动；调低可更精确地定位。</string>
-    <string name="help_checkbox_enable_perf_overlay">显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。</string>
+    <string name="help_checkbox_enable_perf_overlay">显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、发送前的处理时间（如已知），以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。</string>
     <string name="help_checkbox_enable_perf_overlay_lite">在顶部中央用一行精简统计信息代替完整面板。选择此项可露出更多游戏画面。串流菜单的浮层页面可在完整统计信息和紧凑统计信息之间切换。</string>
     <string name="help_seekbar_stats_size">将完整统计面板和紧凑行显示得更小或更大，范围 80 到 120 %%。越大越易读，越小露出的游戏画面越多。串流时可在串流菜单的浮层页面中更改。</string>
     <string name="help_video_format">选择电脑压缩视频所用的编解码器。电脑的编码器和此设备的解码器都必须支持。较新的编解码器可节省带宽，但兼容性和解码开销因设备而异。</string>
@@ -159,7 +159,7 @@
     <string name="help_list_audio_config_51">向电脑请求六个音频声道。播放链路完整支持 5.1 时选择；若有声道缺失，请使用立体声。</string>
     <string name="help_list_audio_config_71">向电脑请求八个音频声道。播放链路完整支持 7.1 时选择；若有声道缺失，请使用立体声。</string>
     <string name="help_list_audio_config_auto">在串流开始时选择声道：设备的输出或其空间音频能够播放时选择 7.1 或 5.1（HDMI、USB、功放、耳机或扬声器上的空间音频），否则为立体声。</string>
-    <string name="help_list_rumble_feel_original">原样播放游戏震动，与电脑发送的完全一致。</string>
+    <string name="help_list_rumble_feel_original">原样播放游戏震动，与游戏发送的完全一致。</string>
     <string name="help_list_rumble_feel_gentle">柔化并减弱游戏震动，手感更温和。</string>
     <string name="help_list_rumble_feel_kick_only">每次游戏震动先短促强震，再恢复正常强度。</string>
     <string name="help_list_rumble_feel_pulse_25">将游戏震动变为慢速脉冲，手感更深沉。</string>
@@ -219,7 +219,7 @@
     <string name="stream_help_overlay_mode">完整：面板显示在角落。紧凑：顶部中央一行。立即生效并保留。</string>
     <string name="stream_help_overlay_size">将统计显示得更小或更大，范围 80 到 120 %%。立即生效并保留。</string>
     <string name="stream_help_brightness">调节本设备在本次串流中的亮度；之后会恢复系统设置。</string>
-    <string name="stream_help_screen_brightness">立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响 PC 或显示器。</string>
+    <string name="stream_help_screen_brightness">立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响显示器。</string>
     <string name="stream_help_bitrate">无需重新连接即可请求新的视频码率。需要 Vibepollo；电脑端可能限制上限。仅对本次串流有效。</string>
     <string name="stream_help_apply_bitrate">将请求的码率发送给 PC。实际接受的值可能更低。已保存的默认值不变。</string>
     <string name="stream_help_delos_pearl">DELOS 团队自己开发的超分：放大低分辨率串流，或对原生分辨率串流超采样。实时生效并保留。</string>

@@ -91,4 +91,22 @@ class StreamAudioCatchUpTest {
         // Up to 8 ms of jitter, the same every time
         assertEquals(0, replay(30) { it + 8 * abs(sin(it * .977)) }.changed)
     }
+
+    /** The game is not heard before it is seen (LaunchSound). */
+    @Test fun aStartIsSilentBehindItsLoaderAndRisesWithTheOpening() {
+        val hold = com.limelight.binding.audio.LaunchSound.hold()
+        try {
+            val catchUp = StreamAudioCatchUp(48_000, 2)
+            fun loudest() = catchUp.play(ShortArray(480) { 10_000 }, 40f, false).maxOf { it.toInt() }
+            assertEquals(0, loudest())
+            hold.opening(.7f, .36f)
+            repeat(20) { loudest() }
+            assertTrue(loudest() in 1..9_999)
+            hold.full()
+            repeat(20) { loudest() }
+            assertEquals(10_000, loudest())
+        } finally {
+            hold.full()
+        }
+    }
 }

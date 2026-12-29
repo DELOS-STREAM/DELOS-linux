@@ -156,7 +156,7 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                     if (f > 0f && f < 1f) {
                         val r = 100f * k * (.5f + 15.5f * f)
                         drawCircle(
-                            Brush.radialGradient(*blockSafeStops(0f to colors.accent, .45f to colors.accent2, .7f to Color.Transparent),
+                            Brush.radialGradient(*blockSafeStops(0f to colors.accent, .45f to colors.gradientEnd, .7f to Color.Transparent),
                                 center = center, radius = r),
                             radius = r, center = center, alpha = 1f - f,
                         )

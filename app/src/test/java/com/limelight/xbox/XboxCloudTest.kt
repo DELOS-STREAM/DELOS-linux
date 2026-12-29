@@ -125,21 +125,35 @@ class XboxCloudTest {
         assertSilent()
     }
 
-    @org.junit.After fun noRegionChosen() { XboxRegions.chosen = null; XboxLeftSessions(store, log, clock) { error("asks nobody") }.starting() }
+    @org.junit.After fun noRegionRefused() { XboxRegions.rested(); XboxLeftSessions(store, log, clock) { error("asks nobody") }.starting() }
 
     @Test fun everyCallOfASessionGoesToTheChosenRegion() {
         states("ReadyToConnect", "Provisioned")
-        XboxRegions.chosen = "Second"
+        store.server = "Second"
         session().use { it.play() }
-        val hosts = service.requests.filter { "/v5/sessions/" in it.url }.map { it.url.substringAfter("//").substringBefore('/') }.toSet()
+        val hosts = service.requests.filter { "/v5/sessions/" in it.url && it.step != "active sessions" }.map { it.url.substringAfter("//").substringBefore('/') }.toSet()
         assertEquals(setOf("second.xboxlive.com"), hosts)
-        XboxRegions.chosen = "Gone"
+        store.server = "Gone"
         assertEquals("a region the login no longer lists", "First", tokens.region(XboxOffering.CLOUD).name)
+    }
+
+    @Test fun aGameOnTheServicesOwnServerIsFoundFromAChosenOne() {
+        store.server = "Second"
+        fun list(vararg paths: String) = FakeService.ok(json("sessions" to paths.map { json("sessionPath" to it) }))
+        service.override = { r, _ -> if (r.step != "active sessions") null else if ("second." in r.url) list("/v5/sessions/cloud/both") else list("/v5/sessions/cloud/both", "/v5/sessions/cloud/there") }
+        assertEquals("each once, each at its own host", listOf("https://second.xboxlive.com/v5/sessions/cloud/both", "https://first.xboxlive.com/v5/sessions/cloud/there"), cloud.active(XboxOffering.CLOUD))
+        service.override = { r, _ -> if (r.step == "active sessions" && "first." in r.url) FakeService.error(500, "Down") else if (r.step == "active sessions") list() else null }
+        assertEquals("the second look keeps no start back", emptyList<String>(), cloud.active(XboxOffering.CLOUD))
+        store.server = null
+        val before = service.count("active sessions")
+        service.override = { r, _ -> if (r.step == "active sessions") list() else null }
+        cloud.active(XboxOffering.CLOUD)
+        assertEquals("Automatic asks once", before + 1, service.count("active sessions"))
     }
 
     @Test fun aRegionThatRefusesGivesWayToTheDefaultForAWhile() {
         states("ReadyToConnect", "Provisioned")
-        XboxRegions.chosen = "Second"
+        store.server = "Second"
         service.override = { r, _ -> if (r.step == "session start" && "second." in r.url) FakeService.error(400, "RegionNotAllowed") else null }
         fun starts() = service.requests.filter { it.step == "session start" }.map { it.url.substringAfter("//").substringBefore('.') }
         session().use { it.play() }
@@ -151,7 +165,7 @@ class XboxCloudTest {
         clock.sleep(XboxRegions.REFUSED_MS)
         assertEquals("Second", tokens.region(XboxOffering.CLOUD).name)
         // The default's own refusal is the start's
-        XboxRegions.chosen = null
+        store.server = null
         service.override = { r, _ -> if (r.step == "session start") FakeService.error(400, "NotEntitled") else null }
         assertEquals("NotEntitled", assertThrows(XboxException::class.java) { session().use { it.play() } }.code)
         assertEquals(4, starts().size)
@@ -202,19 +216,20 @@ class XboxCloudTest {
         service.override = { r, _ -> if (r.step == "session start" || lost && r.step == "active sessions" && service.count("session start") > 1) throw IOException("offline") else null }
         failed {}
         assertNull("nothing for the next start of the app, when it may play somewhere else", store.pendingSession)
-        answer("active sessions" to { if (service.count("session end") > 1) FakeService.ok(json()) else FakeService.ok(json("path" to "v5/sessions/cloud/lost-2")) })
+        answer("active sessions" to { if (service.count("session end") > 1) FakeService.ok(json()) else FakeService.ok(json("a" to json("path" to "v5/sessions/cloud/lost-2", "titleId" to Secrets.TITLE), "b" to json("path" to "v5/sessions/cloud/nameless"))) })
         cloud.endLeft()
+        assertFalse("one without a title may be the TV's", service.requests.any { "nameless" in it.url })
         assertEquals("https://first.xboxlive.com/v5/sessions/cloud/lost-2", service.requests.last { it.step == "session end" }.url)
         val asked = service.count("active sessions")
         cloud.endLeft()
         assertEquals("and then it is over", asked, service.count("active sessions"))
     }
 
-    @Test fun anUnansweredStartIsForgottenAfterMinutesAndByAnotherAccount() {
+    @Test fun anUnansweredStartIsForgottenSoonAndByAnotherAccount() {
         service.override = { r, _ -> if (r.step == "session start") throw IOException("offline") else null }
         failed {}
         answer("active sessions" to { FakeService.ok(json("sessionPath" to "v5/sessions/cloud/later", "titleId" to Secrets.TITLE)) })
-        clock.sleep(6 * 60_000)
+        clock.sleep(40_000)
         cloud.endLeft()
         assertEquals("the same game, on the TV by now", 0, service.count("session end"))
         store.account = "a"
@@ -227,6 +242,7 @@ class XboxCloudTest {
     }
 
     @Test fun aSessionIsEndedWithItsOwnAccountOnly() {
+        assertTrue(tokens.signedIn)
         val now = System.currentTimeMillis()
         fun line(path: String, account: String, at: Long = now) = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/$path $account $at"
         store.pendingSession = listOf(line("hers", "b"), line("mine", "a"), line("unknown", "-"), line("old", "a", now - 25 * 60 * 60_000L)).joinToString("\n")
@@ -237,6 +253,107 @@ class XboxCloudTest {
         cloud.endLeft()
         assertEquals(listOf("unknown", "mine"), service.requests.filter { it.step == "session end" }.map { it.url.substringAfterLast('/') })
         assertNull(store.pendingSession)
+    }
+
+    /** Whose session it was is not known, so the next account's token must not go there. */
+    /** Signed out, or another account in its place, while a game plays: its session is ended with the token it was started with, never with another's. */
+    @Test fun aSessionThatPlaysIsEndedWithItsOwnAccountAfterASignOut() {
+        states("Provisioned")
+        for (another in listOf(false, true)) {
+            val session = session().apply { play() }
+            tokens.signOut()
+            if (another) {
+                val live = { _: XboxRequest -> FakeService.ok(json("Token" to Secrets.XSTS, "DisplayClaims" to json("xui" to listOf(json("uhs" to Secrets.HASH, "gtg" to Secrets.GAMERTAG, "xid" to "2533274899999999"))))) }
+                answer("user token" to live, "web token" to live, "streaming token" to live, "cloud login" to { FakeService.ok(json("gsToken" to "another account's", "offeringSettings" to json("regions" to listOf(json("name" to "First", "baseUri" to "https://first.xboxlive.com/", "isDefault" to true))))) })
+                val signIn = XboxSignIn(service, clock, log)
+                tokens.signIn(signIn.await(signIn.start()))
+                assertEquals("another account's", tokens.streaming(XboxOffering.CLOUD).token)
+            }
+            clock.sleep(XboxSession.KEEPALIVE_MS + 1)
+            session.close()
+            val ends = service.requests.filter { it.step == "session end" }
+            assertEquals("Bearer ${Secrets.GS_TOKEN}xgpuweb", ends.last().headers["Authorization"])
+            assertNull(store.pendingSession)
+            assertNull(session.ended)
+            if (!another) { val signIn = XboxSignIn(service, clock, log); tokens.signIn(signIn.await(signIn.start())) }
+        }
+        assertEquals(2, service.count("session end"))
+        assertSilent()
+    }
+
+    /** A network that is back after minutes: the tries start over instead of sleeping on. */
+    @Test fun aNewReasonStartsTheWaitsOver() {
+        states("Provisioned")
+        answer("session end" to { throw java.io.IOException("offline") })
+        session().apply { play() }.close()
+        val waits = ArrayList<Long>()
+        XboxLeftSessions(store, log, clock) { XboxApi(service, tokens, XboxIdentity.WINDOWS, log, it) }.endInTime { wait ->
+            waits += wait
+            (waits.size == 6).also { if (it) service.override = { _, _ -> null } }
+        }
+        assertEquals("woken in the sixth wait, done at once", listOf(0L, 3_000, 5_000, 10_000, 20_000, 40_000), waits)
+        assertNull(store.pendingSession)
+        answer("session end" to { throw java.io.IOException("offline") })
+        session().apply { play() }.close()
+        waits.clear()
+        XboxLeftSessions(store, log, clock) { XboxApi(service, tokens, XboxIdentity.WINDOWS, log, it) }.endInTime { wait -> waits += wait; waits.size == 6 }
+        assertEquals("then from the start, but for the try just made", listOf(3_000L, 5_000), waits.subList(6, 8))
+    }
+
+    /** The clean-up of an unanswered start may ask for half a minute: a player who starts the next game and leaves again must get away. */
+    @Test fun aStartThatWaitsForAnothersCleanUpCanBeLeft() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val go = java.util.concurrent.CountDownLatch(1)
+        val left = XboxLeftSessions(store, log, clock) { XboxApi(service, tokens, XboxIdentity.WINDOWS, log, it) }
+        tokens.streaming(XboxOffering.CLOUD)
+        left.unanswered(XboxOffering.CLOUD, Secrets.TITLE)
+        answer("active sessions" to { asked.countDown(); go.await(); FakeService.ok(json("results" to emptyList<String>())) })
+        val cleaning = kotlin.concurrent.thread { left.endUnanswered() }
+        asked.await()
+        var failure: XboxFailure? = null
+        val next = kotlin.concurrent.thread { failure = runCatching { session().play() }.exceptionOrNull().let { (it as? XboxException)?.failure } }
+        next.interrupt()
+        next.join(5_000)
+        assertFalse("it still waits", next.isAlive)
+        assertEquals(XboxFailure.CANCELLED, failure)
+        go.countDown()
+        cleaning.join()
+        left.starting()
+    }
+
+    /** B while the console's start is under way: its session is ended all the same, though nobody waits for the answer. */
+    @Test fun aConsoleStartThatWasLeftIsEndedWhenItIsAnswered() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val go = java.util.concurrent.CountDownLatch(1)
+        val over = java.util.concurrent.CountDownLatch(1)
+        val api = XboxApi(service, tokens, XboxIdentity.WINDOWS, log).apply { consoles() }
+        answer("session start" to { asked.countDown(); go.await(); HttpsAnswer(202, json("sessionPath" to "v5/sessions/home/${Secrets.SESSION}").toString()) },
+            "session end" to { over.countDown(); HttpsAnswer(202, "") })
+        var failure: XboxFailure? = null
+        val player = kotlin.concurrent.thread {
+            val session = XboxSession(api, tokens, store, clock, log)
+            failure = runCatching { session.start(XboxTarget.console(Secrets.CONSOLE_ID), "cs-CZ", 60) }.exceptionOrNull().let { (it as? XboxException)?.failure }
+            session.close()
+        }
+        asked.await()
+        player.interrupt()
+        player.join(5_000)
+        assertFalse("the player waits for nothing", player.isAlive)
+        assertEquals(XboxFailure.CANCELLED, failure)
+        assertEquals(0, service.count("session end"))
+        go.countDown()
+        assertTrue(over.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val until = System.nanoTime() + 5_000_000_000
+        while (store.pendingSession != null && System.nanoTime() < until) Thread.sleep(2)
+        assertNull("and forgotten", store.pendingSession)
+    }
+
+    @Test fun aNamelessSessionGoesWithTheSignIn() {
+        val now = System.currentTimeMillis()
+        val hers = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/hers a $now"
+        store.pendingSession = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/unknown - $now\n$hers"
+        tokens.signOut()
+        assertEquals(hers, store.pendingSession)
     }
 
     @Test fun anEndThatWasNotConfirmedIsTriedUntilItIs() {
@@ -272,6 +389,7 @@ class XboxCloudTest {
     }
 
     @Test fun aConsoleStartedMeanwhileDoesNotMakeTheCloudsSessionForgotten() {
+        assertTrue(tokens.signedIn)
         val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c - ${System.currentTimeMillis()}"
         store.pendingSession = crashed
         service.override = { r, _ -> if (r.step == "session end" && "/cloud/" in r.url) throw IOException("offline") else null }
@@ -282,6 +400,7 @@ class XboxCloudTest {
     }
 
     @Test fun aLeftSessionStaysWrittenDownUntilTheServiceConfirms() {
+        assertTrue(tokens.signedIn)
         val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c2 - ${System.currentTimeMillis()}"
         store.pendingSession = "xhome https://first.xboxlive.com/v5/sessions/home/h2\n$crashed\nxgpuwebf2p https://evil.example/x"
         service.override = { r, _ -> if (r.step == "session end" && "/cloud/" in r.url) throw IOException("offline") else null }
@@ -348,6 +467,13 @@ class XboxCloudTest {
     @Test fun theServersOwnAddressIsTriedToo() {
         val (transport, _) = run("a=candidate:1 1 UDP 100 13.105.1.2 1000 typ host", configuration = json("serverDetails" to json("ipV4Address" to "192.0.2.77", "ipV4Port" to 1061)))
         assertTrue(transport.candidates.any { it.address == "192.0.2.77" && it.port == 1061 })
+    }
+
+    @Test fun aConsolesTargetCarriesTheGameItIsToOpen() {
+        val target = XboxTarget.console(Secrets.CONSOLE_ID).copy(open = "9NGAME1")
+        assertEquals(target, XboxTarget.read(target.text))
+        assertEquals("the console alone", Secrets.CONSOLE_ID, target.copy(open = null).text)
+        assertFalse(Secrets.CONSOLE_ID in target.toString() || "9NGAME1" in target.toString())
     }
 
     @Test fun aTargetSurvivesTheIntentAndAConsoleIsItsIdAlone() {

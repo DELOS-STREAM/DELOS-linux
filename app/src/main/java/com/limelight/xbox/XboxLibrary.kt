@@ -73,10 +73,16 @@ internal data class CloudPlayTime(val millis: Long, val lastAt: Long)
 internal enum class CloudReset { DAILY, WEEKLY, MONTHLY }
 
 /** The cloud's hours of the plan. [resets]: null when they never are full again, or the service does not say. */
-internal data class CloudTime(val leftMinutes: Int, val totalMinutes: Int?, val unlimited: Boolean = false, val resets: CloudReset? = null)
+internal data class CloudTime(
+    val leftMinutes: Int, val totalMinutes: Int?, val unlimited: Boolean = false, val resets: CloudReset? = null,
+    val leftSeconds: Int = leftMinutes * 60, /** When Microsoft last changed it, in epoch seconds; null: not said. */ val countedAt: Long? = null,
+) {
+    /** The same hours with [seconds] left. */
+    fun leaving(seconds: Int) = copy(leftMinutes = seconds / 60, leftSeconds = seconds)
+}
 
 /** A cloud session of the account that still runs, on this or another device; [game] is null when the service does not say which one, or it is not in the lists. */
-internal data class CloudRunning(val game: CloudGame?, /** How many run; [XboxLibrary.endRunning] ends them all. */ val sessions: Int = 1)
+internal data class CloudRunning(val game: CloudGame?, /** How many run, 0: none; [XboxLibrary.endRunning] ends them all. */ val sessions: Int = 1)
 
 /** What the account may do in the cloud. [UNKNOWN]: not answered yet, or no connection; it never reads as a missing plan. */
 internal enum class CloudAccess { UNKNOWN, ALLOWED, NO_PLAN, NOT_IN_COUNTRY }
@@ -144,6 +150,11 @@ internal interface XboxLibrary {
     /** The dashboard is on the screen: opens the library, and checks it when the last check is some minutes old. */
     fun shown()
 
+    /** The start screen shows the account: asks for its plan and hours alone, without the catalogue, when they are not known or some minutes old. */
+    fun glance()
+    /** Asks for the plan's hours until Microsoft has counted the last game, at most twice; called for as long as they are on the screen, and never returns. */
+    suspend fun awaitCount() = Unit
+
     /** The player's own wish for a check, whatever the age of the last one. Also the way out of a failed first opening. */
     fun refresh()
 
@@ -174,7 +185,7 @@ internal interface XboxLibrary {
     /** The wait the service expects for game [id] now, in whole minutes; 0: none, or less than a minute; null: not known. */
     suspend fun wait(id: String): Int?
 
-    /** The session that a start would end; null when there is none or that is not known. */
+    /** The sessions that must end before a start, the same game on another device among them; null when the service could not be asked. */
     suspend fun running(): CloudRunning?
 
     /** Ends the sessions [running] told of, which the player agreed to; a start is refused while one runs. False when one could not be ended. */

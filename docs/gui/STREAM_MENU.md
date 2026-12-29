@@ -247,7 +247,7 @@ everything.
 The design is "Console tiles" (prototype B, approved):
 
 1. **Nine glass tiles on PC, eight on PlayStation**, in one row (`StreamMenuRoot`); a touchscreen adds Touch.
-2. The game's name and the A / B hints above the row's left end.
+2. The game's name and the A / B hints above the row's left end; in a game of XBOX's cloud the hours the plan has left over the name.
 3. The **complete help text** of the focused tile under the row.
 4. The pages behind the tiles in a **popover above the tile that opened it**, a caret on its bottom edge pointing at
    that tile.

@@ -17,7 +17,7 @@ import kotlin.math.abs
  *
  * Else Policy.IN_ORDER (Smoothest video, Balanced with FPS limit): every picture in order, a backlog of half a second cut by one.
  */
-internal class RefreshFramePacing(private val newest: Boolean, private val frameIntervalNs: Long) {
+internal class RefreshFramePacing(private val newest: Boolean, var frameIntervalNs: Long) {
     private var gridPresentNs = 0L
     private var gridDeadlineNs = 0L
     private var periodNs = 0L

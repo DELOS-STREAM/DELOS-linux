@@ -17,18 +17,21 @@ internal enum class XboxOffering(val id: String, val loginStep: String, val sess
 }
 
 /** What a session plays: a console of the account ([id]: its id) or a title of the cloud ([id]: its title id). Personal: never logged. */
-internal data class XboxTarget(val offering: XboxOffering, val id: String) {
+internal data class XboxTarget(val offering: XboxOffering, val id: String, /** The product the console is to open once the stream stands. */ val open: String? = null) {
     /** Without the id: it is personal. */
     override fun toString() = offering.id
 
     val cloud: Boolean get() = offering.cloud
 
-    /** As the stream's intent carries it: a console is its id alone. */
-    val text: String get() = if (cloud) "${offering.id} $id" else id
+    /** As the stream's intent carries it: a console is its id alone, or with the game it is to open before it. */
+    val text: String get() = if (cloud) "${offering.id} $id" else if (open != null) "$OPEN $open $id" else id
 
     companion object {
         fun console(id: String) = XboxTarget(XboxOffering.HOME, id)
 
-        fun read(text: String): XboxTarget = XboxOffering.of(text.substringBefore(' ', ""))?.let { XboxTarget(it, text.substringAfter(' ')) } ?: console(text)
+        private const val OPEN = "open"
+
+        fun read(text: String): XboxTarget = if (text.startsWith("$OPEN ") && text.count { it == ' ' } >= 2) text.split(' ', limit = 3).let { (_, product, id) -> console(id).copy(open = product) }
+            else XboxOffering.of(text.substringBefore(' ', ""))?.let { XboxTarget(it, text.substringAfter(' ')) } ?: console(text)
     }
 }

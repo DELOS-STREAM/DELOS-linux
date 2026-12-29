@@ -91,6 +91,8 @@ tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
 // XBOX is in debug builds alone (XBOX_SHIPS): they have its half of the stream window in src/debug, with the transport's binding and the
 // invented consoles of Android's debug sources; every other build has the empty half in src/release.
 val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
+    // The filter below is no input by itself
+    inputs.file(buildFile)
     from("../app/src/debug/java") {
         include("com/limelight/xbox/NativeXboxTransport.kt", "com/limelight/xbox/XboxLibraryFake.kt", "com/limelight/shell/XboxFakes.kt")
         // The places that are Android's own; the invented games' pictures are drawn by XboxLibraryPictures.kt
@@ -127,12 +129,15 @@ tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
 // Android's XBOX tests that need only a context of Robolectric's: here they get the desktop's (AndroidTestPieces.kt), so the same tests
 // check the desktop's sealed token, folders and sound. XboxPrefsTest is not among them: it needs DecoderFallback, which the desktop has not.
 val syncAndroidXboxTests = tasks.register<Sync>("syncAndroidXboxTests") {
+    // The filter below is no input by itself
+    inputs.file(buildFile)
     from("../app/src/test/java") {
-        include(listOf("Account", "Connection", "Consoles", "Library", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + "com/limelight/shell/xbox/XboxCloudStateTest.kt")
+        include(listOf("Account", "Connection", "Consoles", "Library", "Servers", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + listOf("State", "Ways").map { "com/limelight/shell/xbox/XboxCloud${it}Test.kt" })
         val androidOnly = Regex("^(import (androidx\\.test|org\\.robolectric|org\\.mockito|org\\.junit\\.runner)\\.|@RunWith|@Config).*")
         filter { line ->
             if (androidOnly.matches(line)) "" else line.replace("import android.", "import com.limelight.shell.platform.")
                 .replace("platform.content.", "platform.").replace("platform.os.", "platform.")
+                .replace("RuntimeEnvironment.getApplication()", "com.limelight.xbox.newTestContext()")
                 .replace(Regex("ApplicationProvider\\.getApplicationContext(<[a-z.]*Context>)?\\(\\)"), "com.limelight.xbox.newTestContext()")
         }
     }

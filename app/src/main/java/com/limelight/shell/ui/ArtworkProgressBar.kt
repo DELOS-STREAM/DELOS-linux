@@ -91,7 +91,7 @@ fun ProgressTrack(fraction: Float, modifier: Modifier = Modifier) {
     val colors = LocalDelosColors.current
     val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(500, easing = EaseOut), label = "progress")
     Box(modifier.height(8.px).clip(CircleShape).background(colors.surface2)) {
-        Box(Modifier.fillMaxWidth(shown).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
+        Box(Modifier.fillMaxWidth(shown).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent, colors.gradientEnd))))
     }
 }
 

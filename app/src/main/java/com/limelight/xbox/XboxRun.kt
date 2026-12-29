@@ -90,7 +90,7 @@ internal class XboxRun(
         val request = XboxTransportRequest(XboxOffer.audioSection(), XboxOffer.videoSection(settings.offer, settings.bitsPerSecond), settings)
         val opened = transports.open(request, media) { inbox.offer(it) } ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
         opened.use {
-            channels = XboxChannels(it, store.installId, uuid, log, settings.picture)
+            channels = XboxChannels(it, store.installId, uuid, log, settings.picture, session.cloud)
             if (settings.withInput) channels.controller(0, true)
             synchronized(pads) {
                 transport = it
@@ -268,7 +268,10 @@ internal class XboxRun(
     private fun second(second: XboxSecond) {
         report.add(second)
         channels.again()
-        if (channels.ready) quality.second(second.picture)
+        if (channels.ready) quality.second(second.picture)?.let {
+            channels.askTier(it.alias)
+            report.asked += it
+        }
         if (second.keyframeRequestsTotal > keyframeRequests) channels.requestKeyframe()
         keyframeRequests = second.keyframeRequestsTotal
         if (second.number == 1 || second.number % 10 == 0) {

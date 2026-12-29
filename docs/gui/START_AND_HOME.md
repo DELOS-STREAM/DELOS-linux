@@ -286,8 +286,8 @@ The start screen is shown on every launch.
 
 ### 4.1 The XBOX side
 
-Behind `XBOX_SUPPORTED` (no release has it; every normal start of a debug build shows it with invented consoles and a player; Settings → About
-turns off "XBOX demo data", for the real account, and "XBOX", for the whole tab). Prototype `build/xbox-row-proto`, variant B (owner, 2026-12-28).
+Behind `XBOX_SUPPORTED` (no release has it; every normal start of a debug build shows it with the account, or its sign-in; in Settings → About
+"XBOX demo data" puts invented consoles, games and a player in its place until the app is closed, and "XBOX" turns off the whole tab). Prototype `build/xbox-row-proto`, variant B (owner, 2026-12-28).
 Layouts and components: [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Start screen layouts, XBOX side", "Account circle", "Segmented switch".
 
 | State | What it shows |
@@ -309,33 +309,50 @@ Layouts and components: [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Start screen l
    that goes along is silent; every move of the player's own is announced.
 4. Down goes to the settings pill, Up comes back to where it came from.
 5. The half and the last console are kept while the app runs (`XboxHalves`); signing out forgets them.
-6. Pressing the account opens the [cloud dashboard](#42-the-cloud-dashboard); before the sign-in it leads to the notice first.
+6. Pressing the account opens the [cloud dashboard](#42-the-cloud-dashboard); before the sign-in it leads to the notice first. The half asks for
+   the plan and the hours itself when it shows (`XboxLibrary.glance`), without the catalogue.
 7. A console's line says what the service warned about (over Wi-Fi, not at home), else its state: on, asleep, off, unreachable.
 8. Pressing a console calls `XboxHandOver.play`, which starts the stream; the demo's invented consoles have none and say so. A console that cannot start opens its problem page (`XboxProblem`).
-9. Options of a console: a new list; take it off the start screen (with Undo).
-10. The side menu over this side has the player, the hours left and three rows: refresh, XBOX settings, sign out (with Undo).
+9. **A Game Pass game on the player's console** goes through `XboxHandOver.startOnConsole`: the console's stream starts, which wakes it, and once the connection stands, before
+   the first picture, the console gets one command to open the game (`XboxConnection.openGame`). An installed game starts; for another one the console shows its Store page and the
+   player decides there, DELOS presses nothing. A start that failed or was cancelled before has sent no command; a refused command is said and the stream goes on. Try again after
+   a stream that ran only connects. What is installed (`XboxConsoleGames`, entries of the type Game) is asked for when the start card or Game info opens and kept for a minute in
+   memory; without an answer it is not known, which is never shown as "not installed".
+10. Options of a console: a new list; take it off the start screen (with Undo).
+11. The side menu over this side has the player, the hours left and three rows: refresh, XBOX settings, sign out (with Undo).
 
 ### 4.2 The cloud dashboard
 
 The games of the cloud (`Screen.XboxCloud`), entered from the account circle. Prototype `build/gamepass-proto`, variant C (owner, 2026-12-28).
 Behind the same switches as the tab. Components: [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Cloud cover and wide card", "Dashboard bar".
 
-1. From the top: the **strip** (player and Gamerscore, plan with the number of games, hours left), the **box** with the twelve games played
-   last, the **tabs** (all, new, leaving soon, popular; one without games is not offered) with the tools, and the **grid**. The strip and
-   the box scroll away, the tabs stay. A short stage leaves the strip out; without games played last there is no box.
+1. From the top: the **player** (his real name, or the gamertag alone; the gamertag and Gamerscore; the plan with the number of games and
+   the best picture it gives from the cloud; the hours left), **Continue playing** with the twelve games played last, the **tabs** (all, new, leaving soon, popular; one without games is not offered) with the tools, and the **grid**. The player and
+   those games scroll away, the tabs stay. They stand on the page without boxes or lines, 52 stage px between their visible edges (44 on a
+   compact stage; `XboxCloudLayout.blockGap`), and the library has a background of its own: the start tab's wave with the focused game over it in green
+   ([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Game Pass library's background"), which stays while Game info opens and closes.
+   On a short stage the cards get smaller, down to 104 high; where still no covers would show the page opens one block down, and Up from the cards brings the player back. A card is never too narrow for twelve letters of its game's name, so a low one gets wider than 16:9; without games played last their row is not there.
 2. Only what the service said shows. It never names the day the hours renew, so the page says how often they do and never a date.
-3. **L1 / R1** turn the tabs, **L2 / R2** the covers a row (3 to 6, fewer on a narrow stage; kept for each kind of stage), **Y** opens the
-   filter, **X** the focused game's info, or the search from the bar. **B** goes from deep in the grid to the top, then out.
+3. **L1 / R1** turn the tabs, **L2 / R2** the covers a row (of 3 to 6 those whose covers fill the row: 4 to 6 on 16:9; a phone offers one number and no hint; kept for each kind of stage; the grid zooms as one sheet round the focused cover), **Y** opens the
+   filter, whose title line has the search, **X** the focused game's info. **B** goes from deep in the grid to the top, then out.
+   The D-pad and the stick move only between the games played last and the covers: Up from the first row goes to the card nearest to the
+   cover, Down back to the cover left last; without games played last Up shows the head of the page and the focus
+   stays, and from there Up goes to the status bar's buttons. The tabs and the
+   tools are for touch and the mouse. A keyboard follows the controller. On a TV everything takes the focus, whatever is used there: the
+   covers, the tabs and tools, the games played last, one press each, and **X** in the row of tools searches.
 4. A **filter**'s answers to one question add up, the questions narrow each other. Every choice carries the number of games it would leave.
    The search looks through the whole catalogue, also at games outside the plan.
 5. What a check of the library changes never moves the page under the player's hand: the bottom line says what waits, and it settles once he
-   is at the top or turns to another list (`XboxCloudState.take`, `settle`).
+   is at the top, turns to another list or comes back to the page (`XboxCloudState.take`, `settle`). The focus stays on its game: another
+   filter, another number of covers a row or a card that moved in its row scrolls to it.
 6. **A** opens the start card: the expected wait, the hours left, or why the game cannot start (outside the plan, no hours, no connection).
-   A session that still runs elsewhere is named, and ends only when the player says so.
+   A session that still runs elsewhere is named, the same game on another device too, and ends only when the player says so. Without an
+   answer the card offers to try again; only its own question says that there is no connection, never an older check.
 7. **Game info** has the parts of the PC library's: ratings and time to beat (only for the opened game), time streamed and last played,
    the text, the facts, pictures and trailers in the same viewer. What is not known leaves its place out.
 8. The first opening shows its three steps with real numbers (the list, the names, the covers) and lets the player in once the first covers are
-   there. The rest comes ahead in the background; the settings (XBOX, Account) say how much room the covers take and delete them.
+   there; when it fails it says at which step. While a check fails the page asks again by itself. After a stream the hours left and the games
+   played last are asked for anew. The rest comes ahead in the background; the settings (XBOX, Account) say how much room the covers take and delete them.
 
 ## 5. Home
 
@@ -366,10 +383,11 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
 
 ### 6.1 The tunnel
 
-1. On Android 13 and newer a stream starts through one of **six tunnels** (owner, 2026-12-28): the classic one, brighter; divided gates of
-   light; a honeycomb; a roller coaster; an equalizer; a neon spiral. All of them fly at the same pace through the same timeline, have one
-   vignette, a black far end and 3250 to 4250 particles that are fixed points of the tunnel: they move, bend and streak with it, are
-   hidden by what stands in front and take the light around them.
+1. On Android 13 and newer a stream starts through one of **six tunnels** (owner, 2026-12-28): the classic one; divided gates of
+   light; a honeycomb; a roller coaster; an equalizer; a spiral of ribbons. They are one set (owner, 2026-12-29; prototype `build/tunely-1`):
+   the same speed of the walls, the same order of colours, one curve for the light with a soft knee, one vignette, a black far end and one way
+   into the stream. In each fly 11 000 particles, most of them about a pixel large: they move, bend and streak with the tunnel, are hidden by
+   what stands in front and take the light around them, and each also lives by itself, drifting, swerving and flickering like a spark.
 2. The tunnel is **drawn at random for every start**, on every side alike, never the same twice in a row, also not after a restart of the
    app (`LaunchTunnels`). There is no setting. The choice is made once, where the start begins, and handed to the stream's window
    (`LaunchHandoff.tunnel`), with the clock, the travel and the progress: it never changes or jumps on the way.
@@ -380,7 +398,18 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
      the vertex stage. Working their light out on the CPU, as the PlayStation background's dust does, would mean the scenes' maths a
      second time in Kotlin for thousands of points in every frame.
    - **The opening** stays transparent: the frames are premultiplied, and the particles add light without covering anything, so the video
-     under the window shows through the aperture as before.
+     under the window shows through the aperture as before. Only a glint covers what lies under it, or gold over blue would be green.
+   - **A device that does not keep up** draws fewer particles (`TunnelBudget`), measured on the tunnel's own frames and never by a list of
+     devices: where frames have to be left out before a fifth of 45 drawn ones, a third of the particles goes, a few in each frame, down
+     to a quarter of them at the least. The next start tries one step more again. The walls stay as they are.
+   - **A device that cannot hold about 30 frames a second** even so gets the calm scene of reduced motion (owner, 2026-12-29). Two looks of
+     about a second in a row must say it, each with frames over 36 ms on average that kept others waiting: a cold shader, one long frame, a
+     busy moment, a slow display or a busy interface do not. Over 80 ms the particles are not tried first. The tunnel then fades out within
+     half a second, never once the opening has begun. The next start tries its tunnel again, as the device may only have been hot or busy;
+     when two starts in a row gave up, every later one is calm at once until the app is updated (`CalmTunnel`). A start that held the pace
+     for two looks clears the count, one too short to be judged leaves it. The calm scene has the tunnel's timeline and dark colours,
+     but gives way evenly from the opening's start, and the game's sound rises from there too (`launchPictureFrom`). The log says how each
+     flight ended.
    - **The hand-over**: what the shell's window compiled is ready for the stream's, and that window asks for its first frame before its
      view is on the screen.
    - **Compiling** never happens in a window's frame. The next tunnel is known ahead, so it is made ready two seconds after the shell is
@@ -389,18 +418,33 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
    - The context goes 5 s after its last use, so nothing of it stays during a stream.
 4. Android versions below 13 retain the previous ring/cover renderer as the visual fallback, with the same information
    block. DELOS for Linux draws the same six in its window's OpenGL (`LinuxTunnelRenderer`). An HDR stream's window has no OpenGL, so while HDR is on in the
-   PC or PlayStation settings and the display can show it, every start there has the classic tunnel as one SkSL shader (`HyperspaceTunnel`).
+   PC or PlayStation settings and the display can show it, every start there has the classic tunnel as one SkSL shader (`HyperspaceTunnel`): the
+   same source as Android's (`TunnelScenes.single`), with its light, colours and way into the stream, but without the particles.
 5. Reduced motion uses a static dark gradient, the same information block and a **500 ms** fade. The animation clock is
    not started. A TV has its own calm loader and no tunnel.
-6. The scenes are the approved prototype's, unchanged (`TunnelScenes`). A change of a scene's speed or bends must be made in the particles'
+6. The scenes are the approved prototype's (`TunnelScenes`), but for the place behind the information (9). A change of a scene's speed or bends must be made in the particles'
    `place()` too.
 7. The colours are given by role (`TunnelColours`). A PC's come from the player's palette, a console's are its own: PlayStation blues, and for
-   XBOX the greens of its wave with the wave's white. The calm scene and the renderer below Android 13 take the same colours; the progress
-   line and the texts stay the theme's.
+   XBOX the greens of its wave with the wave's white. A **glint** is a role of its own for the finest dust, a rare flash and one thin line:
+   PlayStation's is a pale warm gold, `#F7CF78` (owner, 2026-12-29), elsewhere it is the accent. The calm scene and the renderer below
+   Android 13 take the side's colours too; the progress line and the texts stay the theme's.
 8. The tunnels are dark in the light theme too, and so are the texts over them (`PlatformSide.passageColors`); a console's loader is dark
    without a tunnel as well.
-9. Debug builds: `--es preview_screen tunnel` holds a tunnel at one moment or flies a whole start, `tunnel_benchmark` measures all of them
-   on every side beside the one-shader tunnel (`TunnelPreview.kt`).
+9. **Behind the information** the tunnel steps back and the text never changes: every line keeps 4.5 : 1 over the brightest pixel behind it,
+   particles included (`TunnelText`). The scene is darkened there as a whole after the tone curve (a factor, never a cap: capped bright walls
+   were flat muddy patches), so its lines and colours stay; the factor brings white down to what the dimmest line (the second text) needs, less
+   .026 of white for the particles, which keep .8 % of their light there. The place shows no shape
+   ([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md#launch-tunnel)): a soft oval round the measured block, as wide as its widest line and at least .2 of
+   the screen's height to each side, whole under the lines and eased to exactly nothing, in the exponent of the factor. It is one fall up and
+   down times one to the sides (.30 beyond the text's ends, .26 below), so its border rounds off by itself. Upwards it is short over the hole,
+   the tunnel's heart (.085 above the block), and grows long towards the text's ends: from there to the picture's border every upright line
+   takes at least .18 of the height for the whole change, or bright walls would end in a level line. It begins to ease within the title, whose
+   large white needs less, stays below the hole with a title of one line on 16:9 and reaches its lower rim with two. It follows a change of the
+   block softly and goes with the text as the exit begins. One function for the scenes, the particles and the one-shader tunnel
+   (`TunnelText.shade`). Measured by `TunnelTextInstrumentation` (debug builds) on five shapes, every side and every palette: 4.80 (coaster) to
+   5.23 (spiral), and the drawn walls are within .003 of the curve in every tunnel.
+10. Debug builds: `--es preview_screen tunnel` holds a tunnel at one moment (`--es preview_text <name>` with the information over it) or flies
+   a whole start (`--ei preview_slow <ms>`: as on a GPU that needs so long for a frame), `tunnel_benchmark` measures all of them on every side beside the one-shader tunnel (`TunnelPreview.kt`).
 
 ### 6.2 The information block
 
@@ -430,13 +474,28 @@ Launch-parameter inspection is strictly read-only:
 
 ### 6.4 Exit and stream arrival
 
-1. After connection readiness (without waiting for queued lines), the loader waits for a **presented video frame**, not
-   merely `connectionStarted`, with the existing **3 s** bound.
-2. The exit expands the tunnel and opens a soft central aperture. The information block fades at its start.
+1. After connection readiness (without waiting for queued lines), the loader waits until the stream **really runs** (`LaunchFlow`; owner,
+   2026-12-29), not merely for `connectionStarted` or a first picture. Until then the tunnel flies on at its pace, with its text and the
+   progress where the connection left it. Pictures are counted where they are shown, so a decoder that starts again is a gap too:
+
+   | Stream | It runs when |
+   |---|---|
+   | PC | the third picture, or 100 ms after the first: a desktop where nothing moves sends no more. An HDR stream first waits for the host's HDR mode (at most 500 ms) and for the decoder's restart that its metadata causes |
+   | PlayStation | three pictures in a row (no gap over 120 ms) |
+   | XBOX | pictures without a gap for 250 ms in the size asked for, for 1 s in another one: up to four pictures come, then none for about three seconds, then the stream |
+   | input only | at once |
+
+   Pictures that never run without a gap (a bad network) open the tunnel on the first fresh one from 1.5 s after the first picture, 4 s for an
+   XBOX. A stream without any picture never opens; it ends with its result after 10 s (`NO_FRAME_MS`).
+   Before the exit begins, the arrival's effect has shown a picture too, or is left out after 500 ms. **Nothing waits inside the exit**: once
+   begun it runs through in one go, also when the pictures stop, and the progress line fills with it.
+2. The exit is the same in all six tunnels: the flight and the zoom only ever get faster, the bends straighten, the black far end comes
+   nearer, and the stream opens out of it from the middle while the walls still rush by at the edges. The information block fades at its start.
 3. The revealed image is the actual underlying video surface, not a screenshot.
 4. The **real stream image** arrives at **118% zoom with blur**, elastic spatial warp/skew and temporary RGB separation,
    then settles to exactly **100%, sharp, without residual effects**.
-5. Resources warm early, but output takeover starts only partway through the exit (table below).
+5. The effect takes the output over before the exit begins; once it has drawn a picture it rests behind the opaque tunnel and draws every
+   frame only from partway through the exit (table below).
 6. Static/low-FPS sources reuse their latest real GPU frame for animation.
 7. Runtime failure is logged and cancels the effect rather than holding the loader indefinitely.
 8. Direct MediaCodec returns to its original surface after the temporary GLES pass.
@@ -444,7 +503,13 @@ Launch-parameter inspection is strictly read-only:
 10. Ten-bit/HDR keeps FP16/P010/PQ metadata without SDR conversion.
 11. Normal low-latency presentation and the accepted shell/exit/snapshot handover resume after cleanup.
 12. Reduced motion does not activate stream effects.
-13. See [native paths, bounds, verification and device limits](../LAUNCH_TRANSITION.md).
+13. **The game is heard only when its picture is seen** (owner, 2026-12-29). While the loader covers the stream its sound is silent; it rises
+    from the point of the exit where the picture begins to open (`HyperspaceConfig.OPENS_AT`; scenes without a tunnel: from the start of their
+    fade) to full at the end, evenly to the ear: half way it is half as loud, 10 dB below (`LaunchSound.rise`). A loader without an opening
+    lets it in over 50 ms. Only the volume changes, on the samples and so for every output; decoding, buffers and clock run as ever, and the
+    player's volume, a mute, DELOS's own sounds and the rumble are untouched. `LaunchSound` alone owns that gain: every end of the loader gives
+    the full sound, at the latest 25 s after the connection, and only a stream that ends stays silent. The `Start:` log line has its moment.
+14. See [native paths, bounds, verification and device limits](../LAUNCH_TRANSITION.md).
 
 ### 6.5 Timings and bounds
 
@@ -453,18 +518,22 @@ Launch-parameter inspection is strictly read-only:
 | Tunnel render scale | **0.6** (1152×648 at 1920×1080) | `HyperspaceConfig.RENDER_SCALE` |
 | The next tunnel is made ready | **2 s** after the shell is up or back | `TUNNEL_AHEAD_MS` in `Shell.kt` |
 | The renderer goes | **5 s** after its last use | `TunnelRenderer` |
-| A start that waits longer than 60 s (the queue of XBOX's cloud) | about **30** pictures a second until it opens | `WAITING_FRAME_NS` in `LaunchTunnelScene` |
-| Particles | 3250 to 4250 | `TunnelRenderer.dust` |
-| Weight of the accents in the classic tunnel | `accent` **×1.5**, `accent2` **×1.3**, `accent3` **×0.5** | `HyperspaceConfig.ACCENT_GAIN`, `ACCENT2_GAIN`, `ACCENT3_GAIN` |
+| A start that waits longer than 60 s (the queue of XBOX's cloud) | about **30** pictures a second until it opens | `TunnelPace` |
+| Particles | **11 000**, at the least a quarter of them | `TunnelScenes.DUST`, `TunnelBudget` |
+| Too slow for a tunnel | two looks of about **1 s** over **36 ms** a frame; the fade to the calm scene **500 ms** | `TunnelBudget`, `CALM_MS` |
+| Calm at once | after **2** starts in a row that gave up, until the app is updated | `CalmTunnel` |
+| Light of a side's tunnel | PC **×1**, PlayStation **×1.28**, XBOX **×1.12** | `TunnelColours.gain` |
+| Speed and zoom of the exit | the flight's speed + **8** × opening², zoom e^(**2.65** × opening²) | `HyperspaceConfig.EXIT_SURGE`, `EXIT_ZOOM` |
 | Visible dwell of a connection line | **1200 ms** | `HyperspaceConfig.LINE_MS` |
-| Wait for a presented video frame | **3 s** bound | `FRAME_WAIT_MS` in `StreamLoader.kt` |
+| When a stream runs, and the bounds | see 6.4 | `LaunchFlow` |
+| The progress line is full | At **24%** of the exit | `HyperspaceConfig.LINE_FULL_AT` |
 | Exit duration | **2200 ms** | `HyperspaceConfig.OPENING_MS` |
 | Fade of the information block | The first **34%** of the exit | `HyperspaceConfig.INFO_FADE_END` |
-| Soft central aperture | **66–94%** of the exit, its edge 0.16 of the height wide; Linux's classic SkSL tunnel **68–88%** | `TunnelScenes`; `HyperspaceConfig.IRIS_START`, `IRIS_END` |
+| Soft central aperture, and the game's sound with it | from **36%** to the end of the exit, its edge 0.16 of the height to each side | `HyperspaceConfig.OPENS_AT`, `OPENS_POWER`, `OPENING_EDGE` |
 | Reduced-motion fade | **500 ms** | `HyperspaceConfig.REDUCED_OPENING_MS` |
 | Zoom of the arriving stream image | **118%**, settling to exactly **100%** | `HyperspaceConfig.STREAM_INITIAL_ZOOM` |
-| Start of output takeover | **55%** of the exit | `LaunchArrival.ACTIVATE_AT` |
-| Readiness check | At **60%** of the exit, with a **1.5 s** bound | `LaunchArrival.READY_CHECK_AT`, `READY_WAIT_MS` |
+| The effect is ready | Before the exit, with a **500 ms** bound once the stream runs | `LaunchArrival.READY_WAIT_MS` |
+| The effect draws every frame | From **30%** of the exit | `LaunchArrival.DRAWN_FROM` |
 | Completion | **1 s** bound | `LaunchArrival.COMPLETE_WAIT_MS` |
 
 ### 6.6 Game-window readiness
@@ -763,12 +832,15 @@ automatically"** picker and the switch to skip the start screen.
 | `xbox/XboxLibrary.kt` | What the cloud's dashboard reads of the library: games, shelves, plan and hours, the first opening's steps, pictures and full records. Null or empty is "not known" |
 | `xbox/XboxLiveLibrary.kt` | The real one. Checks when the dashboard shows and the last check is ten minutes old (a failed one: one minute), names and covers of all games once a day. Fetches ahead: covers on the screen, of playable games, the rest, then the full records; rests during a stream, on a metered network and without a connection |
 | `xbox/XboxCatalog.kt`, `XboxPlayTime.kt`, `XboxLibraryStore.kt` | Microsoft's public catalogue; the hours of the plan; the library's files on the device, per language |
+| `xbox/XboxServers.kt`, `XboxRegions.kt` | The way to the cloud's servers, measured while the XBOX settings are open; which one plays ([settings](MENUS_AND_SETTINGS.md)) |
+| `xbox/XboxHours.kt` | The hours while a game of the cloud is played: Microsoft's last value less what was played since, never below zero. It asks Microsoft when the player looks, at most every three minutes; an answer that Microsoft counted before the stream is taken less the stream, and one it has not changed since says nothing new. The end of the stream hands what is left to the library, so the start tab and the dashboard show it at once; it stands for half an hour against an answer that does not know the stream yet. Microsoft counts a game about half a minute after its end: while the hours are on the screen they are asked for 30 s after it and once more after 90 s, otherwise when they are next shown |
 | `xbox/XboxGameFacts.kt` | Ratings and time to beat of a cloud game, through the PC side's `GameMetadataStore` with records of its own. An entry counts only with the same name and a studio or year that agrees; asked by the English name, for one game at a time |
 | `xbox/XboxGameFacts.kt · XboxPlayed` | The time played from the cloud: the PC side's `PlaytimeTracker` and `PlaytimeStore` in the file `xbox_playtime`, per account and product id, from the first picture until the stream ends. It is not part of the profile's streaming time |
 | `shell/xbox/XboxWorld.kt` | What the XBOX side reads: the account, the consoles, the player (`XboxSource`) |
 | `shell/xbox/XboxStart.kt`, `XboxHalves.kt`, `XboxAccountCircle.kt` | The XBOX side, the switch between its halves, the consoles' row and the account |
 | `shell/xbox/XboxCloudScreen.kt` | The cloud's page (`Screen.XboxCloud`): the player's strip, the box with the games played last, the tabs and the grid; what B, X, Y, L1 / R1 and L2 / R2 do there, and what the shell's bars say (`XboxCloudBar`) |
 | `shell/xbox/XboxCloudState.kt`, `XboxCloudCatalog.kt`, `XboxCloudLayout.kt` | The page's filter, list and focus, kept while the app runs, and what waits until the player is at the top; what a filter and the search leave; where everything stands and where the page rests |
+| `shell/xbox/XboxCloudWays.kt` | The ways to play a game, from the cloud or on each of the consoles: which can be pressed, where the focus begins, what each says, the start card's rows. The way used last is kept per game (`CloudWayMemory`), without the console's id |
 | `shell/xbox/XboxCloudCovers.kt`, `XboxCloudHead.kt`, `XboxCloudSheets.kt`, `XboxCloudOpening.kt`, `XboxCloudInfo.kt`, `XboxCloudPictures.kt` | Covers and wide cards with "X Game info"; the strip, the box and the tools; the filter and the start card (`Layer.XboxCloud`); the first opening; a game's own page from Game info's parts; the decoded pictures |
 | `shell/xbox/XboxStartFocus.kt`, `XboxLines.kt` | Where the focus goes on that side; what a console's line, the list of consoles and the account say |
 | `shell/TriggerPulls.kt` | One step per pull of a trigger, sent as a key, an axis or both |

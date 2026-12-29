@@ -112,6 +112,7 @@
     <string name="ps_help_list_fps">Sets how many frames per second the console sends: 30 or 60.</string>
     <string name="ps_help_video_format">Sets the codec the console encodes the picture with: HEVC or H.264.</string>
     <string name="ps_help_checkbox_enable_hdr">Asks the console for HDR. Needs the HEVC codec, a game with HDR and a screen that shows HDR; otherwise the picture stays SDR.</string>
+    <string name="ps_help_frame_pacing">Controls when decoded frames reach the screen: less waiting gives faster response, while buffering can make motion steadier. Lowest latency is the default.</string>
     <string name="ps_help_list_resolution_640x360">The smallest picture the console sends. Pick it on a weak or busy Wi-Fi network: detail is low, but the stream stays stable.</string>
     <string name="ps_help_list_resolution_1280x720">A balanced size: sharp on a handheld screen and easy on the network. A good choice for most Wi-Fi connections.</string>
     <string name="ps_help_list_resolution_1920x1080">The sharpest picture the console can send. Pick it on a fast home network or a big screen; it needs the most bandwidth.</string>
@@ -119,4 +120,9 @@
     <string name="ps_help_list_fps_60">Fluid motion and less delay. Pick it whenever your network keeps up; most games are made for 60.</string>
     <string name="ps_help_video_format_neverh265">H.264 works with every decoder. Pick it if HEVC stutters or shows errors on this device; it needs more bandwidth and has no HDR.</string>
     <string name="ps_help_video_format_forceh265">HEVC gives a better picture for the same bandwidth and is needed for HDR. The best choice when this device decodes HEVC well.</string>
+    <string name="ps_help_frame_pacing_fast_vsync">Synchronizes presentation to the lower of stream FPS and display refresh. Try it for regular timing without the buffering of Smoothest video.</string>
+    <string name="ps_help_checkbox_sgsr">Uses DELOS Pearl, our own upscaler, to enlarge a lower-resolution stream on this device. It is guided by Nacre, a small neural network we trained ourselves, which adapts it to each part of the picture and to the stream\'s bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Stream menu changes are saved in these settings, for every game.</string>
+    <string name="ps_help_list_sgsr_supersampling_level">For a stream that already fits the screen, renders it at a larger internal size on this device and then reduces it. This can refine edges but uses more GPU time and memory. Stream menu changes are saved in these settings, for every game.</string>
+    <string name="ps_help_list_sgsr_supersampling_level_1">Renders a screen-sized stream at 1.33× its width and height, then shrinks it: 1080p becomes 2560 × 1440. Choose it for finer detail at a lower GPU cost than 2×. Stream menu changes are saved in these settings, for every game.</string>
+    <string name="ps_help_list_sgsr_supersampling_level_2">Renders a screen-sized stream at twice its width and height, then shrinks it: 1080p becomes 3840 × 2160. Choose it for finer detail with more GPU time and memory available. Stream menu changes are saved in these settings, for every game.</string>
 </resources>

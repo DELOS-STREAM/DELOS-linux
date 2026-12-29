@@ -112,6 +112,7 @@ internal class XboxConsoleStore(private val prefs: SharedPreferences) {
     fun clear(): () -> Unit {
         val gone = flow.value
         save(emptyList())
+        prefs.edit().remove(OWNER).apply()
         return { if (flow.value.isEmpty()) save(gone) }
     }
 

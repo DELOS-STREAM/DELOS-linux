@@ -17,7 +17,9 @@ import com.limelight.xbox.XboxAccountState
 import com.limelight.xbox.XboxEntry
 import com.limelight.xbox.XboxFailure
 import com.limelight.xbox.XboxKept
+import com.limelight.xbox.XboxOffering
 import com.limelight.xbox.XboxStatus
+import com.limelight.xbox.XboxTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -50,12 +52,37 @@ class XboxHandOverTest {
         assertEquals(PlatformSide.PLAYSTATION to "ps", playStation.streamSide() to playStation.streamConsole())
     }
 
+    @Test fun onlyACloudGameThatEndsLeadsBackToTheLibrary() {
+        fun ended(id: String, side: PlatformSide) = XboxHandOver.fromCloud(StreamResult(StreamResultKind.HOST_CLOSED, "t", "s", "", "", "Game", 0, "", id, side))
+        assertTrue(ended(XboxTarget(XboxOffering.CLOUD, "TITLE").text, PlatformSide.XBOX))
+        assertFalse("a console's stream", ended("id-1", PlatformSide.XBOX))
+        assertFalse(ended("", PlatformSide.PC))
+        assertFalse(ended("ps", PlatformSide.PLAYSTATION))
+    }
+
+    private val unreached = ArrayList<String>()
+    private fun source(): XboxSource = object : XboxSource {
+        override val account = kotlinx.coroutines.flow.MutableStateFlow(XboxAccountState(signedIn = true))
+        override val kept = kotlinx.coroutines.flow.MutableStateFlow(emptyList<XboxKept>())
+        override val player = kotlinx.coroutines.flow.MutableStateFlow<XboxPlayer?>(null)
+        override fun signIn() = Unit
+        override fun cancelSignIn() = Unit
+        override fun refresh(all: Boolean) = Unit
+        override fun unreached(id: String) { unreached += id }
+        override fun signOut() = { }
+        override fun add(console: com.limelight.xbox.XboxConsole) = Unit
+        override fun remove(id: String) = { }
+    }
+
     @Test fun anEndedStreamGoesToItsPageOrToTheResultOverlay() {
         fun result(problem: String?) = StreamResult(StreamResultKind.CONNECTION_LOST, "t", "s", "code 7", "", "Living room", 0, "", "id-1", PlatformSide.XBOX, problem)
-        for (none in listOf(null, "NOTHING")) assertFalse(XboxHandOver.showProblem(shell, result(none)))
+        for (none in listOf(null, "NOTHING")) assertFalse(XboxHandOver.showProblem(shell, result(none), ::source))
         assertEquals(Screen.Start, shell.screen)
-        assertTrue(XboxHandOver.showProblem(shell, result(XboxProblem.OTHER_DEVICE.name)))
-        assertEquals(Screen.Xbox(XboxStep.Problem(XboxProblem.OTHER_DEVICE, "Living room", "code 7"), back = Screen.Start), shell.screen)
+        assertTrue(XboxHandOver.showProblem(shell, result(XboxProblem.OTHER_DEVICE.name), ::source))
+        assertEquals(Screen.Xbox(XboxStep.Problem(XboxProblem.OTHER_DEVICE, "Living room", "code 7", "id-1"), back = Screen.Start), shell.screen)
+        assertEquals(emptyList<String>(), unreached)
+        assertTrue(XboxHandOver.showProblem(shell, result(XboxProblem.UNREACHABLE.name), ::source))
+        assertEquals("the console no longer shows as on", listOf("id-1"), unreached)
     }
 
     @Test fun whatKeepsAConsoleFromStarting() {
@@ -81,5 +108,61 @@ class XboxHandOverTest {
         assertEquals("Lantern", intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME))
         assertNull(com.limelight.shell.ui.LaunchHandoff.line)
         assertEquals(0f, com.limelight.shell.ui.LaunchHandoff.progress)
+    }
+
+    private val cloud = com.limelight.xbox.XboxTarget(com.limelight.xbox.XboxOffering.CLOUD, "TITLE").text
+    private fun again(problem: XboxProblem, target: String?) =
+        XboxHandOver.again(shell, Robolectric.buildActivity(Activity::class.java).get(), null, XboxStep.Problem(problem, "Lantern", target = target, product = "P1"), source())
+
+    @Test fun theProblemsButtonStartsWhatWasStarted() {
+        again(XboxProblem.SERVICE, cloud)
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(cloud to "P1", intent.getStringExtra(XBOX_CONSOLE_EXTRA) to intent.getStringExtra(XBOX_PRODUCT_EXTRA))
+        assertEquals(Screen.XboxCloud, shell.screen)
+        again(XboxProblem.SERVICE, "id-1")
+        assertEquals("id-1", shadowOf(app).nextStartedActivity.getStringExtra(XBOX_CONSOLE_EXTRA))
+        assertEquals(Screen.Start, shell.screen)
+        again(XboxProblem.OFF, null)
+        assertNull("nothing was started", shadowOf(app).nextStartedActivity)
+    }
+
+    @Test fun theProblemsButtonNeverEndsAnotherDevicesGameByItself() {
+        for (problem in listOf(XboxProblem.RUNNING, XboxProblem.OTHER_DEVICE)) {
+            again(problem, cloud)
+            assertEquals("the start card asks first", Screen.XboxCloud, shell.screen)
+            assertNull(shadowOf(app).nextStartedActivity)
+        }
+        again(XboxProblem.SIGN_IN, cloud)
+        assertEquals(Screen.Xbox(XboxStep.Code(XboxWant.CLOUD), back = Screen.Start), shell.screen)
+        XboxHalves.cloud = true
+        again(XboxProblem.PLAYTIME, cloud)
+        assertEquals(Screen.Start to false, shell.screen to XboxHalves.cloud)
+    }
+
+    @Test fun theStartCardOfAProblemGivesTheFocusToThePageBehindIt() {
+        val library = com.limelight.xbox.XboxLibraryFake(app, null)
+        XboxWorld.preview = source()
+        XboxWorld.previewLibrary = library
+        try {
+            val game = library.state.value.games.first()
+            XboxHandOver.again(shell, Robolectric.buildActivity(Activity::class.java).get(), null, XboxStep.Problem(XboxProblem.RUNNING, "Lantern", target = cloud, product = game.id), source())
+            assertEquals(com.limelight.shell.Layer.XboxCloud(XboxCloudSheet.Start(game, null)), shell.layer)
+            shell.closeLayer()
+            assertTrue("somebody takes the focus", shell.takeReturnFocus() != null)
+        } finally {
+            XboxWorld.preview = null
+            XboxWorld.previewLibrary = null
+        }
+    }
+
+    @Test fun backFromTheCloudsSettingsLeadsToTheCloud() {
+        shell.navigate(Screen.XboxCloud)
+        shell.navigate(Screen.XboxSettings())
+        shell.navigate(Screen.Settings)
+        shell.navigate(Screen.XboxSettings())
+        shell.back()
+        assertEquals("another page between them forgets nothing", Screen.XboxCloud, shell.screen)
+        shell.navigate(Screen.Home)
+        shell.navigate(Screen.XboxCloud)
     }
 }

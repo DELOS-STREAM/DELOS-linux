@@ -38,6 +38,22 @@ class PsDustTest {
         assertTrue("sprites: ${frame.second}", frame.second >= 12 * 2 + 5)
     }
 
+    /** The second colour of the side is in the dust too, among the white and the blue, on the navy and on the pale veil. */
+    @Test fun `a part of the dust is gold in both themes`() {
+        val dust = PsDust(960f, 540f, .5f)
+        for (light in listOf(false, true)) {
+            val bitmap = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888).apply { eraseColor(if (light) 0xFFDCEBFA.toInt() else 0xFF000A20.toInt()) }
+            dust.draw(Canvas(android.graphics.Canvas(bitmap)), 0.0, light)
+            val pixels = IntArray(960 * 540).also { bitmap.getPixels(it, 0, 960, 0, 0, 960, 540) }
+            bitmap.recycle()
+            fun count(test: (Int, Int, Int) -> Boolean) = pixels.count { test(it shr 16 and 0xFF, it shr 8 and 0xFF, it and 0xFF) }
+            val gold = count { r, g, b -> r > g + 10 && g > b + 10 }
+            val blue = count { r, _, b -> b > r + 60 }
+            assertTrue("light=$light gold=$gold", gold > 40)
+            assertTrue("light=$light blue=$blue", blue > 40)
+        }
+    }
+
     @Test fun `a larger picture holds more motes`() {
         assertTrue(PsDust(1920f, 1080f, .5f).candidates > PsDust(960f, 540f, .5f).candidates)
     }

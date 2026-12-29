@@ -97,7 +97,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   `--es preview_keys 20,20,99`: a pad's keys pressed once it stands; `--ez preview_empty true`: a filter nothing matches; `--ei preview_columns <3-6>`: covers a row; `--ez preview_grid true`: the focus in the grid.
  * - `tunnel --es preview_state classic|gates|honeycomb|coaster|equalizer|spiral [--es preview_side pc|playstation|xbox] [--ef preview_time <s>] [--ef preview_progress <0-1>]
  *   [--ef preview_opening <0-1>]`: a launch tunnel standing at one moment, over a grey ground ([TunnelPreview]); `--ez preview_run true`: a whole start from it to the opening,
- *   with `--ez preview_handover true` going on in a second window after two seconds, as the stream's does.
+ *   with `--ez preview_handover true` going on in a second window after two seconds, as the stream's does, and `--ei preview_slow <ms>` as on a GPU
+ *   that takes so long for a frame: down to the calm scene. Each `preview_run` begins as on a device never judged; a slow one counts as one slow start.
  * - `tunnel_benchmark [--ei preview_seconds <n>]`: every tunnel at full speed on every side, one line each in the log (`adb logcat -s TunnelBenchmark`).
  * - `phone_key`: the SteamGridDB key from a phone (its QR code, a local page on this device). `osc_preview`: the on-screen controls preview.
  * - `filter`: the filter modal open over Home, with the genres and themes of the fake library.
@@ -149,15 +150,16 @@ internal object ScreenPreviews {
         resetHooks()
         PreviewFixtures.pairedPcs = intent.getIntExtra("preview_pcs", 0)
         PreviewFixtures.geranos = intent.getStringExtra("preview_geranos")
-        // The demo of Settings → About, on every start of a debug build
+        // What the demo of Settings → About shows
         com.limelight.shell.xbox.XboxDebug.demo = { XboxFakes("ready", walk = true) }
+        com.limelight.shell.xbox.XboxWorld.previewServers = XboxFakes.servers("all")
         com.limelight.shell.xbox.XboxDebug.demoLibrary = { com.limelight.xbox.XboxLibraryFake(it, "ready") }
-        com.limelight.xbox.XboxTransports.factory = com.limelight.xbox.NativeXboxTransport.FACTORY
+        com.limelight.xbox.XboxTransports.factory = com.limelight.xbox.NativeXboxTransport.factory
         val name = intent.getStringExtra("preview_screen")
         if (name == null) {
-            // A normal start of a debug build has the XBOX tab, with the demo until an account is signed in (owner, 2026-12-27; ShellActivity)
-            com.limelight.shell.xbox.XboxDebug.on = true
-            com.limelight.shell.xbox.XboxWorld.preview = com.limelight.shell.xbox.XboxDebug.demo?.invoke()
+            // A normal start of a debug build has the XBOX tab with the account, signed in or not (owner, 2026-12-29)
+            com.limelight.shell.xbox.XboxDebug.on = com.limelight.xbox.XboxTransports.factory != null
+            com.limelight.shell.xbox.XboxDebug.begin()
             return null
         }
         previewInput(intent)
@@ -235,7 +237,9 @@ internal object ScreenPreviews {
                 // One kept cover, so the row that deletes them shows
                 library.state.value.games.firstNotNullOf { it.cover }.let { kotlinx.coroutines.runBlocking { library.picture(it, com.limelight.xbox.CloudPicture.COVER) } }
                 com.limelight.shell.xbox.XboxWorld.previewLibrary = library
-            }) { Screen.XboxSettings(intent.getStringExtra("preview_tab")?.uppercase(), intent.getStringExtra("preview_row")) })
+                // `--es preview_servers later|chosen|gone|refused`; `--es preview_keys 23` on `--es preview_row xbox_server` opens their list
+                com.limelight.shell.xbox.XboxWorld.previewServers = XboxFakes.servers(intent.getStringExtra("preview_servers") ?: "all")
+            }, presses = intent.getStringExtra("preview_keys")?.split(',')?.map { it.trim().toInt() }.orEmpty()) { Screen.XboxSettings(intent.getStringExtra("preview_tab")?.uppercase(), intent.getStringExtra("preview_row")) })
             "xbox_settings_search" -> shellPreview(ShellRoute(after = xbox("ready", intent)) { Screen.XboxSettingsSearch() })
             "phone_key" -> shellPreview(ShellRoute(after = { it.shell.settingsTab = SettingsTab.COVERS }) { Screen.PhoneKey })
             "report_code" -> shellPreview(ShellRoute {
@@ -317,7 +321,7 @@ internal object ScreenPreviews {
     /** What is drawn over the video, in the colours a stream of the preview's appearance gives it. */
     @Composable
     internal fun OverVideo(content: @Composable (DelosColors) -> Unit) {
-        val colors = remember { com.limelight.shell.ui.overVideoColors(PreviewFixtures.look, null) }
+        val colors = remember { com.limelight.shell.ui.overVideoColors(PreviewFixtures.look, null, com.limelight.shell.side.PlatformSide.PC) }
         CompositionLocalProvider(LocalDelosColors provides colors) { content(colors) }
     }
 
@@ -410,7 +414,11 @@ internal object ScreenPreviews {
         val open = intent.getStringExtra("preview_open")
         var game: com.limelight.xbox.CloudGame? = null
         return shellPreviewOf(ShellRoute(after = { world ->
+            // `--es preview_consoles none|one|asleep|off|two|five`, `--es preview_installed yes|no|unknown|some`: the ways to play a game
+            val consoles = XboxFakes.ways(intent.getStringExtra("preview_consoles") ?: "one")
             xbox("ready", intent)(world)
+            com.limelight.shell.xbox.XboxWorld.preview = consoles
+            com.limelight.shell.xbox.XboxWorld.previewGames = XboxFakes.games(consoles, intent.getStringExtra("preview_installed") ?: "yes")
             val library = com.limelight.xbox.XboxLibraryFake(world.context, state)
             com.limelight.shell.xbox.XboxWorld.previewLibrary = library
             kotlinx.coroutines.MainScope().launch { library.run() }

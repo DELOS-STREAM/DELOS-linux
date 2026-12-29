@@ -32,6 +32,9 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
         draws.clock(refreshHz)
     }
 
+    /** A console's real frame rate, once its video runs ([StreamPacing.arrivalFps]). */
+    internal fun followArrival(fps: () -> Int?) { pacing.arrivalFps = fps }
+
     /** The mode it runs with, for the log. */
     val description = "$mode at $refreshHz Hz"
 

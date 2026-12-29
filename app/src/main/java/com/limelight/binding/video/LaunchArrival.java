@@ -13,17 +13,18 @@ public final class LaunchArrival {
     public static final int CHROMATIC = 5;
     public static final int DURATION_MS = HyperspaceConfig.OPENING_MS;
     public static final float SETTLE_START = HyperspaceConfig.STREAM_SETTLE_START;
-    public static final float ACTIVATE_AT = .55f;
-    public static final float READY_CHECK_AT = .60f;
-    public static final long READY_WAIT_MS = 1500L;
+    /** From here on the pass draws in every frame; before, once it has shown a picture, it rests behind the opaque tunnel. */
+    public static final float DRAWN_FROM = .30f;
+    /** The longest a running stream waits for the pass before it opens without it. */
+    public static final long READY_WAIT_MS = 500L;
     public static final long COMPLETE_WAIT_MS = 1000L;
     public static final float MAX_BLUR_SOURCE_PIXELS = HyperspaceConfig.STREAM_BLUR;
 
     private LaunchArrival() { }
 
     /** Keep the real image pass idle while the tunnel is entirely opaque. */
-    public static boolean shouldActivate(float opening) {
-        return Float.isFinite(opening) && opening >= ACTIVATE_AT && opening < 1f;
+    static boolean rests(boolean shown, float opening) {
+        return shown && opening < DRAWN_FROM;
     }
 
     /** Negative/inactive, invalid, and completed progress always produce the exact direct pose. */

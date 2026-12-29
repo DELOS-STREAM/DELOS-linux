@@ -3,6 +3,7 @@ package com.limelight.shell.settings
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.platform.JsonSharedPreferences
 import com.limelight.shell.platform.SystemTheme
 import com.limelight.shell.ui.delosColors
@@ -87,6 +88,6 @@ class DesktopAutoThemeTest {
         SystemTheme.update(false)
         val auto = AppearanceStore { prefs }.run { update { it.withTheme(ThemeChoice.AUTO) }; appearance.value }
         assertFalse(delosColors(auto, null).dark)
-        assertEquals(overVideoColors(Appearance(), null), overVideoColors(auto, null))
+        assertEquals(overVideoColors(Appearance(), null, PlatformSide.PC), overVideoColors(auto, null, PlatformSide.PC))
     }
 }

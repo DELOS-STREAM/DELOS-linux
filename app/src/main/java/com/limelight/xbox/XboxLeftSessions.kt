@@ -46,7 +46,7 @@ internal class XboxLeftSessions(private val store: XboxStore, private val log: X
 
     /** Ends every session of the account that is left and that no session of this run plays. */
     fun endAll() {
-        endUnanswered()
+        endUnanswered(patient = false)
         for (left in all()) if (left !in running) {
             val account = store.account
             when {
@@ -62,23 +62,31 @@ internal class XboxLeftSessions(private val store: XboxStore, private val log: X
 
     /**
      * The start of [title] got no answer: the service may have a session for it. It is looked for in the service's list, only in this run and only for
-     * some minutes, since by its title alone it could later be the player's game on another device.
+     * half a minute, since by its title alone it could later be the player's game on another device.
      */
     fun unanswered(offering: XboxOffering, title: String) {
         unanswered += Unanswered(offering, title, store.account, clock.now())
     }
 
     /** A new start takes the place of an unanswered one, and its own session must not be taken for that one's. */
-    fun starting() = synchronized(ASKING) { unanswered.clear() }
+    fun starting() = asking(patient = false) { unanswered.clear() }
 
-    fun endUnanswered() = synchronized(ASKING) {
+    /** One at a time. Not [patient]: an interrupt ends the wait for another one's network calls. */
+    private inline fun asking(patient: Boolean, work: () -> Unit) {
+        if (patient) ASKING.lock() else try { ASKING.lockInterruptibly() } catch (_: InterruptedException) { throw XboxException(XboxFailure.CANCELLED, ACTIVE) }
+        try { work() } finally { ASKING.unlock() }
+    }
+
+    /** [patient]: the end of a start, which has to be done; else the player waits for what comes after it. */
+    fun endUnanswered(patient: Boolean = true) = asking(patient) {
         for (start in synchronized(unanswered) { unanswered.toList() }) {
             if (clock.now() - start.at !in 0 until UNANSWERED_MS || start.account != null && store.account.let { it != null && it != start.account }) { unanswered -= start; continue }
             // A stop interrupts this thread
             val interrupted = Thread.interrupted()
             try {
                 // No session was there before the start, or it would not have been made; the list may lag behind, so an empty one is asked for again
-                val made = activeSessions(start.offering).filter { it.title == null || it.title == start.title }
+                // One whose game the list does not name may be another device's: it is left alone
+                val made = activeSessions(start.offering).filter { it.title == start.title }
                 if (made.isNotEmpty() && made.map { delete(start.offering, it.address) }.all { it }) unanswered -= start
             } catch (e: XboxException) {
                 log.line("$ACTIVE: not known whether the start made a session (${e.failure})")
@@ -91,10 +99,14 @@ internal class XboxLeftSessions(private val store: XboxStore, private val log: X
     /** Whether a session is left that no session of this run plays. */
     private val any: Boolean get() = unanswered.isNotEmpty() || all().any { it !in running }
 
-    /** Ends what is left as soon as the service can be reached, trying for some minutes. Blocking. */
-    fun endInTime() {
-        for (wait in AGAIN_MS) {
-            clock.sleep(wait)
+    /**
+     * Ends what is left as soon as the service can be reached, trying for some minutes. [rest] waits so many ms and says whether it was woken because
+     * there is a new reason to try: then the waits start over. Blocking.
+     */
+    fun endInTime(rest: (Long) -> Boolean = { clock.sleep(it); false }) {
+        var next = 0
+        while (next < AGAIN_MS.size) {
+            next = if (rest(AGAIN_MS[next])) 1 else next + 1
             endAll()
             if (!any) return
         }
@@ -135,7 +147,21 @@ internal class XboxLeftSessions(private val store: XboxStore, private val log: X
 
     fun activeSessions(offering: XboxOffering): List<Active> {
         val api = api(offering)
-        val base = api.cloudBase()
+        val bases = api.cloudBases()
+        val here = listed(api, offering, bases.first())
+        // With a server the player chose: what a device started on the service's own is there. A look that fails keeps no start back
+        val there = bases.drop(1).flatMap { base ->
+            try { listed(api, offering, base) } catch (e: XboxException) {
+                if (e.failure == XboxFailure.CANCELLED) throw e
+                emptyList()
+            }
+        }
+        // Both may list the same one
+        fun path(session: Active) = session.address.substringAfter("/v5/")
+        return here + there.filter { path(it) !in here.map(::path) }
+    }
+
+    private fun listed(api: XboxApi, offering: XboxOffering, base: String): List<Active> {
         val answer = api.send(ACTIVE, "GET", "$base/v5/sessions/${offering.sessions}/active")
         if (!answer.ok) {
             log.line("$ACTIVE: HTTP ${answer.code} ${errorCode(answer.body).orEmpty()}")
@@ -160,29 +186,38 @@ internal class XboxLeftSessions(private val store: XboxStore, private val log: X
     }
 
     companion object {
-        /** At the start of the app: a crash may have left a session open. Asks nobody anything when none is written down. */
+        /** At the start of the app and whenever the XBOX side shows: a crash may have left a session open. Asks nobody anything when none is left. */
         fun endAtStart(service: XboxService) {
-            if (service.store.pendingSession == null) return
-            kotlin.concurrent.thread(name = "xbox-left", isDaemon = true) {
-                of(service).endAll()
-            }
+            if (service.store.pendingSession != null && of(service).any) endLater(service)
+        }
+
+        /** The sign-in is over: a session whose account was not known would be taken for the next one's. */
+        fun forgetNameless(store: XboxStore) = synchronized(LOCK) {
+            val kept = store.pendingSession?.lines()?.filter { Left.read(it, 0)?.account != null } ?: return@synchronized
+            store.pendingSession = kept.takeIf { it.isNotEmpty() }?.joinToString("\n")
         }
 
         private fun of(service: XboxService) = XboxLeftSessions(service.store, service.log) { XboxApi(service.http, service.tokens, XboxIdentity.WINDOWS, service.log, it) }
 
         /** The end of a session was not confirmed, mostly because the network is gone, which ended the stream as well: tried again until it is back. */
         fun endLater(service: XboxService) {
+            // One that sleeps between its tries wakes: another session was left, or the player looks at the side, maybe with a network again
+            wake.release()
             if (!later.compareAndSet(false, true)) return
             kotlin.concurrent.thread(name = "xbox-left", isDaemon = true) {
-                try { of(service).endInTime() } finally { later.set(false) }
+                try {
+                    wake.drainPermits()
+                    of(service).endInTime { wait -> wake.tryAcquire(wait, java.util.concurrent.TimeUnit.MILLISECONDS).also { if (it) wake.drainPermits() } }
+                } finally { later.set(false) }
             }
         }
         private val later = java.util.concurrent.atomic.AtomicBoolean()
-        private val AGAIN_MS = longArrayOf(3_000, 5_000, 10_000, 20_000, 40_000, 80_000, 160_000)
+        private val wake = java.util.concurrent.Semaphore(0)
+        private val AGAIN_MS = longArrayOf(0, 3_000, 5_000, 10_000, 20_000, 40_000, 80_000, 160_000)
 
         private const val OLD_MS = 24 * 60 * 60_000L
-        private const val UNANSWERED_MS = 5 * 60_000L
-        private val ASKING = Any()
+        private const val UNANSWERED_MS = 30_000L
+        private val ASKING = java.util.concurrent.locks.ReentrantLock()
         private class Unanswered(val offering: XboxOffering, val title: String, val account: String?, val at: Long)
         private val unanswered: MutableList<Unanswered> = Collections.synchronizedList(ArrayList())
         private const val DELETE = "session end"

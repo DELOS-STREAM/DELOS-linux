@@ -22,6 +22,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import com.limelight.shell.side.PlatformSide;
 import com.limelight.utils.DelosToast;
 import com.limelight.utils.ToastKind;
 import com.limelight.utils.DeviceVibrator;
@@ -87,13 +88,12 @@ public class KeyBoardController {
     // The keys hidden by the last "Clear all", kept until the editor step ends so the button can bring them back
     private List<keyBoardVirtualControllerElement> clearedElements = null;
 
-    public KeyBoardController(final StreamConnection conn, FrameLayout layout, final Context context) {
+    public KeyBoardController(final StreamConnection conn, FrameLayout layout, final Context context, PlatformSide side) {
         this.conn = conn;
         this.frame_layout = layout;
         this.context = context;
         this.handler = new Handler(Looper.getMainLooper());
-        // Delos: the profile's main color for pressed keys
-        com.limelight.binding.input.virtual_controller.OscStyle.refresh(context);
+        com.limelight.binding.input.virtual_controller.OscStyle.refresh(context, side);
 
         this.vibrator = DeviceVibrator.get(context);
 

@@ -676,11 +676,15 @@ namespace {
                 arrivalProgress = progress;
                 std::copy(pose, pose + 6, arrivalRequestedParams.pose);
                 arrivalTickActive = arrivalStarted;
+                arrivalResting = arrivalStarted && progress >= 0 && progress < ARRIVAL_DRAWN_FROM;
             }
             if (prepare && !workerCreated) startVideoWorker();
             workerWake = true;
             workerChanged.notify_one();
         }
+
+        // Behind the opaque tunnel one drawn picture is enough: only the stream's own frames are drawn then
+        bool arrivalRests() const { return arrivalResting.load() && arrivalReady.load(); }
 
         bool isLaunchArrivalReady() const { return arrivalReady.load(); }
         bool isLaunchArrivalComplete() const { return arrivalComplete.load(); }
@@ -715,7 +719,7 @@ namespace {
             std::unique_lock<std::mutex> lock(workerLock);
             while (!workerStopping && (arrivalPending.load() || workerFrame)) {
                 if (!workerFrame && !workerWake) {
-                    if (arrivalTickActive.load() && arrivalPending.load() && planesInitialized) {
+                    if (arrivalTickActive.load() && arrivalPending.load() && planesInitialized && !arrivalRests()) {
                         workerChanged.wait_for(lock, std::chrono::milliseconds(16),
                                 [this] { return workerStopping || workerFrame || workerWake; });
                     } else {
@@ -743,7 +747,7 @@ namespace {
                         arrivalTickActive = false;
                         arrivalComplete = true;
                     } else if (arrivalTickActive.load() && planesInitialized) {
-                        if (!present(false)) {
+                        if (!arrivalRests() && !present(false)) {
                             failArrival(lastVulkanError[0] != 0 ? lastVulkanError :
                                     "PyroWave launch arrival: last-frame presentation failed");
                             arrivalTickActive = false;
@@ -2806,6 +2810,9 @@ namespace {
         std::atomic<bool> firstPresented{false};
         std::atomic<uint64_t> presentedFrames{0};
         std::atomic<bool> arrivalTickActive{false};
+        std::atomic<bool> arrivalResting{false};
+        // LaunchArrival.DRAWN_FROM
+        static constexpr float ARRIVAL_DRAWN_FROM = .30f;
         float arrivalMaxBlurSourcePixels = 0;
 
         std::mutex arrivalLock;

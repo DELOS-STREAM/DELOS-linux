@@ -206,7 +206,7 @@ report flow is the one that saves to Downloads, and the card, the rows and the t
 | What the service does with it | Checks it, runs the pattern rules of the scrubber over it again (a JavaScript port, `scrub.js`), replaces a leftover with the same placeholder and stores the result in Workers KV under a random 128-bit id |
 | What it stores | The cleaned text for 30 days (`ReportUploader.KEPT_DAYS`) and a counter of the uploads of the day. The Worker keeps no address, no user agent, no device id and no account, and logs none of them; Cloudflare, which runs it, handles the connection and sees the sender's IP address like any web host |
 | Who can read it | Anyone who has the link, until it expires. The link goes into the GitHub draft, so it is **public** once the user submits the issue in a public repository. Nothing lists reports and nothing can delete one from the app |
-| What the app accepts back | Only `<service address>/r/<22 characters>` with the id that the answer names; any other link is a failed upload (`ReportUploader.parse`) |
+| What the app accepts back | Only `<service address>/r/<22 characters>` with the id that the answer names; any other link is a failed upload (`ReportUploader.parse`). When the answer also names `https://delos-stream.com/log/<the same id>`, the page of the DELOS site that shows the report, the user gets that link; any other `link` is ignored |
 | Address | HTTPS only (loopback for tests); no redirect is followed |
 | If it fails | Offline, a timeout (20 s without an answer, 30 s in all), 429, the daily cap, 413, any 5xx or an answer that is not the service's: the report is saved to Downloads as before, with a toast naming the reason (`UploadFailure`) |
 

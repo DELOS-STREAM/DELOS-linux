@@ -30,6 +30,7 @@
     <string name="xbox_plan_unknown">Abonnement pas encore vérifié</string>
     <string name="xbox_plan_unknown_note">Après la vérification, tu verras ici si tu peux jouer depuis le cloud.</string>
     <string name="xbox_time">%1$d h %2$d min</string>
+    <string name="xbox_time_minutes">%1$d min</string>
     <string name="xbox_sign_in_title">Connecte-toi avec ton compte Microsoft</string>
     <string name="xbox_sign_in_note_console">Grâce au compte, DELOS trouve tes consoles. Internet est nécessaire même si tu joues chez toi.</string>
     <string name="xbox_sign_in_note_cloud">Grâce au compte, DELOS reconnaît ton abonnement et charge les jeux du cloud.</string>
@@ -108,6 +109,10 @@
     <string name="xbox_settings_resolution_auto">Automatique</string>
     <string name="xbox_settings_bitrate_help">Le maximum de données par seconde que la console peut envoyer. Plus haut, l’image est plus nette ; plus bas convient à un réseau faible. La console peut envoyer moins que permis.</string>
     <string name="xbox_settings_bitrate_note">Dans le cloud, ton abonnement peut fixer une limite plus basse.</string>
+    <string name="xbox_settings_resolution_plan">Avec Cloud gaming, ton abonnement permet au plus %1$dp ; 1440p n’est possible qu’avec Ultimate. Pour ta propre console, l’abonnement ne compte pas.</string>
+    <string name="xbox_settings_resolution_best_plan">Avec Cloud gaming, ton abonnement permet jusqu’à %1$dp. Pour ta propre console, il ne compte pas.</string>
+    <string name="xbox_settings_resolution_any_plan">Avec Cloud gaming, la meilleure image dépend de ton abonnement ; 1440p n’est possible qu’avec Ultimate. Pour ta propre console, il ne compte pas.</string>
+    <string name="xbox_settings_bitrate_plan">Avec Cloud gaming, ton abonnement permet au plus environ %1$d Mbps. Pour ta propre console, il ne compte pas.</string>
     <string name="xbox_settings_metered_bitrate_help">Le maximum qu’un stream XBOX utilise sur un réseau limité (données mobiles, partage de connexion). Des valeurs plus basses consomment moins. 5 Mbit/s font environ 2,3 Go par heure.</string>
     <string name="xbox_settings_gyro_aim_help">Tourner l’appareil déplace le stick droit, pour viser dans n’importe quel jeu. Avec LT : seulement en maintenant LT.</string>
     <string name="xbox_settings_gyro_aim_lt">Avec LT</string>
@@ -158,4 +163,5 @@
         <item>Je demande aux nuages de s’écarter</item>
         <item>J’envoie ta manette par avion</item>
     </string-array>
+    <string name="xbox_open_refused">La console n’a pas ouvert le jeu. Tu peux le lancer directement sur la console.</string>
 </resources>

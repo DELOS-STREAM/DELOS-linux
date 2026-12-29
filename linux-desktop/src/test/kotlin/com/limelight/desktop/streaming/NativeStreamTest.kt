@@ -119,8 +119,11 @@ class NativeStreamTest {
     @Test fun aConsoleStreamNeverRunsPhaseLock() {
         val phaseLock = PreferenceConfiguration().apply { framePacing = PreferenceConfiguration.FRAME_PACING_PHASE_LOCK }
         assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, NativeStream.consolePreferences(phaseLock).framePacing)
-        // Every other mode, Fast V-Sync included, stays as the PlayStation settings have it
-        for (mode in listOf(PreferenceConfiguration.FRAME_PACING_BALANCED, PreferenceConfiguration.FRAME_PACING_CAP_FPS,
+        // Nor the FPS limit, which would ask a console for a rate it does not have
+        val capped = PreferenceConfiguration().apply { framePacing = PreferenceConfiguration.FRAME_PACING_CAP_FPS }
+        assertEquals(PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS, NativeStream.consolePreferences(capped).framePacing)
+        // Every other mode, Fast V-Sync included, stays as the console's settings have it
+        for (mode in listOf(PreferenceConfiguration.FRAME_PACING_BALANCED,
             PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS, PreferenceConfiguration.FRAME_PACING_FAST_VSYNC)) {
             val prefs = PreferenceConfiguration().apply { framePacing = mode }
             assertEquals(mode, NativeStream.consolePreferences(prefs).framePacing)

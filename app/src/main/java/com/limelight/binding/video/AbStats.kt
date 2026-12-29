@@ -68,7 +68,7 @@ class AbSummary {
  * The stream's per-second statistics windows gathered into a 5 s sample: each metric is the average of the windows that had it.
  * A window whose drawn rate fell below half the stream's frame rate is a stall.
  */
-class AbWindows(private val streamFps: Double, private val windowsPerSample: Int = 5) {
+class AbWindows(var streamFps: Double, private val windowsPerSample: Int = 5) {
     private val pending = ArrayList<Map<String, Double>>()
     var stalls = 0L
         private set
@@ -126,6 +126,9 @@ class AbRecorder(streamFps: Double, private val cpu: ProcessCpu?, private val lo
     private val summary = AbSummary()
     private var startedNanos = 0L
     private var finished = false
+
+    /** The stream's frame rate from the next window on, when it follows the one that arrives. On the windows' thread. */
+    fun streamRate(fps: Double) { windows.streamFps = fps }
 
     /** The network figures of a window; a value that is not known is null. */
     class Network(val receivedFps: Double?, val lossPct: Double?, val rttMs: Int, val rttVarMs: Int, val hostMs: Double?)

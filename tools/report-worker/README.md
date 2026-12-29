@@ -29,8 +29,12 @@ preflight and no `Access-Control-*` header on any response).
 
 | Endpoint | Request | Success |
 |---|---|---|
-| `POST /v1/reports` | Body: the cleaned report as `text/plain; charset=utf-8` (`charset` may be left out). Optional `Content-Encoding: gzip`. At most 128 KiB uncompressed. | `201` with `{"id":"<22 characters>","url":"https://<host>/r/<id>","expires":"<ISO 8601 date>","rescrubbed":<count>}` and `Location: <url>` |
+| `POST /v1/reports` | Body: the cleaned report as `text/plain; charset=utf-8` (`charset` may be left out). Optional `Content-Encoding: gzip`. At most 128 KiB uncompressed. | `201` with `{"id":"<22 characters>","url":"https://<host>/r/<id>","link":"<PUBLIC_LINK>/<id>","expires":"<ISO 8601 date>","rescrubbed":<count>}` and `Location: <url>` |
 | `GET /r/<id>` | `<id>` is 22 characters of base64url (128 random bits) | `200`, the stored text as `text/plain; charset=utf-8`. Headers: `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` |
+
+`link` is the address for people, `https://delos-stream.com/log/<id>`: a page of the DELOS site (`server/log.php` in DELOS-web) that reads the
+report from this Worker and passes it on; it is left out when `PUBLIC_LINK` is not set. A browser that opens `/r/<id>` (`Sec-Fetch-Mode: navigate`) is
+sent there with a `302`; every other client gets the text. `url` stays the Worker's own address: DELOS up to 1.7.4 accepts no other.
 
 Every error is `{"error":"<code>"}` with `Cache-Control: no-store`. The code is a fixed identifier; the text of the request,
 the body and exception messages are never copied into a response.
@@ -108,8 +112,9 @@ install. The app's test fails when its scrubber changes without that file.
 | `REPORTS` | KV namespace binding | The reports and the daily counter |
 | `UPLOAD_LIMITER` | Rate Limiting binding, optional | 5 uploads per 60 s per client |
 | `READ_LIMITER` | Rate Limiting binding, optional | 60 reads per 60 s per client |
+| `PUBLIC_LINK` | Variable, optional | The address in front of an id that people open; without it only the Worker's own address exists |
 
-There are no secrets and no variables.
+There are no secrets.
 
 ## Code map
 

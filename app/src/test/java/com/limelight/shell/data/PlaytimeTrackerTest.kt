@@ -31,6 +31,18 @@ class PlaytimeTrackerTest {
         assertEquals(25_000L, totals[a])
     }
 
+    @Test fun theTotalRunsBetweenTheFlushesAndStaysAfterTheEnd() {
+        tracker.begin(a)
+        now = 5_000; assertEquals(0L, tracker.total)
+        tracker.setConnected(true)
+        now = 9_000; assertEquals(4_000L, tracker.total)
+        tracker.flush()
+        now = 12_000; assertEquals(7_000L, tracker.total)
+        tracker.end()
+        now = 20_000; assertEquals(7_000L, tracker.total)
+        tracker.begin(a); assertEquals("a new stream", 0L, tracker.total)
+    }
+
     @Test fun flushWritesSlicesWithoutDoubleCounting() {
         tracker.begin(a); tracker.setConnected(true)
         now = 30_000; tracker.flush()

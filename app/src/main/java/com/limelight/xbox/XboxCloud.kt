@@ -104,7 +104,7 @@ internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTok
 
     private fun list(offering: XboxOffering, step: String, path: String): List<XboxTitle> {
         val api = apis.getValue(offering)
-        val o = api.send(step, "GET", "${api.cloudBase()}/$path", limitMs = LIST_LIMIT_MS).objectOrFail(step, log)
+        val o = api.send(step, "GET", "${tokens.home(offering).base}/$path", limitMs = LIST_LIMIT_MS).objectOrFail(step, log)
         val entries = o.children("results")
         val found = entries.mapNotNull { XboxTitle.read(offering, it) }
         log.line("$step (${offering.id}): ${o.long("totalItems") ?: "no"} stated, ${entries.size} sent, more to come ${XboxTitle.yes(o.text("continuationToken") != null)}")

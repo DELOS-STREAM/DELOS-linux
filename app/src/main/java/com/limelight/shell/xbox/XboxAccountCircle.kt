@@ -52,7 +52,7 @@ internal fun groupedNumber(value: Int): String {
 
 /** "11 h 20 min". */
 @Composable
-internal fun xboxTime(minutes: Int): String = stringResource(R.string.xbox_time, minutes / 60, minutes % 60)
+internal fun xboxTime(minutes: Int): String = if (minutes < 60) stringResource(R.string.xbox_time_minutes, minutes) else stringResource(R.string.xbox_time, minutes / 60, minutes % 60)
 
 /** How large the account's readings are: their figure, their mark and the gaps. */
 private enum class FigureSize(val text: Float, val mark: Float, val icon: Float, val gap: Float, val before: Float, val between: Float) {
@@ -81,7 +81,7 @@ internal fun XboxAccountCircle(plan: StartPlan, player: XboxPlayer, modifier: Mo
     val stage = LocalStage.current
     val fit = plan.fit
     val c = CircleRowLayout
-    val name = player.gamertag ?: stringResource(R.string.xbox_account)
+    val name = player.title ?: stringResource(R.string.xbox_account)
     val active = player.pass == XboxPass.ACTIVE
     val start = c.logoStart(stage.safe.left, fit.side)
     val room = stage.stageWidth - start - StatusBarLayout.edge(stage.safe.right)
@@ -139,7 +139,7 @@ internal fun XboxAccountCircle(plan: StartPlan, player: XboxPlayer, modifier: Mo
     }
 }
 
-/** The name with the plan under it, or, without a known Game Pass, with the Gamerscore after it and the two lines that say what is known. */
+/** The real name with the gamertag under it, or the gamertag alone (owner, 2026-12-29), and the plan, or, without a known Game Pass, with the Gamerscore after it and the two lines that say what is known. */
 @Composable
 private fun AccountText(name: String, player: XboxPlayer, beside: Boolean, width: Float, lit: () -> Float) {
     val colors = LocalDelosColors.current
@@ -152,7 +152,11 @@ private fun AccountText(name: String, player: XboxPlayer, beside: Boolean, width
     Column(Modifier.widthIn(max = width.px), horizontalAlignment = side, verticalArrangement = Arrangement.spacedBy(8.px)) {
         if (player.pass == XboxPass.ACTIVE) {
             BasicText(name, label.widthIn(max = CircleRowLayout.LABEL_MAX.px), style = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(player.plan ?: stringResource(player.pass.title), Modifier.widthIn(max = CircleRowLayout.META_MAX.px), style = line, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Never cut: beside the circles the readings make room for it, under it both sides are free
+            Column(horizontalAlignment = side) {
+                player.tag?.let { BasicText(it, style = line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                BasicText(player.plan ?: stringResource(player.pass.title), style = line)
+            }
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +167,11 @@ private fun AccountText(name: String, player: XboxPlayer, beside: Boolean, width
             }
         }
         Column(horizontalAlignment = side) {
-            BasicText(stringResource(player.pass.title), style = line.copy(color = colors.text, fontWeight = FontWeight.SemiBold))
+            // Under a real name the gamertag shares the line, so the row stays as high
+            Row {
+                player.tag?.let { BasicText("$it · ", Modifier.weight(1f, fill = false), style = line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                BasicText(stringResource(player.pass.title), style = line.copy(color = colors.text, fontWeight = FontWeight.SemiBold))
+            }
             BasicText(stringResource(player.pass.note), style = line)
         }
     }
@@ -201,7 +209,7 @@ private fun Figure(text: String, size: FigureSize, mark: @Composable (Float) -> 
 
 /** Gamerscore's mark: a "G" on a small disc [size] across, which grows with the text. */
 @Composable
-private fun ScoreMark(size: Float) {
+internal fun ScoreMark(size: Float) {
     val colors = LocalDelosColors.current
     Box(Modifier.size(LocalStage.current.textPx(size).px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
         BasicText("G", style = TextStyle(color = colors.onAccent, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (size * .6f).tpx)) // l10n-ignore

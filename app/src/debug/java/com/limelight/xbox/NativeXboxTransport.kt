@@ -91,6 +91,10 @@ internal class NativeXboxTransport private constructor(private val media: XboxMe
     companion object {
         private val loaded by lazy { runCatching { System.loadLibrary("xbox-transport") }.isSuccess }
 
+        /** Null on a device this library does not load on: it has no XBOX side then. */
+        val factory: XboxTransportFactory? get() = FACTORY.takeIf { loaded }
+
+        /** Opens nothing where the library does not load. */
         val FACTORY = XboxTransportFactory { request, media, events ->
             if (!loaded) return@XboxTransportFactory null
             val transport = NativeXboxTransport(media, events)

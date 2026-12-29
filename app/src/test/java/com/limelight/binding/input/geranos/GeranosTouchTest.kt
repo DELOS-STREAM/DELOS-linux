@@ -238,4 +238,25 @@ class GeranosTouchTest {
         }
         assertTrue(abs(GeranosLayout(140f, 65f, action).stickX - 20f) < .01f)
     }
+
+    @Test
+    fun aHeldControlKeepsItsFingerWhereverItGoes() {
+        val settings = GeranosSettings(kind = GeranosKind.GAMEPAD)
+        val touch = GeranosTouch(GeranosLayout(140f, 75f, settings))
+        val lt = touch.layout.controls.first { it.button == GeranosButton.LT }
+        touch.down(1, lt.x, lt.y, 0)
+        touch.down(2, touch.layout.stickX + 5f, touch.layout.stickY, 0)
+        val next = GeranosLayout(140f, 75f, settings, top = 6f)
+        assertTrue(next.controls.first { it.button == GeranosButton.LT }.y > lt.y)
+        touch.moveTo(next)
+        touch.tick(.1f, 500)
+        touch.move(1, lt.x + .5f, lt.y, 510)
+        assertTrue(touch.isDown(GeranosButton.LT) && touch.left.x > 0f)
+        touch.up(1, 600)
+        touch.tick(.1f, 700)
+        assertFalse(touch.isDown(GeranosButton.LT))
+        // The next finger finds it at its new place
+        next.controls.first { it.button == GeranosButton.LT }.let { touch.down(3, it.x, it.y, 800) }
+        assertTrue(touch.isDown(GeranosButton.LT))
+    }
 }

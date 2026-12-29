@@ -30,6 +30,7 @@
     <string name="xbox_plan_unknown">サブスクリプション未確認</string>
     <string name="xbox_plan_unknown_note">確認が済むと、クラウドで遊べるかどうかがここに表示されます。</string>
     <string name="xbox_time">%1$d 時間 %2$d 分</string>
+    <string name="xbox_time_minutes">%1$d 分</string>
     <string name="xbox_sign_in_title">Microsoft アカウントでサインイン</string>
     <string name="xbox_sign_in_note_console">DELOS はアカウントから本体を見つけます。自宅で遊ぶ場合もインターネットが必要です。</string>
     <string name="xbox_sign_in_note_cloud">DELOS はアカウントからサブスクリプションを確認し、クラウドのゲームを読み込みます。</string>
@@ -108,6 +109,10 @@
     <string name="xbox_settings_resolution_auto">自動</string>
     <string name="xbox_settings_bitrate_help">本体が1秒間に送れるデータの上限です。高いほど鮮明になり、低いほど弱いネットワークに向きます。本体が上限より少なく送ることもあります。</string>
     <string name="xbox_settings_bitrate_note">クラウドでは、サブスクリプションによって上限がさらに低くなることがあります。</string>
+    <string name="xbox_settings_resolution_plan">Cloud gaming では、サブスクリプションにより最大 %1$dp です。1440p は Ultimate のみです。自分の本体には、サブスクリプションは影響しません。</string>
+    <string name="xbox_settings_resolution_best_plan">Cloud gaming では、サブスクリプションにより最大 %1$dp です。自分の本体には影響しません。</string>
+    <string name="xbox_settings_resolution_any_plan">Cloud gaming の最高画質はサブスクリプションによって変わります。1440p は Ultimate のみです。自分の本体には影響しません。</string>
+    <string name="xbox_settings_bitrate_plan">Cloud gaming では、サブスクリプションにより最大約 %1$d Mbps です。自分の本体には影響しません。</string>
     <string name="xbox_settings_metered_bitrate_help">従量制のネットワーク（モバイルデータ、テザリング）で XBOX のストリームが使う上限です。低いほどデータ量が減ります。5 Mbps は1時間に約 2.3 GB です。</string>
     <string name="xbox_settings_gyro_aim_help">端末を回すと右スティックが動き、どのゲームでもエイムできます。LT 時：LT を押している間だけ。</string>
     <string name="xbox_settings_gyro_aim_lt">LT 時</string>
@@ -158,4 +163,5 @@
         <item>雲に道を空けてもらっています</item>
         <item>コントローラーを航空便で送っています</item>
     </string-array>
+    <string name="xbox_open_refused">本体でゲームを開けませんでした。本体から直接起動できます。</string>
 </resources>

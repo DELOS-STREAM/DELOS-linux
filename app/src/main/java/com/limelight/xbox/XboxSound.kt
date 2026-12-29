@@ -34,10 +34,16 @@ internal class XboxSound(private val renderer: AudioRenderer, private val settin
 
     private fun open(samples: Int) {
         val made = runCatching {
-            ConsoleAudio(renderer, CHANNELS, RATE, samples, XboxPrefs.audioBuffer(settings, samples * 1000 / RATE, internet), settings.getBoolean(PsPrefs.SWAP_CHANNELS, false), log::line, decoder())
+            val opus = decoder()
+            try {
+                ConsoleAudio(renderer, CHANNELS, RATE, samples, XboxPrefs.audioBuffer(settings, samples * 1000 / RATE, internet), settings.getBoolean(PsPrefs.SWAP_CHANNELS, false), log::line, opus)
+            } catch (e: Throwable) {
+                opus.close()
+                throw e
+            }
         }.onFailure { log.line("sound: no output (${it.javaClass.simpleName})") }.getOrNull()
         if (made == null) {
-            synchronized(this) { if (++tries < TRIES) { againAt = now() + AGAIN_MS; asked = false } }
+            synchronized(this) { againAt = now() + if (++tries < TRIES) AGAIN_MS else LATER_MS; asked = false }
             return
         }
         log.line("sound: frames of ${samples * 1000 / RATE} ms")
@@ -70,6 +76,8 @@ internal class XboxSound(private val renderer: AudioRenderer, private val settin
         private const val CHANNELS = 2
         private const val TRIES = 10
         private const val AGAIN_MS = 3_000L
+        /** After [TRIES] of them: another app may hold the output for long. */
+        private const val LATER_MS = 30_000L
 
         /** The samples per channel in an Opus [packet] at 48 kHz (RFC 6716, 3.1); null for an empty or impossible one. */
         fun samples(packet: ByteArray): Int? {

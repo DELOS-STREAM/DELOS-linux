@@ -10,6 +10,7 @@ import com.limelight.shell.currentTutorialInput
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.rememberTutorialDevice
 import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.streamHint
 import com.limelight.shell.ui.HintBox
 import com.limelight.shell.ui.LocalDelosColors
@@ -27,7 +28,7 @@ import com.limelight.shell.ui.systemAccentHue
 internal fun InputOnlyLayer(stream: NativeStream) {
     val prefs = remember(stream) { ProfileStore.currentSettings(stream) }
     val appearance = remember(prefs) { AppearanceStore { prefs }.appearance.value }
-    val colors = remember(appearance) { overVideoColors(appearance, systemAccentHue(stream)) }
+    val colors = remember(appearance) { overVideoColors(appearance, systemAccentHue(stream), stream.intent.streamSide()) }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.stageSize) {
             val k = LocalStage.current.dpPerPx * LocalDensity.current.density

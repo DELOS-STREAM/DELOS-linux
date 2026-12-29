@@ -109,7 +109,7 @@ fun PsSettingsScreen(
     // Back from a screen opened here (internet play's sign-in): its tab and row again
     com.limelight.shell.screens.ConsoleSettings(
         shownTabs, startTab, startRow, ready = caps != null, side = PlatformSide.PLAYSTATION, note = stringResource(R.string.ps_settings_note), rowsOf = rowsOf, search = search,
-        terms = { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { settingSearchTerms(res, it) } },
+        terms = { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { PsSettingsLogic.searchTerms(res, it, kind.allowed) } },
         open = { tab, row -> Screen.PsSettings(ps5, startTab = tab, startRow = row) }, openSearch = { tab, row -> Screen.PsSettingsSearch(ps5, tab, row) },
         // The game on this screen's shape with the console's ambient look, for the Ambient mode rows
         extra = { row -> if (row?.key in AmbientSettings.KEYS) com.limelight.shell.screens.AmbientPreview(AmbientSettings.read(values), appearance.reducedMotion) },
@@ -119,7 +119,7 @@ fun PsSettingsScreen(
 /** Where a console's bitrate slider and its zones end, in kbit/s: [most] with the lock open or not, [sure] and [reported] by the picture's lines. */
 internal class ConsoleBitrate(val most: (unlocked: Boolean) -> Int, val sure: (Int) -> Int, val reported: (Int) -> Int,
                               /** What the help says besides the zones. */
-                              @param:StringRes val note: Int? = null)
+                              @param:StringRes val note: Int? = null, /** The number in it, if it has one. */ val noteValue: Int = 0)
 
 /** What the rows of a console's settings differ in; everything else is the same for a PlayStation and an XBOX ([consoleRows]). */
 internal class ConsoleSettingsKind(
@@ -206,7 +206,7 @@ internal fun consoleRows(
             }
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
             val row = ConsoleRow(spec.key, spec.icon, spec.label, spec.description,
-                if (bitrate) listOfNotNull(R.string.ps_settings_bitrate_zones, kind.bitrate.note).joinToString("\n\n") { res.getString(it) }
+                if (bitrate) listOfNotNull(res.getString(R.string.ps_settings_bitrate_zones), kind.bitrate.note?.let { res.getString(it, kind.bitrate.noteValue) }).joinToString("\n\n")
                 else PsSettingsLogic.details(res, spec, values, choices, budget, caps?.decoderNote(res, spec.key, decoded, kind.codecs)), value,
                 enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values),
                 gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
@@ -425,6 +425,13 @@ internal object PsSettingsLogic {
         "list_fps" to R.string.ps_help_list_fps,
         "video_format" to R.string.ps_help_video_format,
         "checkbox_enable_hdr" to R.string.ps_help_checkbox_enable_hdr,
+        "frame_pacing" to R.string.ps_help_frame_pacing,
+    ) + upscalerHelp
+
+    /** The rows whose PC help says that the stream menu keeps a change for that app: a console's go to its settings, for every game (both consoles). */
+    val upscalerHelp: Map<String, Int> get() = mapOf(
+        "checkbox_sgsr" to R.string.ps_help_checkbox_sgsr,
+        "list_sgsr_supersampling_level" to R.string.ps_help_list_sgsr_supersampling_level,
     )
 
     /** The codecs a PS5 ([ps5]) or a PS4 sends. */
@@ -449,17 +456,33 @@ internal object PsSettingsLogic {
     }
 
     /**
-     * The panel text of a console row: the selected choice's own console text (`ps_help_<key>_<value>`; every choice of the rows in
-     * [help] has one, owner 2026-12-01), else the setting's console description; rows without console wording use the PC help.
+     * The panel text of a console row: the selected choice's text ([choiceHelp]; every choice of the rows in [help] has one, owner
+     * 2026-12-01), else the setting's console description; rows without console wording use the PC help. The upscaler's rows keep the
+     * notes of the PC's (dropped frames, Sharpen only).
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
                 budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE,
                 decoderNote: String? = null): String {
-        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget, decoderNote)
+        if (spec.key !in help || spec.key in upscalerHelp) return SettingsHelp.details(res, spec, values, choices, budget, decoderNote) { anyChoiceHelp(res, spec.key, it) }
         val value = (values[spec.key] ?: spec.default)?.toString()
         val selected = choices.firstOrNull { it.value == value }
-        val own = selected?.let { com.limelight.shell.settings.lookup(res, "ps_help_${spec.key}_${com.limelight.shell.settings.slug(it.value)}") }
+        val own = selected?.let { choiceHelp(res, spec.key, it.value) }
         return listOfNotNull(decoderNote, if (selected != null && own != null) "${selected.label}\n$own" else spec.description).joinToString("\n")
+    }
+
+    /** What the choice [value] of [key] does on a console: its console text (`ps_help_<key>_<value>`), else the PC's where that is true of both. */
+    private fun choiceHelp(res: ShellText, key: String, value: String): String? {
+        val name = "help_${key}_${com.limelight.shell.settings.slug(value)}"
+        return com.limelight.shell.settings.lookup(res, "ps_$name") ?: com.limelight.shell.settings.lookup(res, name)
+    }
+
+    /** [choiceHelp], with the texts made for values the device added. */
+    private fun anyChoiceHelp(res: ShellText, key: String, value: String): String = choiceHelp(res, key, value) ?: SettingsHelp.choice(res, key, value)
+
+    /** What the search finds a console's row by: only the choices it offers ([allowed]), in the words the row shows. */
+    fun searchTerms(res: ShellText, spec: SettingSpec, allowed: Map<String, Set<String>>): String {
+        val offered = allowed[spec.key]?.let { values -> spec.copy(choices = spec.choices.filter { it.value in values }) } ?: spec
+        return settingSearchTerms(res, offered) { anyChoiceHelp(res, spec.key, it) }
     }
 
     fun maxBitrate(unlocked: Boolean) = if (unlocked) PsPrefs.UNLOCKED_MAX_BITRATE_KBPS else PsPrefs.MAX_BITRATE_KBPS

@@ -111,6 +111,7 @@
     <string name="ps_help_list_fps">Nastavuje, kolik snímků za sekundu konzole posílá: 30 nebo 60.</string>
     <string name="ps_help_video_format">Nastavuje kodek, kterým konzole kóduje obraz: HEVC nebo H.264.</string>
     <string name="ps_help_checkbox_enable_hdr">Požádá konzoli o HDR. Potřebuje kodek HEVC, hru s HDR a obrazovku, která HDR zobrazí; jinak obraz zůstane v SDR.</string>
+    <string name="ps_help_frame_pacing">Určuje, kdy se dekódované snímky dostanou na obrazovku: méně čekání znamená rychlejší odezvu, zatímco vyrovnávací paměť může pohyb ustálit. Výchozí je nejnižší latence.</string>
     <string name="ps_help_list_resolution_640x360">Nejmenší obraz, který konzole posílá. Vyber ho na slabé nebo vytížené Wi-Fi síti: detailů je málo, ale stream zůstane stabilní.</string>
     <string name="ps_help_list_resolution_1280x720">Vyvážená velikost: ostrá na displeji kapesního zařízení a nenáročná na síť. Dobrá volba pro většinu Wi-Fi připojení.</string>
     <string name="ps_help_list_resolution_1920x1080">Nejostřejší obraz, jaký konzole umí poslat. Vyber ho na rychlé domácí síti nebo velké obrazovce; potřebuje největší šířku pásma.</string>
@@ -118,4 +119,9 @@
     <string name="ps_help_list_fps_60">Plynulý pohyb a menší zpoždění. Vyber ho vždy, když to tvoje síť zvládne; většina her je dělaná pro 60.</string>
     <string name="ps_help_video_format_neverh265">H.264 funguje s každým dekodérem. Vyber ho, pokud se HEVC na tomto zařízení seká nebo ukazuje chyby; potřebuje větší šířku pásma a nepodporuje HDR.</string>
     <string name="ps_help_video_format_forceh265">HEVC dává lepší obraz při stejné šířce pásma a je nutný pro HDR. Nejlepší volba, když toto zařízení HEVC dekóduje dobře.</string>
+    <string name="ps_help_frame_pacing_fast_vsync">Synchronizuje zobrazení s nižší z hodnot FPS streamu a obnovovací frekvence displeje. Zkus to pro pravidelné časování bez vyrovnávací paměti režimu Nejplynulejší video.</string>
+    <string name="ps_help_checkbox_sgsr">Použije DELOS Pearl, náš vlastní upscaler, ke zvětšení streamu s nižším rozlišením na tomto zařízení. Řídí ho Nacre, malá neuronová síť, kterou jsme sami natrénovali, a přizpůsobí ho každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Stojí to výkon GPU. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
+    <string name="ps_help_list_sgsr_supersampling_level">U streamu, který už odpovídá obrazovce, ho na tomto zařízení vykreslí ve větší vnitřní velikosti a pak zmenší. Může to zjemnit hrany, ale spotřebuje víc času GPU a paměti. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
+    <string name="ps_help_list_sgsr_supersampling_level_1">Vykreslí stream velikosti obrazovky v 1,33× šířce a výšce a pak ho zmenší: z 1080p je 2560 × 1440. Vyber pro jemnější detaily s menší zátěží GPU než 2×. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
+    <string name="ps_help_list_sgsr_supersampling_level_2">Vykreslí stream velikosti obrazovky v dvojnásobné šířce a výšce a pak ho zmenší: z 1080p je 3840 × 2160. Vyber pro jemnější detaily, když máš dost času GPU a paměti. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
 </resources>

@@ -44,7 +44,7 @@ internal object XboxPrefs {
     /** The most a console is reported to send at [height] lines: where its quality tier ends ([XboxQuality]). */
     fun reportedKbps(height: Int): Int = if (height <= 720) 8_000 else if (height <= 1080) 18_000 else MAX_BITRATE_KBPS
 
-    /** The pacing modes of a console stream: a console has no pacing timer of ours either. */
+    /** The pacing modes of a console stream, the PlayStation's. */
     val PACING_MODES = PsPrefs.FRAME_PACING
 
     /** The settings file, with what a console streams written the first time (the classic keys' own defaults are a PC's). */
@@ -63,13 +63,21 @@ internal object XboxPrefs {
         // An older file has another size there for "auto"
         val classic = classicSize(size(prefs))
         if (prefs.getString(RESOLUTION, null) != classic) prefs.edit().putString(RESOLUTION, classic).apply()
-        if (prefs.getString(FRAME_PACING, null)?.let { it !in PACING_MODES } == true) prefs.edit().remove(FRAME_PACING).apply()
+        PsPrefs.migratePacing(prefs)
         return prefs
     }
 
     fun size(prefs: SharedPreferences): String = prefs.getString(SIZE, null)?.takeIf { it in SIZES } ?: AUTO
 
     fun setSize(prefs: SharedPreferences, size: String) = prefs.edit().putString(SIZE, size).putString(RESOLUTION, classicSize(size)).apply()
+
+    /** The cloud's server the account chose ([account]: [XboxStore.account]), each account its own; null: Microsoft's choice. */
+    fun server(prefs: SharedPreferences, account: String?): String? = prefs.getString(serverKey(account), null)
+
+    fun setServer(prefs: SharedPreferences, account: String?, server: String?) =
+        prefs.edit().run { if (server == null) remove(serverKey(account)) else putString(serverKey(account), server) }.apply()
+
+    private fun serverKey(account: String?) = "xbox_server_${account.orEmpty()}"
 
     /** The lines of the largest picture [size] brings. */
     private fun lines(size: String): Int = size.toIntOrNull() ?: AUTO_LINES

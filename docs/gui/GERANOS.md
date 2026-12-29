@@ -21,19 +21,31 @@ Sizes are physical, in millimetres along the thumb's arc from the lower right co
 the chosen size gets smaller controls (`GeranosLayout.scale`), never overlapping ones. Display cutouts are left free.
 
 **The layout has priority** (owner, 2026-12-27; rule L19 of [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md)): it rests on research, so statistics, hints and buttons adapt to it and
-never the other way round.
+not the other way round.
 
-The statistics (`StatsPlace.kt · statsPlace`) keep 24 stage px to every control that shows, the sticks at rest and the open drawer included. Where their
-own place is not free:
+The one exception (owner, 2026-12-29) is the **Compact statistics**: they always lie at the very top over the full width, exactly as without touch controls,
+and the controls make room (`GeranosLayout.withRoom`). Each step goes only as far as needed, and the next one follows only where it does not do:
 
-| Statistics | What they do, in this order |
-|---|---|
-| Compact | The topmost free row in the upper half that holds three or four pinned readings, at the top edge still as the notch, lower down as a plate that is round on every side. The sign and the running row stay where they fit; then the gaps shrink, the labels get short and readings leave (at least one stays) |
-| Full | The nearest free place in its corner's half of the screen, else the compact form with the running row as its second line, on that side where the row has room |
+| Step | What changes | What stays |
+|---|---|---|
+| 1 | The controls at the top edge go straight down, 24 stage px under the statistics: Back, Guide, Start, the touchpad, L3, R3 and the drawer's button; like a gamepad LT/LB and RT/RB with them | Every place from left to right, the thumb's arc, the D-pad, both sticks, the camera |
+| 2 | RT and RB (LT and LB) close up, so RB is as far from RT as from Y. No control that made room is under 1.3 mm from another, unless a small screen has them closer anyway | The same |
+| 3 | The air under the statistics shrinks from 24 to 12 stage px | The same |
+| 4 | The whole layout gets smaller | The controls' order |
 
-The text and the player's size stay. The change is a fade-through (`StatsPlacing`), so the statistics cross no control. A finger on them belongs to DELOS
-Geranos: the running row cannot be swiped meanwhile. Under the open stream menu, which covers the controls, the statistics have their own place. The
-free layout changes nothing.
+Like a gamepad at 100 % on a 20:9 phone step 1 does down to a screen 66.6 mm high (6.4 inch), step 2 to 64.8, step 3 to 64.0; a 6.1 inch phone gets 3 % smaller
+controls. In the other layouts step 4 needs large controls (130 %) on a phone, 3 to 7 %, or large statistics (120 %) on a 5 inch one, up to 12 %.
+
+The controls move when the statistics come, change their size or go (they return once the statistics have gone), gliding over `Motion.FADE`, at once with reduced
+motion. A finger finds them at the new place from the first frame, and a held control stays held. The room comes from the statistics alone (`compactStatsRoom`),
+never from where the controls are. The running row can be swiped, as without touch controls.
+
+The **Full statistics** move no control. They keep 24 stage px to every control that shows, the sticks at rest and the open drawer included
+(`StatsPlace.kt · statsPlace`). Where their corner is not free they take the nearest free place in its half of the screen, else the compact form with the running row as its
+second line, on that side in the topmost free row that holds three or four pinned readings; there the sign and the running row stay where they fit, then the gaps shrink, the
+labels get short and readings leave (at least one stays). The change is a fade-through (`StatsPlacing`), so they cross no control, and a finger on them belongs to DELOS Geranos.
+
+The text and the player's size stay. Under the open stream menu, which covers the controls, the statistics have their own place. The free layout changes nothing.
 
 | Layout | On the screen | Camera |
 |---|---|---|
@@ -70,7 +82,12 @@ change it is repeated three times, 25 ms apart, so a lost packet leaves nothing 
 everything go. The stream menu's edge swipe is taken before the overlay sees it.
 
 `GeranosControls.watch` tells where the visible controls stand, only when that changes (another layout or size, the drawer, a held extra button, shown or
-hidden), never for a touch alone.
+hidden, `makeRoom` for the statistics), never for a touch alone.
+
+### Colours (`OscStyle`)
+
+Whatever is pressed or held wears the main colour of the stream's platform: the profile's palette for a PC, PlayStation's blue, XBOX's green (a console and the
+cloud). The free layout and its keys do the same.
 
 ### In the stream menu (`MenuPage.TOUCH`)
 
@@ -90,8 +107,9 @@ game. The controls are hidden while a gamepad is connected; the stream menu show
 |---|---|
 | Touch rules, camera, latches, drawer, layouts on six shapes and three sizes | `GeranosTouchTest` |
 | Which rows show | `GeranosPrefsTest` |
-| The statistics beside the controls: every layout, size and corner on seven screens | `StatsPlaceTest`; `GeranosControlsTest` for what the controls tell |
+| The statistics beside the controls: every layout, size and corner on ten screens, the room for the compact ones and its steps | `StatsPlaceTest`; `GeranosControlsTest` for what the controls tell and that a held one stays held |
 | The same on an emulator, with the real overlay | `StatsBenchActivity` with `--es overlay full\|compact --es geranos clean\|action\|gamepad` (its comment lists the rest) |
+| A pressed control wears the stream's platform: PC with its palette, PlayStation, XBOX, one after another | `OscStyleTest` |
 | The look | Previews `osc_preview` and `settings` with `--es preview_geranos clean\|action\|gamepad` |
 
 ### Not verified

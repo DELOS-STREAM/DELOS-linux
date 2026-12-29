@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,7 +115,7 @@ fun StatusBar(
     cell: CellStatus? = null,
     /** In the PC's place: which settings these are ("PC settings", "PlayStation settings"; #179), never with [pcName]. */
     badge: String? = null,
-    /** What this part of the app is called, after a hairline beside the brand ("XBOX Cloud Gaming"). */
+    /** What this part of the app is called, after a hairline beside the brand ("XBOX Game Pass"). */
     section: String? = null,
 ) {
     FittedStatusBar(LocalStage.current.compact, nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell, badge, section)
@@ -468,7 +469,10 @@ private fun BatteryIndicator(battery: BatteryStatus) {
     // a ring pulses out from the outline, like the one around the focused cover. The phase is read while drawing only, so
     // the animation redraws the icon without recomposing it every frame.
     val phase: State<Float>? = if (battery.charging) {
-        rememberEffectLoop(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)))
+        // On a console's side in the frames of its background: alone at 60 a second it had the whole page drawn twice as often while the device
+        // charged. The PC's side draws its own background at 60, and frames of another beat would come on top of those
+        val side by com.limelight.shell.side.ShellSide.active.collectAsState()
+        rememberEffectLoop(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), slow = side != com.limelight.shell.side.PlatformSide.PC)
     } else null
     val fill = if (battery.low) LowRed else OnlineGreen
     val well = batteryWell(colors.text)

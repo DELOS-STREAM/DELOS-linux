@@ -82,6 +82,12 @@ object Motion {
      * fade only; on a TV the title and the row change on their place and fade in over [FADE] ([titleEntrance]).
      */
     const val INFO_SLIDE = 32f
+
+    /** A grid that takes another number of tiles a row scales by this share of the real change of size while it fades through ([SheetThrough]; owner, 2026-12-29). */
+    const val ZOOM_SHARE = 1f / 3f
+
+    /** How far a leaving sheet scales when its tiles become [ratio] times as large; the arriving one starts at the inverse. */
+    fun zoomScale(ratio: Float): Float = if (ratio >= 1f) 1f + (ratio - 1f) * ZOOM_SHARE else 1f / (1f + (1f / ratio - 1f) * ZOOM_SHARE)
     const val TITLE_IN = 800
 
     /** The title's and the info row's slide: ease-out without overshoot, a long soft landing. */

@@ -111,6 +111,7 @@
     <string name="ps_help_list_fps">设置主机每秒发送的帧数：30或60。</string>
     <string name="ps_help_video_format">设置主机编码画面所用的编解码器：HEVC或H.264。</string>
     <string name="ps_help_checkbox_enable_hdr">向主机请求HDR画面。需要使用HEVC编解码器、游戏支持HDR且屏幕能显示HDR；否则画面仍为SDR。</string>
+    <string name="ps_help_frame_pacing">控制解码后的帧何时显示到屏幕：等待越少响应越快，而缓冲可让动作更稳定。默认为最低延迟。</string>
     <string name="ps_help_list_resolution_640x360">主机发送的最低分辨率。适合信号弱或拥挤的Wi-Fi网络：细节较少，但串流保持稳定。</string>
     <string name="ps_help_list_resolution_1280x720">均衡的分辨率：在掌机屏幕上足够清晰，对网络的负担也小。适合大多数Wi-Fi连接。</string>
     <string name="ps_help_list_resolution_1920x1080">主机能发送的最清晰画面。适合高速家庭网络或大屏幕；需要的带宽最多。</string>
@@ -118,4 +119,9 @@
     <string name="ps_help_list_fps_60">动作流畅，延迟更低。只要网络跟得上就选它；大多数游戏都是按60帧设计的。</string>
     <string name="ps_help_video_format_neverh265">H.264兼容所有解码器。如果HEVC在本设备上卡顿或出错，可以选它；它需要更多带宽，且不支持HDR。</string>
     <string name="ps_help_video_format_forceh265">HEVC在相同带宽下画质更好，HDR也必须使用它。本设备能流畅解码HEVC时的最佳选择。</string>
+    <string name="ps_help_frame_pacing_fast_vsync">将画面呈现同步到串流帧率与屏幕刷新率中较低者。想要规律的时序又不想有“最流畅”的缓冲时可以试试。</string>
+    <string name="ps_help_checkbox_sgsr">在此设备上用我们自己开发的超分 DELOS Pearl 放大较低分辨率的串流。我们亲自训练的小型神经网络 Nacre 会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
+    <string name="ps_help_list_sgsr_supersampling_level">对于已适合屏幕的串流，在本设备上以更大的内部尺寸渲染后再缩小。这可以让边缘更精细，但会占用更多GPU时间和内存。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
+    <string name="ps_help_list_sgsr_supersampling_level_1">将屏幕尺寸的串流按宽高各 1.33 倍渲染后再缩小：1080p 变为 2560x1440。想要更精细的细节且 GPU 开销低于 2 倍时选择。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
+    <string name="ps_help_list_sgsr_supersampling_level_2">将屏幕尺寸的串流按宽高各两倍渲染后再缩小：1080p 变为 3840x2160。GPU 时间和显存充足时选择，可获得更精细的细节。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
 </resources>

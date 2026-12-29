@@ -207,7 +207,7 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
         psInstance.set(null, psConsoles)
         // The shell offers a report for a crash of an earlier run, once per process: that was this call, so no card covers a preview
         runCatching { ProblemMonitor.detectAtStart(context) }
-        appearanceStore.update { it.copy(dark = PreviewFixtures.look.dark, palette = PreviewFixtures.look.palette,
+        appearanceStore.update { it.copy(followSystem = false, dark = PreviewFixtures.look.dark, palette = PreviewFixtures.look.palette,
             reducedMotion = PreviewFixtures.look.reducedMotion, interfaceSize = interfaceSize) }
         startupStore.update { it.copy(defaultPc = PreviewFixtures.ACTIVE_PC) }
         PreviewFixtures.seed(repo, profiles.settings())

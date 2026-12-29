@@ -109,6 +109,9 @@ class StreamMenu(private val game: DelosStreamActivity) {
     /** The stream's first-use hints (how to open this menu, a PlayStation's buttons); B closes them before the game gets it. */
     private val hints = StreamHints(game)
 
+    /** Whether one of them shows; from any thread. */
+    val hintOpen: Boolean get() = hints.open
+
     /** The stream connected: its hints appear once its first picture shows. */
     fun streamStarted() = hints.streamStarted()
 
@@ -488,6 +491,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
             (game.conn as? com.limelight.ps.PsConnection)?.tapButton(com.limelight.ps.PsButton.SHARE)
         }
         override fun pressXboxButton() { game.tapGuide() }
+        override val cloudHours get() = game.cloudHours
         override val leavingQuits get() = (game.conn as? ConsoleConnection)?.leavingQuits == true
         override val microphoneAvailable get() = (game.conn as? ConsoleConnection)?.microphoneAvailable == true
         override val microphoneMuted get() = (game.conn as? ConsoleConnection)?.microphoneMuted != false

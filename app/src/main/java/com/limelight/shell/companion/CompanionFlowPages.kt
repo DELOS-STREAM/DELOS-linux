@@ -165,7 +165,7 @@ internal data class ResultPage(val data: FlowResult, val onReconnect: () -> Unit
     override fun Content() {
         val closed = data.kind == StreamResultKind.HOST_CLOSED
         val next = when {
-            data.console -> if (closed) null else R.string.companion_shell_lost_console
+            data.console -> if (closed || data.cloud) null else R.string.companion_shell_lost_console
             closed -> R.string.companion_flow_closed_guidance
             else -> R.string.companion_flow_lost_guidance
         }
@@ -186,7 +186,7 @@ internal data class ProblemPage(val data: FlowResult, val onTryAgain: () -> Unit
     @Composable
     override fun Content() = FailurePage(
         Symbols.ERROR, data.title, stringResource(R.string.companion_flow_problem_title), data.sentence,
-        stringResource(if (data.console) R.string.companion_shell_recovery_console else R.string.companion_flow_recovery), FlowText.code(data.details, data.sentence),
+        stringResource(if (data.cloud) R.string.xbox_problem_service else if (data.console) R.string.companion_shell_recovery_console else R.string.companion_flow_recovery), FlowText.code(data.details, data.sentence),
         listOf(CompanionAction(stringResource(R.string.stream_result_try_again), Symbols.REFRESH, onTryAgain, primary = true, weight = 1.6f), backAction(data.console, onBack)),
     )
 }

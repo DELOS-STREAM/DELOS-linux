@@ -297,7 +297,7 @@ fun Modifier.liquidGlass(haze: HazeState?, shape: Shape, translucent: Boolean = 
     val rim = hintRim(LocalDelosColors.current.accent2)
     return this
         // Liquid Glass's dark hairline outside the edge, the pointer's too (G1, [haloLine]), where the card is live glass
-        .then(if (live && haze != null) Modifier.haloLine(shape, stage.dpPerPx, LocalDelosColors.current.halo) else Modifier)
+        .then(if (live && haze != null) Modifier.haloLine(shape, stage.dpPerPx, glassHaloColor()) else Modifier)
         // As the prototype (.fh): border 1px white .16 and an accent2 rim .14, as ONE 1 px vector stroke centred on the clip's edge, drawn
         // over the clipped glass (owner, 2026-12-18: the outline read jagged). Modifier.border rasterises a generic outline (the caret's)
         // into a cached bitmap and clears its outer half with a mask scaled by a pixel, so its line was uneven along the curves and
@@ -616,7 +616,10 @@ data class HintCaret(val side: Side, val at: Float) { enum class Side { DOWN, ST
  * A hint's capsule with its caret as one contour, the caret [tip] px long: down from the lower edge at [caretX] px from the start
  * ([HintCaretOutline]), or ([start]) out of the start end's apex.
  */
-internal class HintCaretShape(private val caretX: Float, private val tip: Float, private val start: Boolean = false) : Shape {
+internal class HintCaretShape(private val caretX: Float, private val tip: Float, private val start: Boolean = false) : CaretShape {
+    override fun body(size: androidx.compose.ui.geometry.Size) =
+        if (start) CaretBody(tip, size.width, size.height / 2f) else CaretBody(0f, size.width, (size.height - tip) / 2f)
+
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                                density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
         val path = Path()

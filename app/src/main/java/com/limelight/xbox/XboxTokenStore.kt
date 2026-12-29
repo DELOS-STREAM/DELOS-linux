@@ -14,6 +14,8 @@ internal interface XboxStore {
     var pendingSession: String?
     /** Stands for the signed-in account where something of DELOS's own is kept per account: a hash, not its id. Null when signed out or not known yet. */
     var account: String?
+    /** The cloud's server that account chose, by the service's name for it; null: the service's default. */
+    var server: String?
     /** A random id of this installation, sent on the message channel (8.1). */
     val installId: String
 }
@@ -22,7 +24,7 @@ internal interface XboxStore {
  * [XboxStore] in the app's private preferences, which every backup leaves out. The refresh token is sealed by the platform (Android: a
  * Keystore key of its own); a record that cannot be sealed or read counts as signed out, never as plain text.
  */
-internal class XboxTokenStore(context: Context, private val log: XboxLog, seal: (() -> TokenSeal)? = null) : XboxStore {
+internal class XboxTokenStore(private val context: Context, private val log: XboxLog, seal: (() -> TokenSeal)? = null) : XboxStore {
     private val prefs = context.applicationContext.getSharedPreferences("xbox", Context.MODE_PRIVATE)
     private val record = SealedRecord(prefs, "sealed", seal ?: { platformSeal(context.applicationContext, "xbox_tokens") })
 
@@ -39,14 +41,16 @@ internal class XboxTokenStore(context: Context, private val log: XboxLog, seal: 
                 .onFailure { log.line("the sign-in cannot be sealed: not kept (${it.javaClass.simpleName})"); forget() }
         }
 
-    /** Whether a sign-in is kept; does not open it (that asks the Keystore). */
-    val signedIn: Boolean get() = record.kept
-
     private fun forget() = prefs.edit().also(record::remove).remove("account").apply()
 
     override var account: String?
         get() = prefs.getString("account", null)
         set(value) { if (value != account) prefs.edit().putString("account", value).apply() }
+
+    private val settings by lazy { XboxPrefs.prefs(context) }
+    override var server: String?
+        get() = XboxPrefs.server(settings, account)
+        set(value) = XboxPrefs.setServer(settings, account, value)
 
     override var pendingSession: String?
         get() = prefs.getString("pending_session", null)

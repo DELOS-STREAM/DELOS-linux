@@ -57,7 +57,7 @@ class ReadableColorsTest {
             assertReads("$name onFill", c.onFill, c.fill)
             assertReads("$name onAccent3", c.onAccent3, c.accent3)
             // The mark of a tick box and the knob of a switch lie on the gradient from the fill to the second accent: 3:1 for a shape
-            for (fill in listOf(c.fill, c.accent2)) assertTrue("$name onAccent2: ${ratio(c.onAccent2, fill)}", ratio(c.onAccent2, fill) >= Legibility.MIN_MARK)
+            for (fill in listOf(c.fill, c.gradientEnd)) assertTrue("$name onAccent2: ${ratio(c.onAccent2, fill)}", ratio(c.onAccent2, fill) >= Legibility.MIN_MARK)
         }
     }
 
@@ -67,6 +67,17 @@ class ReadableColorsTest {
         for (under in listOf(c.bg, c.bg2, c.surface.compositeOver(c.bg), c.surface3.compositeOver(c.bg))) {
             for (text in listOf(c.status.warn, c.status.bad, c.status.high, c.status.over, c.text3)) assertReads("state", text, under)
             for (mark in listOf(c.status.online, c.offEdge, c.accent)) assertTrue("mark ${ratio(mark, under)}", ratio(mark, under) >= Legibility.MIN_MARK)
+        }
+    }
+
+    /** A gradient from the main colour ends in the second one, as before the token; only the PlayStation side's would mix blue and gold, and ends in a blue. */
+    @Test fun onlyPlayStationsGradientsEndElsewhereThanInTheSecondColour() {
+        for ((name, c) in themes) if (name.startsWith("PlayStation")) {
+            assertTrue(name, c.gradientEnd != c.accent2 && c.gradientEnd.blue > c.gradientEnd.red)
+            assertEquals(name, c.gradientEnd, c.progress)
+        } else {
+            assertEquals(name, c.accent2, c.gradientEnd)
+            if (!name.startsWith("XBOX")) assertEquals(name, c.accent2, c.progress)
         }
     }
 
@@ -91,8 +102,8 @@ class ReadableColorsTest {
     @Test fun overTheVideoTheThemeIsAlwaysDark() {
         val hues = SystemHues(268f, 30f)
         for (p in Palette.entries) for (my in listOf(false, true)) {
-            val dark = overVideoColors(Appearance(dark = true, palette = p, materialYou = my), hues)
-            assertEquals("$p", dark, overVideoColors(Appearance(dark = false, palette = p, materialYou = my), hues))
+            val dark = overVideoColors(Appearance(dark = true, palette = p, materialYou = my), hues, PlatformSide.PC)
+            assertEquals("$p", dark, overVideoColors(Appearance(dark = false, palette = p, materialYou = my), hues, PlatformSide.PC))
             assertTrue("$p", dark.dark && dark.accent == delosColors(Appearance(dark = true, palette = p, materialYou = my), hues).accent)
         }
         assertEquals(overVideoColors(Appearance(), null, PlatformSide.PLAYSTATION), overVideoColors(Appearance(dark = false, palette = Palette.IRIS), hues, PlatformSide.PLAYSTATION))
@@ -100,8 +111,8 @@ class ReadableColorsTest {
 
     /** The brightest and the darkest picture under the statistics' plate and the stream menu's gradient. */
     @Test fun textOverTheVideoReadsOnAnyPicture() {
-        val overVideo = Palette.entries.associate { it.name to overVideoColors(Appearance(dark = false, palette = it), null) } +
-            (0 until 360 step 5).associate { "Material You $it" to overVideoColors(Appearance(dark = false, materialYou = true), SystemHues(it.toFloat(), 30f)) } +
+        val overVideo = Palette.entries.associate { it.name to overVideoColors(Appearance(dark = false, palette = it), null, PlatformSide.PC) } +
+            (0 until 360 step 5).associate { "Material You $it" to overVideoColors(Appearance(dark = false, materialYou = true), SystemHues(it.toFloat(), 30f), PlatformSide.PC) } +
             mapOf("PlayStation" to overVideoColors(Appearance(), null, PlatformSide.PLAYSTATION), "PlayStation statistics" to playStationStatsColors(), "XBOX" to PlatformSide.XBOX.statsColors(Appearance(dark = false), null))
         for ((name, c) in overVideo) for (picture in listOf(Color.White, Color.Black)) {
             val under = c.bg.copy(alpha = OVER_VIDEO_PLATE).compositeOver(picture)

@@ -27,7 +27,7 @@ class XboxStreamPartsTest {
         @Volatile var hanging: java.util.concurrent.CountDownLatch? = null
         /** Set: what the decoder throws from now on. */
         @Volatile var broken: RuntimeException? = null
-        override fun prepareForStop() { hanging?.countDown() }
+        override fun prepareForStop() { super.prepareForStop(); hanging?.countDown() }
         override fun submitDecodeUnit(data: ByteArray, length: Int, type: Int, number: Int, frameType: Int, latency: Char, firstUs: Long, completeUs: Long): Int {
             val kind = when (type) { MoonBridge.BUFFER_TYPE_SPS -> "sps"; MoonBridge.BUFFER_TYPE_PPS -> "pps"; else -> "data" }
             broken?.let { throw it }
@@ -36,8 +36,11 @@ class XboxStreamPartsTest {
             return answer
         }
         override fun setFrameTimesAreNanoTime() { calls += "nanoTime" }
+        override fun followArrivalRate() { calls += "arrivalRate" }
         override fun changeSize(width: Int, height: Int) { calls += "size $width×$height" }
         override fun cleanup() { calls += "cleanup" }
+        var asked: Pair<Int, Int>? = null
+        override fun askedSize(width: Int, height: Int) { if ("start" !in calls) asked = width to height }
         override fun getCapabilities() = 0
         override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {}
         fun take() = calls.toList().also { calls.clear() }
@@ -46,13 +49,22 @@ class XboxStreamPartsTest {
     private val sizes = ArrayList<Pair<Int, Int>>()
     private fun video(renderer: Renderer) = XboxVideo(renderer, { 60 }, XboxLog {}) { w, h -> sizes += w to h }
 
+    @Test fun theDecoderSideKnowsTheSizeAskedForBeforeItIsSetUp() {
+        val renderer = Renderer()
+        XboxVideo(renderer, { 60 }, XboxLog {}, wanted = { XboxWantedPicture(1280, 720, 60, "720HQ") }) { _, _ -> }.picture(key(1, 1920, 1080))
+        assertEquals(1280 to 720, renderer.asked)
+        val own = Renderer()
+        video(own).picture(key(1, 1920, 1080))
+        assertEquals("the console's own choice", 0 to 0, own.asked)
+    }
+
     @Test fun theFirstKeyframeSetsTheDecoderUpAndAnotherSizeChangesItBeforeItsPicture() {
         val renderer = Renderer()
         val video = video(renderer)
         assertFalse("without a keyframe there is nothing to start with", video.picture(delta(1)))
         assertEquals(emptyList<String>(), renderer.take())
         assertTrue(video.picture(key(2, 1920, 1080)))
-        assertEquals(listOf("nanoTime", "setup 1920×1080@60", "start", "sps 2 key 4", "pps 2 key 2", "data 2 key 9"), renderer.take())
+        assertEquals(listOf("nanoTime", "arrivalRate", "setup 1920×1080@60", "start", "sps 2 key 4", "pps 2 key 2", "data 2 key 9"), renderer.take())
         assertTrue(video.picture(delta(3)))
         assertTrue("a keyframe of the same size is only a picture", video.picture(key(4, 1920, 1080)))
         assertEquals(listOf("data 3 delta 9", "sps 4 key 4", "pps 4 key 2", "data 4 key 9"), renderer.take())

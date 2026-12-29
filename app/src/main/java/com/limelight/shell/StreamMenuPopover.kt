@@ -54,8 +54,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.BoxScope
+import com.limelight.shell.ui.CaretBody
 import com.limelight.shell.ui.CaretCardGlass
 import com.limelight.shell.ui.drawHaloLine
+import com.limelight.shell.ui.glassHaloColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -277,6 +279,7 @@ internal fun StreamMenuPopover(
     val colors = LocalDelosColors.current
     val cardTint = remember(colors) { colors.inPalette(CardTint) }
     val dpPerPx = LocalStage.current.dpPerPx
+    val halo = glassHaloColor()
     val maxHeight = ((popoverMaxHeight(LocalStage.current.stageHeight, LocalDockGeometry.current) + L.CARET_HEIGHT) * k).roundToInt()
     val tvCard = remember { TvCardPath() }
     val glassSource = LocalStreamGlass.current
@@ -305,7 +308,7 @@ internal fun StreamMenuPopover(
                     // Large glass over the stream (G1): the glass is the card's first child ([PopoverCardGlass]); no drop shadow, the
                     // dark hairline outside the outline, and Apple's 1 px rim over the content
                     val path = caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
-                    drawHaloLine(path, a, dpPerPx, colors.halo)
+                    drawHaloLine(path, CaretBody(0f, size.width, L.POPOVER_RADIUS * k), a, dpPerPx, halo)
                     clipPath(path) {
                         this@drawWithContent.drawContent()
                         drawPath(path, Color.White.copy(alpha = POPOVER_RIM * a), style = Stroke(2f * k))
@@ -819,7 +822,7 @@ private fun MenuSlider(value: RowValue.Slider, focused: Boolean): Int {
                 val top = (size.height - trackHeight) / 2f
                 drawRoundRect(Color.White.copy(alpha = .18f), Offset(0f, top), Size(size.width, trackHeight), CornerRadius(trackHeight / 2f))
                 if (fraction > 0f) drawRoundRect(
-                    Brush.horizontalGradient(listOf(colors.accent, colors.accent2), startX = 0f, endX = size.width * fraction),
+                    Brush.horizontalGradient(listOf(colors.accent, colors.gradientEnd), startX = 0f, endX = size.width * fraction),
                     Offset(0f, top), Size(size.width * fraction, trackHeight), CornerRadius(trackHeight / 2f),
                 )
                 val radius = L.KNOB * k / 2f * knobScale

@@ -112,8 +112,11 @@ class XboxPrefsTest {
     @Test fun aPacingAConsoleCannotHaveGoesBackToTheDefault() {
         XboxPrefs.prefs(context).edit().putString("frame_pacing", "phase-lock").commit()
         assertFalse(XboxPrefs.prefs(context).contains("frame_pacing"))
-        XboxPrefs.prefs(context).edit().putString("frame_pacing", "balanced").commit()
-        assertEquals("balanced", XboxPrefs.prefs(context).getString("frame_pacing", null))
+        for ((stored, now) in mapOf("warp" to "latency", "warp2" to "latency", "cap-fps" to "smoothness", "balanced" to "balanced", "fast-vsync" to "fast-vsync")) {
+            prefs.edit().putString("frame_pacing", stored).commit()
+            repeat(2) { assertEquals(stored, now, prefs.getString("frame_pacing", null)) }
+        }
+        assertEquals(setOf("latency", "balanced", "smoothness", "fast-vsync"), XboxSettingsTab.KIND.allowed["frame_pacing"])
     }
 
     @Test fun everyClassicRowIsASettingOfTheApp() {

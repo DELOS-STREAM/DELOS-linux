@@ -24,6 +24,8 @@ class ConnectionWarningTest {
         val warning = ConnectionWarning()
         warning.statusChanged(MoonBridge.CONN_STATUS_POOR, 20_000, warningsOff = false, console = true)
         assertEquals(R.string.slow_connection_console_msg, warning.shown)
+        warning.statusChanged(MoonBridge.CONN_STATUS_POOR, 20_000, warningsOff = false, console = true, cloud = true)
+        assertEquals(R.string.xbox_cloud_slow_connection, warning.shown)
         warning.statusChanged(MoonBridge.CONN_STATUS_POOR, 5_000, warningsOff = false, console = true)
         assertEquals(R.string.poor_connection_console_msg, warning.shown)
     }

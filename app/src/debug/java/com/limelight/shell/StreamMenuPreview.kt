@@ -82,13 +82,15 @@ internal object StreamMenuPreview {
         val statsSize = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
         val geranos = intent.getStringExtra("preview_geranos")
         val touch = geranos != null || intent.getBooleanExtra("preview_touch", false)
-        return { ScreenPreviews.OverVideo { StreamMenuPreviewScreen(start, upscalerMode, side, overlay, statsSize, touch, geranos) } }
+        val hours = intent.getIntExtra("preview_hours", -1).takeIf { it >= 0 }
+        val name = intent.getStringExtra("preview_name")
+        return { androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides com.limelight.shell.ui.overVideoColors(PreviewFixtures.look, null, side)) { StreamMenuPreviewScreen(start, upscalerMode, side, overlay, statsSize, touch, geranos, hours, name) } }
     }
 }
 
 /** The menu over the scene; closing it (Resume, B) leaves the scene alone, a tap on it opens the menu again. */
 @Composable
-private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, side: PlatformSide, overlay: String, statsSize: Int, touch: Boolean, geranos: String?) {
+private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, side: PlatformSide, overlay: String, statsSize: Int, touch: Boolean, geranos: String?, hours: Int?, name: String?) {
     val scene = remember { SceneBackdrop() }
     val host = remember {
         FakeStreamMenuHost(upscalerMode).also {
@@ -96,6 +98,12 @@ private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, s
             it.touch = touch
             geranos?.let { layout -> it.setTouchControl("checkbox_geranos", true); it.setTouchControl("list_geranos_layout", layout) }
             it.liveBackdrop = scene
+            name?.let { n -> it.gameName = n }
+            it.cloudHours = hours?.let { left ->
+                val start = android.os.SystemClock.elapsedRealtime()
+                com.limelight.xbox.XboxHours(com.limelight.xbox.CloudTime(left, 600, resets = com.limelight.xbox.CloudReset.MONTHLY, leftSeconds = if (left == 0) 0 else left * 60 + 59),
+                    { android.os.SystemClock.elapsedRealtime() - start }, android.os.SystemClock::elapsedRealtime, System::currentTimeMillis, ask = {}, ended = {})
+            }
             it.overlayOn = overlay != "off"
             it.overlayCompact = overlay == "compact"
             it.statsSize = StatsSize.clamp(statsSize)
@@ -186,7 +194,9 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
     var onDismiss: () -> Unit = {}
     private val handler = Handler(Looper.getMainLooper())
 
-    override val gameName = "Returnal"
+    override var gameName = "Returnal"
+    /** `--ei preview_hours <minutes>`: a cloud game's menu with that much time left. */
+    override var cloudHours: com.limelight.xbox.XboxHours? = null
     override fun dismiss() = onDismiss()
     override fun runWhenStreamFocused(action: () -> Unit) = action()
 

@@ -26,10 +26,11 @@
     <string name="xbox_settings_title">XBOX-Einstellungen</string>
     <string name="xbox_side_consoles">Konsolen</string>
     <string name="xbox_plan_none">Kein aktiver Game Pass</string>
-    <string name="xbox_plan_none_note">Für Cloud gaming brauchst du ein Game Pass-Abo.</string>
+    <string name="xbox_plan_none_note">Für Cloud Gaming brauchst du ein Game-Pass-Abo.</string>
     <string name="xbox_plan_unknown">Abo noch nicht geprüft</string>
     <string name="xbox_plan_unknown_note">Nach der Prüfung siehst du hier, ob du aus der Cloud spielen kannst.</string>
     <string name="xbox_time">%1$d Std. %2$d Min.</string>
+    <string name="xbox_time_minutes">%1$d Min.</string>
     <string name="xbox_sign_in_title">Melde dich mit deinem Microsoft-Konto an</string>
     <string name="xbox_sign_in_note_console">Über das Konto findet DELOS deine Konsolen. Internet ist auch nötig, wenn du zu Hause spielst.</string>
     <string name="xbox_sign_in_note_cloud">Über das Konto erkennt DELOS dein Abo und lädt die Spiele aus der Cloud.</string>
@@ -108,7 +109,11 @@
     <string name="xbox_settings_resolution_auto">Automatisch</string>
     <string name="xbox_settings_bitrate_help">So viele Daten pro Sekunde darf die Konsole höchstens senden. Mehr sieht schärfer aus, weniger passt zu einem schwachen Netz. Die Konsole kann weniger senden als erlaubt.</string>
     <string name="xbox_settings_bitrate_note">In der Cloud kann dein Abo eine niedrigere Grenze setzen.</string>
-    <string name="xbox_settings_metered_bitrate_help">So viel nutzt ein XBOX-Stream höchstens in einem getakteten Netz (mobile Daten, Hotspot). Niedrigere Werte verbrauchen weniger Daten. 5 Mbit/s sind etwa 2,3 GB pro Stunde.</string>
+    <string name="xbox_settings_resolution_plan">Beim Cloud Gaming erlaubt dein Abo höchstens %1$dp, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.</string>
+    <string name="xbox_settings_resolution_best_plan">Beim Cloud Gaming erlaubt dein Abo bis zu %1$dp. Für deine eigene Konsole spielt es keine Rolle.</string>
+    <string name="xbox_settings_resolution_any_plan">Beim Cloud Gaming hängt das beste Bild von deinem Abo ab, 1440p gibt es nur mit Ultimate. Für deine eigene Konsole spielt das Abo keine Rolle.</string>
+    <string name="xbox_settings_bitrate_plan">Beim Cloud Gaming erlaubt dein Abo höchstens etwa %1$d Mbps. Für deine eigene Konsole spielt es keine Rolle.</string>
+    <string name="xbox_settings_metered_bitrate_help">So viel nutzt ein XBOX-Stream höchstens in einem getakteten Netz (mobile Daten, Hotspot). Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde.</string>
     <string name="xbox_settings_gyro_aim_help">Das Drehen des Geräts bewegt den rechten Stick, zum Zielen in jedem Spiel. Bei LT: nur solange LT gedrückt ist.</string>
     <string name="xbox_settings_gyro_aim_lt">Bei LT</string>
     <string name="xbox_settings_format">Videoformat</string>
@@ -158,4 +163,5 @@
         <item>Bitte die Wolken, Platz zu machen</item>
         <item>Schicke deinen Controller per Luftpost</item>
     </string-array>
+    <string name="xbox_open_refused">Die Konsole hat das Spiel nicht geöffnet. Du kannst es direkt auf der Konsole starten.</string>
 </resources>

@@ -3,6 +3,7 @@
 # Android-only shell files. Grow it leaf first (DELOS-STREAM/DELOS-linux#2).
 com/limelight/shell/ui/Colors.kt
 com/limelight/shell/ui/Motion.kt
+com/limelight/shell/ui/Reading.kt
 com/limelight/shell/ui/TvLook.kt
 com/limelight/shell/ui/HoldPace.kt
 com/limelight/shell/ui/EffectPace.kt
@@ -145,6 +146,7 @@ com/limelight/ps/PsVideo.kt
 com/limelight/binding/audio/DualSenseSamples.kt
 com/limelight/binding/audio/RumbleVoiceCoils.kt
 com/limelight/binding/audio/AudioCatchUp.kt
+com/limelight/binding/audio/LaunchSound.kt
 com/limelight/shell/ButtonShortcut.kt
 com/limelight/shell/GlobalKeys.kt
 com/limelight/shell/TriggerPulls.kt
@@ -236,6 +238,7 @@ com/limelight/binding/video/FrameTimes.java
 com/limelight/binding/video/GpuInFlight.java
 com/limelight/binding/video/LatencyStages.java
 com/limelight/binding/video/LaunchArrival.java
+com/limelight/binding/video/LaunchFlow.kt
 com/limelight/binding/video/LaunchArrivalHandover.java
 com/limelight/binding/video/FrameBudget.java
 com/limelight/binding/video/GpuFit.java
@@ -321,9 +324,7 @@ com/limelight/binding/video/TideAnchorPacer.java
 com/limelight/binding/video/TideShaders.java
 com/limelight/binding/video/TideCameraFit.java
 com/limelight/binding/video/TideFlow.java
-com/limelight/shell/LoaderCancel.kt
 com/limelight/shell/StreamMenuInput.kt
-com/limelight/shell/LaunchParameterPreferences.kt
 com/limelight/diag/CrashReporter.kt
 com/limelight/diag/DeviceInfoCollector.kt
 com/limelight/diag/DiagExport.kt
@@ -347,6 +348,7 @@ com/limelight/shell/ShellState.kt
 com/limelight/shell/StreamCamera.kt
 com/limelight/shell/StreamExit.kt
 com/limelight/shell/StreamStops.kt
+com/limelight/shell/LaunchOpening.kt
 com/limelight/shell/StreamLoader.kt
 com/limelight/shell/InputOnly.kt
 com/limelight/shell/StreamMenuBar.kt
@@ -408,6 +410,7 @@ com/limelight/shell/side/SideFades.kt
 com/limelight/shell/side/SideSwitch.kt
 com/limelight/shell/xbox/XboxBackground.kt
 com/limelight/shell/xbox/XboxColors.kt
+com/limelight/shell/xbox/XboxServerRow.kt
 com/limelight/shell/xbox/XboxSupport.kt
 com/limelight/shell/xbox/XboxWave.kt
 com/limelight/shell/screens/ArtworkScreen.kt
@@ -516,7 +519,9 @@ com/limelight/shell/ui/HeroMotion.kt
 com/limelight/shell/ui/HintFit.kt
 com/limelight/shell/ui/HintKinds.kt
 com/limelight/shell/ui/HyperspaceTunnel.kt
+com/limelight/shell/ui/TunnelBudget.kt
 com/limelight/shell/ui/TunnelColours.kt
+com/limelight/shell/ui/TunnelText.kt
 com/limelight/shell/ui/LaunchTunnel.kt
 com/limelight/shell/ui/ImeAvoidance.kt
 com/limelight/shell/ui/ImpactChips.kt
@@ -552,6 +557,7 @@ com/limelight/shell/ui/TvLoader.kt
 com/limelight/shell/ui/UpdateOfferCard.kt
 com/limelight/shell/ui/VolumeDial.kt
 com/limelight/shell/ui/WindowControls.kt
+com/limelight/binding/video/ArrivalRate.java
 com/limelight/binding/video/AmbientSettings.kt
 com/limelight/binding/video/AmbientGlow.kt
 com/limelight/binding/video/AmbientGeometry.kt
@@ -594,7 +600,10 @@ com/limelight/shell/xbox/XboxCloudPictures.kt
 com/limelight/shell/xbox/XboxCloudScreen.kt
 com/limelight/shell/xbox/XboxCloudSheets.kt
 com/limelight/shell/xbox/XboxCloudState.kt
+com/limelight/shell/xbox/XboxCloudTint.kt
+com/limelight/shell/xbox/XboxCloudWays.kt
 com/limelight/shell/xbox/XboxHalves.kt
+com/limelight/shell/xbox/XboxStreamHours.kt
 com/limelight/shell/xbox/XboxWorld.kt
 com/limelight/xbox/XboxAccount.kt
 com/limelight/xbox/XboxApi.kt
@@ -605,6 +614,7 @@ com/limelight/xbox/XboxConsoles.kt
 com/limelight/xbox/XboxConstants.kt
 com/limelight/xbox/XboxFailure.kt
 com/limelight/xbox/XboxGameFacts.kt
+com/limelight/xbox/XboxHours.kt
 com/limelight/xbox/XboxHttp.kt
 com/limelight/xbox/XboxJson.kt
 com/limelight/xbox/XboxLeftSessions.kt
@@ -612,12 +622,15 @@ com/limelight/xbox/XboxLibrary.kt
 com/limelight/xbox/XboxLibraryStore.kt
 com/limelight/xbox/XboxLiveLibrary.kt
 com/limelight/xbox/XboxLog.kt
+com/limelight/xbox/XboxPlanPicture.kt
 com/limelight/xbox/XboxPlayTime.kt
 com/limelight/xbox/XboxPrefs.kt
 com/limelight/xbox/XboxProfile.kt
 com/limelight/xbox/XboxRegions.kt
+com/limelight/xbox/XboxServers.kt
 com/limelight/xbox/XboxService.kt
 com/limelight/xbox/XboxSignIn.kt
+com/limelight/xbox/XboxStandstill.kt
 com/limelight/xbox/XboxStartContent.kt
 com/limelight/xbox/XboxTarget.kt
 com/limelight/xbox/XboxTokenStore.kt
@@ -625,6 +638,7 @@ com/limelight/xbox/XboxTokens.kt
 com/limelight/xbox/XboxCandidates.kt
 com/limelight/xbox/XboxChannels.kt
 com/limelight/xbox/XboxCommands.kt
+com/limelight/xbox/XboxConsoleGames.kt
 com/limelight/xbox/XboxConnection.kt
 com/limelight/xbox/XboxFlow.kt
 com/limelight/xbox/XboxPads.kt

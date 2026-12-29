@@ -43,6 +43,9 @@ internal const val ART_MEMORY_KIB = 512 * 1024
 internal fun decodeImageFile(path: String, sample: Int = 1, @Suppress("UNUSED_PARAMETER") upload: Boolean = false): ImageBitmap? =
     runCatching { File(path).readBytes() }.getOrNull()?.let { decodeImageBytes(it, sample) }
 
+/** The image file at [path] decoded to [width] x [height]; null when it cannot be decoded. */
+internal fun decodeImageFitted(path: String, width: Int, height: Int): ImageBitmap? = decodeImageFile(path)?.let { scaledImage(it, width, height) }
+
 /** The encoded image [bytes] decoded at 1/[sample] of their size ([decodeImageFile]). */
 internal fun decodeImageBytes(bytes: ByteArray, sample: Int = 1, @Suppress("UNUSED_PARAMETER") upload: Boolean = false): ImageBitmap? {
     val image = runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull() ?: return null

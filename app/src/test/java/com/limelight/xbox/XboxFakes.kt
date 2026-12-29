@@ -56,6 +56,7 @@ internal class FakeClock : XboxClock {
 
 internal class FakeStore(override var refreshToken: String? = null, override var pendingSession: String? = null) : XboxStore {
     override var account: String? = null
+    override var server: String? = null
     override val installId = "0f0e0d0c-0b0a-4908-8706-050403020100"
 }
 
@@ -70,6 +71,7 @@ internal object Secrets {
     const val XSTS = "xsts-token-secret"
     const val HASH = "7766554433"
     const val GAMERTAG = "GamerTagOfOwner"
+    const val REAL_NAME = "Quiet Owner"
     const val USER_ID = "2533274800000001"
     const val GS_TOKEN = "gs-token-secret"
     const val TRANSFER = "transfer-token-secret"
@@ -89,7 +91,7 @@ internal object Secrets {
     const val ITS_ADDRESS = "192.0.2.45"
     const val PICTURE = "http://images-eds.xboxlive.com/image?url=pictureOfTheOwner..&format=png&w=64&h=64"
 
-    val all = listOf(DEVICE_CODE, USER_CODE, "ABCD1234", ACCESS, REFRESH, REFRESH_2, USER_TOKEN, XSTS, HASH, GAMERTAG, USER_ID, GS_TOKEN, TRANSFER, TITLE, PRODUCT, GAME,
+    val all = listOf(REAL_NAME, DEVICE_CODE, USER_CODE, "ABCD1234", ACCESS, REFRESH, REFRESH_2, USER_TOKEN, XSTS, HASH, GAMERTAG, USER_ID, GS_TOKEN, TRANSFER, TITLE, PRODUCT, GAME,
         CONSOLE_ID, CONSOLE_NAME, SESSION, OUR_UFRAG, OUR_PASSWORD, OUR_ADDRESS, ITS_UFRAG, ITS_PASSWORD, FINGERPRINT, ITS_TEREDO, ITS_ADDRESS, "pictureOfTheOwner")
 }
 
@@ -124,6 +126,7 @@ internal class FakeService(private val clock: FakeClock) : XboxHttp {
             json("name" to "First", "baseUri" to "https://first.xboxlive.com/", "isDefault" to true, "networkTestHostname" to "first.test.example")))))
         "transfer token" -> ok(json("access_token" to Secrets.TRANSFER, "expires_in" to 300))
         "profile" -> profile()
+        "profile name" -> ownName(null)
         "console list" -> ok(json("results" to listOf(json("serverId" to Secrets.CONSOLE_ID, "deviceName" to Secrets.CONSOLE_NAME,
             "consoleType" to "XboxSeriesX", "powerState" to power, "wirelessWarning" to true))))
         "device list" -> ok(json("result" to emptyList<String>()))
@@ -148,9 +151,11 @@ internal class FakeService(private val clock: FakeClock) : XboxHttp {
     companion object {
         fun ok(o: com.google.gson.JsonObject) = HttpsAnswer(200, o.toString())
         fun error(status: Int, code: String) = HttpsAnswer(status, json("error" to code, "error_description" to "for ${Secrets.GAMERTAG}").toString())
+        /** The answer to the player's own name for himself. */
+        fun ownName(name: String?) = ok(json("profileUsers" to listOf(json("id" to Secrets.USER_ID, "hostId" to Secrets.USER_ID, "settings" to listOfNotNull(name?.let { json("id" to "RealName", "value" to it) })))))
         /** A profile as the service answers it; [picture]: the address of the player's picture. */
-        fun profile(picture: String = Secrets.PICTURE, score: String = "48250") = ok(json("profileUsers" to listOf(json("id" to Secrets.USER_ID, "hostId" to Secrets.USER_ID,
-            "settings" to listOf(json("id" to "GameDisplayPicRaw", "value" to picture), json("id" to "Gamerscore", "value" to score), json("id" to "Gamertag", "value" to Secrets.GAMERTAG)),
+        fun profile(picture: String = Secrets.PICTURE, score: String = "48250", name: String? = Secrets.REAL_NAME) = ok(json("profileUsers" to listOf(json("id" to Secrets.USER_ID, "hostId" to Secrets.USER_ID,
+            "settings" to listOf(json("id" to "GameDisplayPicRaw", "value" to picture), json("id" to "Gamerscore", "value" to score), json("id" to "Gamertag", "value" to Secrets.GAMERTAG)) + listOfNotNull(name?.let { json("id" to "GameDisplayName", "value" to it) }),
             "isSponsoredUser" to false))))
         fun state(name: String, code: String? = null, message: String? = null) = ok(json("state" to name).apply {
             add("errorDetails", com.google.gson.JsonObject().apply { addProperty("code", code); addProperty("message", message) })
@@ -183,6 +188,8 @@ internal class FakeTransport(private val clock: FakeClock, val request: XboxTran
     var secondsToSend = 180
     /** The seconds in which nothing comes. */
     var silent = IntRange.EMPTY
+    /** The lines of the picture in second n. */
+    var lines: (Int) -> Int = { 1080 }
     var closed = false
     var onCandidate: (FakeTransport) -> Unit = { it.connect() }
 
@@ -200,7 +207,7 @@ internal class FakeTransport(private val clock: FakeClock, val request: XboxTran
         clock.after(100) { link(XboxLink.PATH_FOUND) }
         clock.after(200) { link(XboxLink.SECURED) }
         clock.after(250) { link(XboxLink.CONNECTED); listOf("input", "message", "control", "chat").forEach { events(XboxEvent.ChannelOpen(it)) } }
-        for (n in 1..secondsToSend) clock.after(200 + n * 1000L) { events(XboxEvent.Second(second(if (n in silent) silent.first - 1 else n))) }
+        for (n in 1..secondsToSend) clock.after(200 + n * 1000L) { events(XboxEvent.Second(second(if (n in silent) silent.first - 1 else n).copy(picture = XboxPicture(lines(n) * 16 / 9, lines(n))))) }
     }
 
     fun rumble(rumble: XboxRumble) = events(XboxEvent.Rumble(rumble))

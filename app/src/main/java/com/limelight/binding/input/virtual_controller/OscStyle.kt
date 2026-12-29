@@ -13,6 +13,7 @@ import androidx.core.graphics.ColorUtils
 import com.limelight.R
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import androidx.compose.ui.graphics.toArgb
@@ -21,7 +22,7 @@ import kotlin.math.min
 
 /**
  * The look of the on-screen controls in the Delos style: thin light outlines over a faint dark glass,
- * labels in Figtree, and the profile's main color filling whatever is pressed (with its contrasting color
+ * labels in Figtree, and the main color of the stream's platform filling whatever is pressed (with its contrasting color
  * for the label). [opacity] is the element's opacity (the on-screen controls opacity setting).
  */
 object OscStyle {
@@ -45,12 +46,12 @@ object OscStyle {
     private const val GLASS_ALPHA = .34f
     private const val LINE_ALPHA = .72f
 
-    /** Takes the current profile's main color and the font; call when the controls are (re)created. */
+    /** Takes the main color of a stream of [side] (a PC's: the current profile's palette) and the font; call when the controls are (re)created. */
     @JvmStatic
-    fun refresh(context: Context) {
+    fun refresh(context: Context, side: PlatformSide) {
         runCatching {
             val appearance = AppearanceStore { ProfileStore.currentSettings(context) }.appearance.value
-            val colors = overVideoColors(appearance, systemAccentHue(context))
+            val colors = overVideoColors(appearance, systemAccentHue(context), side)
             accent = colors.accent.toArgb()
             onAccent = colors.onAccent.toArgb()
         }

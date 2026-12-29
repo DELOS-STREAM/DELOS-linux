@@ -24,37 +24,48 @@ import java.util.Base64
  */
 fun playStationColors(dark: Boolean): DelosColors = if (dark) DARK else LIGHT
 
+/** The second colour of the palette in the dark theme, and the tunnel's glint and calm light. */
+private val GOLD = Color(0xFFF7CF78)
+
+private val PALE_BLUE = hsl(205f, 100f, 72f)
+
 private val DARK = DelosColors(
-    dark = true, materialYou = false, baseHue = 220f, accentHue = 212f, accent2Hue = 205f, accent3Hue = 190f,
+    dark = true, materialYou = false, baseHue = 220f, accentHue = 212f, accent2Hue = 41f, accent3Hue = 212f,
     bg = hsl(220f, 85f, 7f), bg2 = hsl(218f, 80f, 12f),
     surface = hsl(216f, 60f, 16f, .72f), surface2 = hsl(214f, 62f, 21f, .84f), surface3 = hsl(214f, 58f, 25f, .94f),
     line = hsl(210f, 80f, 75f, .16f), text = hsl(210f, 40f, 97f), text2 = hsl(212f, 45f, 80f), text3 = hsl(214f, 30f, 62f),
-    accent = hsl(212f, 100f, 59f), accent2 = hsl(205f, 100f, 72f), accent3 = hsl(190f, 85f, 68f),
+    accent = hsl(212f, 100f, 59f), accent2 = GOLD, accent3 = hsl(212f, 60f, 94f),
     onAccent = Color.White,
     glow = hsl(212f, 100f, 58f, .5f),
     scrim = hsl(222f, 80f, 3f, .62f),
+    // Orange: a yellow warning would read as the gold
+    status = StatusInks(warn = Color(0xFFFF9F5A)),
+    // From the blue to the gold a gradient would turn grey half way
+    gradientEnd = PALE_BLUE,
 ).legible()
 
 /** The launch tunnel: the theme's blues, and the shades of the scenes (owner, 2026-12-28; prototype `build/loader-proto`). */
-internal val PLAYSTATION_TUNNEL = TunnelColours.of(DARK, TunnelColours.Shades(deep = hsl(220f, 90f, 24f), main = hsl(212f, 100f, 59f), accent = hsl(200f, 100f, 70f),
-    third = hsl(238f, 90f, 68f), white = Color(.90f, .96f, 1f)))
+internal val PLAYSTATION_TUNNEL = TunnelColours(ground = DARK.bg, body = PALE_BLUE, accent = DARK.accent, calm = GOLD, gain = 1.28f, glints = .46f,
+    shades = TunnelColours.Shades(deep = hsl(220f, 90f, 24f), main = hsl(212f, 100f, 59f), accent = hsl(200f, 100f, 70f),
+        third = hsl(238f, 90f, 68f), white = Color(.90f, .96f, 1f), glint = GOLD))
 
 private val LIGHT = DelosColors(
-    dark = false, materialYou = false, baseHue = 212f, accentHue = 212f, accent2Hue = 203f, accent3Hue = 192f,
+    dark = false, materialYou = false, baseHue = 212f, accentHue = 212f, accent2Hue = 41f, accent3Hue = 216f,
     bg = hsl(212f, 78f, 96f), bg2 = hsl(213f, 70f, 91f),
     surface = hsl(212f, 80f, 99f, .76f), surface2 = hsl(212f, 80f, 99.5f, .92f), surface3 = hsl(212f, 70f, 99f, .97f),
     line = hsl(214f, 60f, 30f, .15f), text = hsl(218f, 62f, 12f), text2 = hsl(216f, 36f, 29f), text3 = hsl(214f, 24f, 40f),
-    accent = hsl(212f, 100f, 40f), accent2 = hsl(203f, 100f, 34f), accent3 = hsl(192f, 90f, 27f),
-    accentText = hsl(212f, 100f, 38f), accent2Text = hsl(203f, 100f, 27f),
+    accent = hsl(212f, 100f, 40f), accent2 = Color(0xFFB5851A), accent3 = hsl(216f, 90f, 26f),
+    accentText = hsl(212f, 100f, 38f), accent2Text = Color(0xFF6F5111),
     onAccent = Color.White,
     glow = hsl(212f, 100f, 50f, .34f),
     scrim = hsl(213f, 58f, 34f, .3f),
     status = StatusInks(
-        online = hsl(150f, 78f, 29f), ok = hsl(150f, 78f, 29f), warn = Color(0xFF8A5200), bad = hsl(3f, 80f, 34f),
+        online = hsl(150f, 78f, 29f), ok = hsl(150f, 78f, 29f), warn = Color(0xFF9A4300), bad = hsl(3f, 80f, 34f),
         high = Color(0xFF8A5200), over = hsl(3f, 80f, 34f),
     ),
     offEdge = hsl(214f, 24f, 40f), track = hsl(214f, 24f, 40f, .38f).compositeOver(hsl(212f, 70f, 99f)),
     restShadow = Color(0xFF0A2A55),
+    gradientEnd = hsl(203f, 100f, 34f),
 ).legible()
 
 /**

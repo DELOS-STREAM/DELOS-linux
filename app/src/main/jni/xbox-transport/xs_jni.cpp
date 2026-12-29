@@ -57,7 +57,11 @@ std::string toString(JNIEnv *env, jbyteArray array) {
 // when the call threw: what it returned means nothing then
 template <typename Call> bool upcall(Call call) {
     auto env = environment();
-    if (!env || env->PushLocalFrame(8) != 0) return false;
+    if (!env) return false;
+    if (env->PushLocalFrame(8) != 0) {
+        env->ExceptionClear(); // no memory for it
+        return false;
+    }
     call(env);
     const bool threw = env->ExceptionCheck();
     if (threw) env->ExceptionClear();
@@ -73,17 +77,23 @@ const xs_events kEvents = {
     .local_candidate = [](void *user, const char *candidate, const char *mid) {
         auto peer = static_cast<Peer *>(user);
         upcall([&](JNIEnv *env) {
-            env->CallVoidMethod(peer->owner, peer->onCandidate, candidate ? toBytes(env, candidate, std::string(candidate).size()) : nullptr,
-                                mid ? toBytes(env, mid, std::string(mid).size()) : nullptr);
+            auto text = candidate ? toBytes(env, candidate, std::string(candidate).size()) : nullptr;
+            if (candidate && !text) return; // out of memory: with an exception pending nothing more may be called
+            auto section = mid ? toBytes(env, mid, std::string(mid).size()) : nullptr;
+            if (!mid || section) env->CallVoidMethod(peer->owner, peer->onCandidate, text, section);
         });
     },
     .channel_open = [](void *user, const char *label) {
         auto peer = static_cast<Peer *>(user);
-        upcall([&](JNIEnv *env) { env->CallVoidMethod(peer->owner, peer->onChannelOpen, env->NewStringUTF(label)); });
+        upcall([&](JNIEnv *env) { if (auto name = env->NewStringUTF(label)) env->CallVoidMethod(peer->owner, peer->onChannelOpen, name); });
     },
     .channel_text = [](void *user, const char *label, const char *text, size_t size) {
         auto peer = static_cast<Peer *>(user);
-        upcall([&](JNIEnv *env) { env->CallVoidMethod(peer->owner, peer->onChannelText, env->NewStringUTF(label), toBytes(env, text, size)); });
+        upcall([&](JNIEnv *env) {
+            auto name = env->NewStringUTF(label);
+            auto bytes = name ? toBytes(env, text, size) : nullptr;
+            if (bytes) env->CallVoidMethod(peer->owner, peer->onChannelText, name, bytes);
+        });
     },
     .second = [](void *user, const xs_second *s) {
         auto peer = static_cast<Peer *>(user);
@@ -136,9 +146,11 @@ const xs_media kMedia = {
                 if (!peer->picture) return;
             }
             env->SetByteArrayRegion(peer->picture, 0, jsize(p->size), reinterpret_cast<const jbyte *>(p->data));
-            taken = env->CallBooleanMethod(peer->owner, peer->onPicture, peer->picture, jint(p->size),
-                                           p->sps ? toBytes(env, reinterpret_cast<const char *>(p->sps), p->sps_size) : nullptr,
-                                           p->pps ? toBytes(env, reinterpret_cast<const char *>(p->pps), p->pps_size) : nullptr,
+            auto sps = p->sps ? toBytes(env, reinterpret_cast<const char *>(p->sps), p->sps_size) : nullptr;
+            if (p->sps && !sps) return;
+            auto pps = p->pps ? toBytes(env, reinterpret_cast<const char *>(p->pps), p->pps_size) : nullptr;
+            if (p->pps && !pps) return;
+            taken = env->CallBooleanMethod(peer->owner, peer->onPicture, peer->picture, jint(p->size), sps, pps,
                                            jint(p->format.width), jint(p->format.height), jint(p->number), jlong(p->first_us), jlong(p->complete_us));
         });
         return returned && taken;
@@ -146,7 +158,7 @@ const xs_media kMedia = {
     .audio = [](void *user, const uint8_t *packet, size_t size, uint16_t sequence) {
         auto peer = static_cast<Peer *>(user);
         upcall([&](JNIEnv *env) {
-            env->CallVoidMethod(peer->owner, peer->onAudio, toBytes(env, reinterpret_cast<const char *>(packet), size), jint(sequence));
+            if (auto bytes = toBytes(env, reinterpret_cast<const char *>(packet), size)) env->CallVoidMethod(peer->owner, peer->onAudio, bytes, jint(sequence));
         });
     },
 };

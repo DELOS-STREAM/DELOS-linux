@@ -52,8 +52,15 @@ class GeranosControl(
     val slide: Boolean = false,
 )
 
-/** Where everything lies on a screen of [width] x [height] mm. Sizes are physical, along the thumb's arc from the lower right corner. */
-class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSettings) {
+/**
+ * Where everything lies on a screen of [width] x [height] mm. Sizes are physical, along the thumb's arc from the lower right corner.
+ * The compact statistics have the upper [top] mm, in need no more than [least]: what stands there makes room for them, always ([withRoom]).
+ */
+class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSettings, val top: Float = 0f, val least: Float = top) {
+    /** The controls in one size [k]. [row] and [corners] are what may stand lower: the rarely used buttons, and the shoulders like a gamepad's. */
+    private class Plan(val k: Float, val controls: List<GeranosControl>, val row: Set<GeranosControl>, val corners: Set<GeranosControl>,
+                       val stickX: Float, val stickY: Float, val rightX: Float = 0f, val rightY: Float = 0f)
+
     val controls: List<GeranosControl>
 
     /** The left stick's resting place; [floating] sticks appear under the thumb. */
@@ -67,13 +74,23 @@ class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSe
     val rightY: Float
 
     /** The size the controls have here: the user's, smaller where the screen has no room for it. */
-    val scale: Float = if (settings.kind == GeranosKind.GAMEPAD) minOf(settings.size, width / 138, height / 61)
-        else minOf(settings.size, (width - 3) / 103, height / 57)
+    val scale: Float
 
     init {
-        val k = scale
+        val k = if (settings.kind == GeranosKind.GAMEPAD) minOf(settings.size, width / 138, height / 61)
+            else minOf(settings.size, (width - 3) / 103, height / 57)
+        val plan = plan(k).let { if (top > 0f) withRoom(it) else it }
+        scale = plan.k
+        controls = plan.controls
+        stickX = plan.stickX; stickY = plan.stickY
+        rightX = plan.rightX; rightY = plan.rightY
+    }
+
+    private fun plan(k: Float): Plan {
         val clean = settings.kind == GeranosKind.CLEAN
         val list = ArrayList<GeranosControl>(18)
+        val row = HashSet<GeranosControl>()
+        val corners = HashSet<GeranosControl>()
         fun arc(button: GeranosButton, distance: Float, degrees: Float, radius: Float, toggle: Boolean = false, extra: Boolean = false) {
             val a = Math.toRadians(degrees.toDouble())
             list += GeranosControl(button, width - distance * k * cos(a).toFloat(), height - distance * k * sin(a).toFloat(), radius * k, look = true, toggle = toggle, extra = extra)
@@ -82,7 +99,9 @@ class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSe
             fun arm(button: GeranosButton, dx: Int, dy: Int) { list += GeranosControl(button, cx + dx * step, cy + dy * step, 4f * k, look = floating, extra = clean) }
             arm(GeranosButton.UP, 0, -1); arm(GeranosButton.DOWN, 0, 1); arm(GeranosButton.LEFT, -1, 0); arm(GeranosButton.RIGHT, 1, 0)
         }
-        fun rare(button: GeranosButton, x: Float, y: Float, toggle: Boolean = false, extra: Boolean = clean) { list += GeranosControl(button, x, y, RARE * k, toggle = toggle, extra = extra) }
+        fun rare(button: GeranosButton, x: Float, y: Float, toggle: Boolean = false, extra: Boolean = clean) {
+            list += GeranosControl(button, x, y, RARE * k, toggle = toggle, extra = extra).also { if (y < height / 2) row += it }
+        }
         rare(GeranosButton.BACK, width / 2 - 11 * k, 7 * k); rare(GeranosButton.GUIDE, width / 2, 7 * k); rare(GeranosButton.START, width / 2 + 11 * k, 7 * k)
         if (settings.touchpad) rare(GeranosButton.TOUCHPAD, width / 2 - 22 * k, 7 * k)
         if (floating) {
@@ -99,24 +118,90 @@ class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSe
             val aside = if (clean) 11 * k else 0f
             if (clean) rare(GeranosButton.MORE, width - 9 * k, 7 * k, extra = false)
             rare(GeranosButton.L3, width - 9 * k - aside, 7 * k, toggle = true); rare(GeranosButton.R3, width - 20 * k - aside, 7 * k)
-            stickX = HOME * k + 3; stickY = height - HOME * k - 3
-            rightX = 0f; rightY = 0f
+            return Plan(k, list, row, corners, HOME * k + 3, height - HOME * k - 3)
         } else {
             val cx = width - 21 * k
             val cy = height - 27 * k
             val step = 9.4f * k
             fun face(button: GeranosButton, dx: Int, dy: Int) { list += GeranosControl(button, cx + dx * step, cy + dy * step, 5f * k, slide = true) }
             face(GeranosButton.A, 0, 1); face(GeranosButton.B, 1, 0); face(GeranosButton.X, -1, 0); face(GeranosButton.Y, 0, -1)
-            fun shoulder(button: GeranosButton, x: Float, y: Float) { list += GeranosControl(button, x, y, 5f * k) }
+            fun shoulder(button: GeranosButton, x: Float, y: Float) { list += GeranosControl(button, x, y, 5f * k).also { corners += it } }
             shoulder(GeranosButton.RB, width - 12 * k, 20 * k); shoulder(GeranosButton.RT, width - 12 * k, 8 * k)
             shoulder(GeranosButton.LB, 12 * k, 20 * k); shoulder(GeranosButton.LT, 12 * k, 8 * k)
             dpad(47 * k, height - 13 * k, 7 * k)
             rare(GeranosButton.L3, width / 2 - 6 * k, height - 6 * k); rare(GeranosButton.R3, width / 2 + 6 * k, height - 6 * k)
-            stickX = 19 * k; stickY = height - 25 * k
-            rightX = width - 49 * k; rightY = height - 14 * k
+            return Plan(k, list, row, corners, 19 * k, height - 25 * k, width - 49 * k, height - 14 * k)
         }
-        controls = list
     }
+
+    /**
+     * [plain] with the top edge free for the statistics (owner, 2026-12-29), each step only as far as it takes: what stands there goes straight
+     * down; the shoulders close up, so that RB is as far from RT as from Y; the statistics' air shrinks to [least]; everything gets smaller.
+     */
+    private fun withRoom(plain: Plan): Plan {
+        lowered(plain, top, closer = false)?.let { return it }
+        lowered(plain, top)?.let { return it }
+        if (lowered(plain, least) != null) return lowered(plain, most(least, top) { lowered(plain, it) != null })!!
+        val k = most(0f, plain.k) { lowered(plan(it), least) != null }
+        return lowered(plan(k), least) ?: plain
+    }
+
+    /** The largest value between [good] and [bad] that still [fits]. */
+    private inline fun most(good: Float, bad: Float, fits: (Float) -> Boolean): Float {
+        var low = good
+        var high = bad
+        repeat(16) { ((low + high) / 2).let { if (fits(it)) low = it else high = it } }
+        return low
+    }
+
+    /**
+     * [plan] with nothing above [edge] mm; null when something else is in the way, or a control that moved would stand too close to another:
+     * closer than the closest two of the layout or, once the shoulders may close up ([closer]), than [CLOSEST].
+     */
+    private fun lowered(plan: Plan, edge: Float, closer: Boolean = true): Plan? {
+        val closest = if (closer) CLOSEST else closest(plan)
+        val down = plan.row.maxOf { maxOf(0f, edge - it.y + it.radius) }
+        val trigger = plan.corners.minByOrNull { it.y }
+        val triggerY = trigger?.let { maxOf(it.y, edge + it.radius) } ?: 0f
+        // As far below the trigger as always, or, where Y is near, in the middle between the two
+        val step = trigger?.let {
+            val face = plan.controls.first { c -> c.button == GeranosButton.Y }
+            val shoulder = plan.controls.first { c -> c.button == GeranosButton.RB }
+            val far = face.y - triggerY
+            val beside = face.x - shoulder.x
+            if (far <= 0f) return null
+            val usual = shoulder.y - it.y
+            if (closer) minOf(usual, (far * far + beside * beside) / (2 * far)) else usual
+        } ?: 0f
+        val moved = plan.controls.map {
+            when (it) {
+                in plan.row -> it.at(it.y + down)
+                in plan.corners -> it.at(if (it.y > trigger!!.y) triggerY + step else triggerY)
+                else -> it
+            }
+        }
+        if (moved.any { it.y - it.radius < edge - EVEN } || plan.stickY - STICK * plan.k < edge) return null
+        val before = plan.controls + sticks(plan)
+        val after = moved + sticks(plan)
+        for (i in after.indices) for (j in 0 until i)
+            if ((after[i].y != before[i].y || after[j].y != before[j].y) && gap(after[i], after[j]) < minOf(closest, gap(before[i], before[j])) - EVEN) return null
+        return Plan(plan.k, moved, plan.row, plan.corners, plan.stickX, plan.stickY, plan.rightX, plan.rightY)
+    }
+
+    /** The sticks at rest as controls, for the gaps. */
+    private fun sticks(plan: Plan) = listOfNotNull(GeranosControl(GeranosButton.L3, plan.stickX, plan.stickY, STICK * plan.k),
+        if (look) null else GeranosControl(GeranosButton.R3, plan.rightX, plan.rightY, STICK * plan.k))
+
+    /** The gap between the two controls that stand closest. */
+    private fun closest(plan: Plan): Float {
+        val all = plan.controls + sticks(plan)
+        var closest = Float.MAX_VALUE
+        for (i in all.indices) for (j in 0 until i) closest = minOf(closest, gap(all[i], all[j]))
+        return closest
+    }
+
+    private fun gap(a: GeranosControl, b: GeranosControl) = hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius
+    private fun GeranosControl.at(y: Float) = if (y == this.y) this else GeranosControl(button, x, y, radius, look, toggle, extra, slide)
 
     /** The control under a finger: the nearest centre within reach, of those [shown]. */
     inline fun at(x: Float, y: Float, shown: (GeranosControl) -> Boolean): GeranosControl? {
@@ -138,6 +223,12 @@ class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSe
 
         /** The stick's resting place from the lower left corner. */
         const val HOME = 17f
+
+        /** The least gap between two controls after one of them made room, mm. */
+        const val CLOSEST = 1.3f
+
+        /** What the arithmetic of lengths may lose, mm. */
+        private const val EVEN = .001f
 
         /** How far outside its edge a control still takes a finger. */
         const val REACH = 1.5f

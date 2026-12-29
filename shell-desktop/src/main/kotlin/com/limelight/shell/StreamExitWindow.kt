@@ -26,8 +26,8 @@ import com.limelight.shell.ui.systemAccentHue
  * surface zoom do.
  */
 fun StreamExit.play(game: StreamSession, quit: Boolean, end: Runnable) {
-    val title = game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME)
-    val pcName = game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: ""
+    val (title, pcName) = names(game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME), game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME),
+        game = game.console?.leavingQuits == true)
     val label = label(game.resources, quit, title)
     val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
     // A console stream leaves in its side's theme, which the shell returns to, as it arrived (StreamLoader)

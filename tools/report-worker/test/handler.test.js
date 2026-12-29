@@ -37,6 +37,21 @@ describe("upload and read", () => {
     expect(read.headers.get("content-security-policy")).toContain("default-src 'none'");
   });
 
+  it("names the site's page and sends a browser there, other clients get the text", async () => {
+    const client = createClient({ env: { PUBLIC_LINK: "https://delos-stream.com/log" } });
+    const { id, url, link } = (await client.upload(REPORT)).json();
+    expect(link).toBe(`https://delos-stream.com/log/${id}`);
+    expect(url).toBe(`${BASE}/r/${id}`);
+    const opened = await client.request(`/r/${id}`, { headers: { "sec-fetch-mode": "navigate" } });
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("location")).toBe(link);
+    expect(opened.text).toBe("");
+    expect((await client.request(`/r/${id}`)).text).toBe(REPORT);
+    const own = createClient();
+    const made = (await own.upload(REPORT)).json();
+    expect((await own.request(`/r/${made.id}`, { headers: { "sec-fetch-mode": "navigate" } })).text).toBe(REPORT);
+  });
+
   it("makes every id different and 128 bits long", async () => {
     const client = createClient({ env: { UPLOAD_LIMITER: undefined } });
     const ids = new Set();

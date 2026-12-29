@@ -16,6 +16,7 @@ import android.widget.FrameLayout;
 
 import androidx.compose.ui.platform.ComposeView;
 
+import com.limelight.shell.side.PlatformSide;
 import com.limelight.binding.input.ActiveKeyboardInput;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.shell.keyboard.FullKeyboardHost;
@@ -37,11 +38,11 @@ public class KeyBoardLayoutController implements FullKeyboardHost {
     private final FullKeyboardState state;
     private final ComposeView keyboardView;
 
-    public KeyBoardLayoutController(FrameLayout layout, final Context context, PreferenceConfiguration prefConfig) {
+    public KeyBoardLayoutController(FrameLayout layout, final Context context, PlatformSide side, PreferenceConfiguration prefConfig) {
         this.frame_layout = layout;
         this.prefConfig = prefConfig;
         this.state = new FullKeyboardState(this);
-        this.keyboardView = FullKeyboardView.createFullKeyboardView(context, state);
+        this.keyboardView = FullKeyboardView.createFullKeyboardView(context, side, state);
     }
 
     public void setViewCallbacks(ViewCallbacks viewCallbacks) {

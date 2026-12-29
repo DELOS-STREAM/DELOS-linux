@@ -102,7 +102,8 @@ class VolumeHud(
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }
             val initial = volume.state.value.previousLevel
-            val palette = com.limelight.shell.ui.overVideoColors(look, com.limelight.shell.ui.systemAccentHue(activity))
+            // The player's palette; a console's side brings its own colours (VolumeDial)
+            val palette = com.limelight.shell.ui.overVideoColors(look, com.limelight.shell.ui.systemAccentHue(activity), PlatformSide.PC)
             val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0, 0)).apply { shape = GradientDrawable.OVAL }
             view.setContent {
                 val state by volume.state.collectAsState()

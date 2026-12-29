@@ -17,4 +17,12 @@ class TunnelScenesTest {
         }
         for (source in sources) assertTrue("the dust needs the depth", "outDepth" in source)
     }
+
+    /** What the window's own shader language does not know. */
+    @Test fun theClassicOneIsAlsoOneShaderWithoutOpenGl() {
+        val single = TunnelScenes.single()
+        for (word in listOf("#", "layout", "outColor", "gl_", "BASE", "sampler")) assertTrue(word, word !in single)
+        assertEquals(1, Regex("""vec4 main\(vec2""").findAll(single).count())
+        assertEquals(single.count { it == '{' }, single.count { it == '}' })
+    }
 }

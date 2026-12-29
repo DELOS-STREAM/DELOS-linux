@@ -2,6 +2,7 @@ package com.limelight.shell.xbox
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -34,10 +35,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -55,12 +61,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.limelight.R
 import com.limelight.shell.LocalFocusTracker
 import com.limelight.shell.LocalShell
@@ -68,6 +79,7 @@ import com.limelight.shell.data.DetailAgeRating
 import com.limelight.shell.data.LastStreamed
 import com.limelight.shell.platform.BackHandler
 import com.limelight.shell.platform.LocalConfiguration
+import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.pluralStringResource
 import com.limelight.shell.platform.stringResource
 import com.limelight.shell.screens.*
@@ -83,8 +95,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -108,22 +120,28 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
     val tv = rememberTv()
     val k = stageUnit()
     val state = XboxCloudState.current ?: return
+    val context = LocalContext.current
     val from = remember(game.id) { tracker.bounds() }
     val back = remember(game.id) { tracker.requester }
     val details by rememberCloudDetails(library, game.id)
-    val facts by produceState<CloudFacts?>(null, library, game.id) { value = library.facts(game.id) }
-    val known = facts
+    var known by remember(game.id) { mutableStateOf<CloudFacts?>(null) }
+    // While the ratings and the time to beat are looked up their places are kept
+    var looking by remember(game.id) { mutableStateOf(true) }
+    LaunchedEffect(library, game.id) {
+        known = library.facts(game.id)
+        looking = false
+    }
 
     val layout = remember(stage) { XboxCloudLayout(stage, false) }
     val fit = remember(stage) { cloudInfoFit(stage, layout) }
-    val open = remember(game.id) { Animatable(0f) }
+    val open = state.infoOpen
     var leaving by remember(game.id) { mutableStateOf(false) }
     val settled = { open.value == 1f && !leaving }
-    LaunchedEffect(game.id) { open.animateTo(1f, if (still || tv) snap() else tween(OPENS, easing = EaseOut)) }
+    LaunchedEffect(game.id) { open.snapTo(0f); open.animateTo(1f, if (still || tv) snap() else tween(OPENS, easing = EaseOut)) }
     val lends = from != null && from.width < from.height && !still && !tv
     DisposableEffect(game.id) {
         if (lends) state.lent = game.id
-        onDispose { state.lent = null }
+        onDispose { if (lends) state.lent = null }
     }
     val scroll = rememberScrollState()
     fun close() {
@@ -133,17 +151,20 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
         scope.launch {
             if (scroll.value > 1) scroll.scrollTo(0)
             open.animateTo(0f, if (still || tv) snap() else tween(LEAVES, easing = Motion.Ease))
+            // With the page, not after it: a frame with neither cover would blink
+            state.lent = null
             onClosed()
             feedback.silenceNextFocus()
-            runCatching { back?.requestFocus() }
+            // Opened from the options its row is gone: the page's own place takes the focus
+            if (runCatching { back?.requestFocus() }.getOrNull() != true) runCatching { shell.restoreScreenFocus?.invoke() }
         }
     }
 
-    val media = rememberCloudMedia(library, game, details)
     val focus = remember(game.id) { OverviewFocus(scope) }
     val track = rememberLazyListState()
     val anchorRow = rememberRowAnchor(track)
     var viewer by remember { mutableStateOf<ViewerRequest?>(null) }
+    val media = rememberCloudMedia(library, game, details, viewer?.index)
     val viewerInput = remember { OverviewViewerInput() }
     DisposableEffect(viewer != null) {
         shell.overviewViewerInput = if (viewer != null) viewerInput::onInput else null
@@ -165,7 +186,14 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
         val hover = hovered
         hovered = false
         focus.focus(id, glide = !still, k = k)
-        if (part != null && !hover && ControllerGlyphs.kind != InputKind.POINTER && ControllerGlyphs.kind != InputKind.TOUCH)
+        val way = focus.targets[id]?.coordinates?.takeIf { part?.section == HEAD && it.isAttached }
+        // Several ways may stand under each other on a small stage: only as far as the focused one needs with what stands under it
+        if (way != null) focus.host?.takeIf { it.isAttached }?.let { host ->
+            val low = host.localBoundingBoxOf(way, clipBounds = false).bottom / k + WAY_FACT - (area.top + area.height)
+            val to = (low.coerceAtLeast(0f) * k).toInt().coerceAtMost(scroll.maxValue)
+            if (!hover && ControllerGlyphs.kind != InputKind.POINTER && ControllerGlyphs.kind != InputKind.TOUCH && to != scroll.value)
+                scope.launch { if (still || tv) scroll.scrollTo(to) else scroll.animateScrollTo(to, tween(620, easing = EaseOut)) }
+        } else if (part != null && !hover && ControllerGlyphs.kind != InputKind.POINTER && ControllerGlyphs.kind != InputKind.TOUCH)
             scope.launch { revealPart(focus, id, part, scroll, k, still, anchor, area.height) }
     }
     val play = remember { FocusRequester() }
@@ -178,26 +206,67 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
         focus.alpha.animateTo(1f, if (still) snap() else tween(Motion.FOCUS_RING_IN, easing = EaseOut))
     }
     val ratings = remember(game.id) { Animatable(0f) }
-    LaunchedEffect(known != null) {
-        // The age rating of a game without ratings does not wait for them for long
-        if (known == null) {
-            snapshotFlow { details }.first { it != null }
-            delay(RATINGS_WAIT)
-        }
+    LaunchedEffect(looking) {
+        if (looking) return@LaunchedEffect
         val total = if (still || tv) Motion.FADE else OverviewMotion.RATINGS_TOTAL
         ratings.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
     }
     val ringColors = LocalDelosColors.current
+    // Where Play is on the page: ratings that come later push it down, and the ring is drawn again
+    var playAt by remember { mutableFloatStateOf(0f) }
     val now = library.state.collectAsStateWithLifecycle()
-    val verdict by remember(game) { derivedStateOf { CloudStart.of(game, now.value, null, null) } }
-    val answer by rememberCloudAnswer(state, game)
+    val verdict by remember(game) { derivedStateOf { CloudStart.of(game, now.value, null) } }
+    // Asked again when the player comes back from a stream: what the queue was before the game is out of date
+    var asks by remember(game.id) { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, game.id) {
+        var again = false
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { if (again) asks++; again = true }
+    }
+    val answer by rememberCloudAnswer(state, game, asks)
 
-    val starts = focus.focused == "play" && verdict.starts
+    val account by rememberXbox().account.collectAsStateWithLifecycle()
+    val hours by remember(now) { derivedStateOf { now.value.time } }
+    val current = CloudStart.of(game, now.value, answer)
+    val ways = rememberCloudWays(game, current)
+    val memory = remember { CloudWayMemory(context) }
+    val begins = remember(game.id, ways == null) { ways?.let { CloudWay.first(it) { way -> memory.last(game, way) }.id } }
+    fun part(way: CloudWay) = if (way.id == begins) "play" else "way ${way.id}"
+    // The way the page begins on, or the next that is open once an answer closed that one
+    val lead = ways?.let { all -> (all.firstOrNull { it.id == begins && it.open } ?: all.firstOrNull { it.goes } ?: all.first { it.open }).let(::part) } ?: "play"
+    val leads by rememberUpdatedState(lead)
+    DisposableEffect(state, focus) {
+        val back = { focus.targets[leads]?.requester?.requestFocus() == true }
+        state.infoFocus = back
+        onDispose { if (state.infoFocus === back) state.infoFocus = null }
+    }
+    val opens = ways?.filter { it.open }?.map(::part)
+    val drawn = remember { arrayOf(opens) }
+    DisposableEffect(opens) {
+        // The button that closed is gone by now, and nothing else on the page can lose the focus here
+        if (opens != null && drawn[0] != opens && viewer == null && !leaving && focus.focused.let { it == null || it !in focus.targets }) {
+            feedback.silenceNextFocus()
+            runCatching { focus.targets[lead]?.requester?.requestFocus() }
+        }
+        drawn[0] = opens
+        onDispose { }
+    }
+    fun go(way: CloudWay) {
+        if (way.console != null) {
+            memory.use(game, way)
+            XboxHandOver.startOnConsole(shell, context, feedback, way.console, game)
+        } else if (current == CloudStart.NOW || current == CloudStart.WAIT) {
+            memory.use(game, way)
+            XboxHandOver.start(shell, context, feedback, game)
+        } else onStart(game) // What speaks against it, or is not known yet, is said and asked on the start card
+    }
+    val focusedWay = ways?.firstOrNull { part(it) == focus.focused }
+    val starts = if (ways != null) focusedWay != null else focus.focused == "play" && verdict.starts
     SideEffect {
         val viewed = viewer != null
         XboxCloudBar.note = null
         if (!viewed) XboxCloudBar.hints = listOf(
-            Hint(Glyph.A, res.getString(if (starts) R.string.shell_hint_start else R.string.shell_hint_select)), Hint(Glyph.B, res.getString(R.string.shell_hint_back)))
+            Hint(Glyph.A, res.getString(if (focusedWay?.download == true) R.string.xbox_way_hint_get else if (starts) R.string.shell_hint_start else R.string.shell_hint_select)), Hint(Glyph.B, res.getString(R.string.shell_hint_back)))
     }
 
     val ownHaze = remember { HazeState() }
@@ -216,7 +285,7 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
         val place = root
         val part = at?.let { parts[it] }
         val next = when {
-            at == null || place == null -> "play"
+            at == null || place == null || at !in focus.targets -> lead
             !direction.vertical && part?.track != null -> "shot${part.index + if (direction == NavDirection.RIGHT) 1 else -1}"
             else -> focus.navigator.move(at, direction, focus.navTargets(place))
         }
@@ -233,7 +302,8 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
         true
     }) {
         Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(haze, zIndex = 1f))) {
-            OverviewBackdrop({ open.value }, settled, shell.hero, scroll::value, still || tv, maxOf(DEEP_BLUR, appearance.heroBlur))
+            // The library's own background stays under the page. The dark theme's bright ribbons step back behind its texts as it opens; the light one's never need to
+            Box(Modifier.fillMaxSize().drawBehind { if (ringColors.dark && open.value > 0f) drawRect(ringColors.bg, alpha = DEEP_DIM * open.value.coerceAtMost(1f)) })
             CompositionLocalProvider(LocalOverviewFocus provides focus, LocalBackdropHaze provides null, LocalBringIntoViewSpec provides OverviewNoAutoScroll, LocalOverviewLayout provides fit) {
                 val fades by remember { derivedStateOf { open.value == 1f || scroll.value > 0 } }
                 Box(Modifier.fillMaxSize()
@@ -241,14 +311,15 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
                     .then(if (!fades) Modifier else if (tv) Modifier.pageEdgeFade(stage, pageFade(stage)) else Modifier.edgeFade(stage, vertical = true, pageFade(stage), dissolve = false))
                     .smoothWheelScrolling(scroll).verticalScroll(scroll)) {
                     Column(Modifier.fillMaxWidth().onGloballyPositioned { focus.host = it }) {
-                        // Over a bright picture the quiet greys would not read
-                        val head = legibleHeader(LocalDelosColors.current, if (appearance.heroBackground) appearance.heroOpacity / 100f else 0f)
-                        CompositionLocalProvider(LocalDelosColors provides head.copy(text2 = head.text, text3 = head.text2)) {
-                            Header(library, state, game, details, known, fit, layout, area.top, { open.value }, from, play, verdict, answer, ratings::value, still || tv, media.isNotEmpty(),
-                                active = !leaving && viewer == null && shell.layer == null, settled = settled(), register = { parts[it] = PartFocus(HEAD) }, onFocused, { hovered = true }) { onStart(game) }
+                        val head = LocalDelosColors.current
+                        CompositionLocalProvider(LocalDelosColors provides head.copy(text2 = head.text, text3 = head.text)) {
+                            Header(library, state, game, details, known, looking, fit, layout, area.top, { open.value }, from, play, verdict, answer, ratings::value, still || tv, media.isNotEmpty(),
+                                active = !leaving && viewer == null && shell.layer == null, settled = settled(), onPlaced = { playAt = it }, register = { parts[it] = PartFocus(HEAD) }, onFocused, { hovered = true },
+                                buttons = ways?.let { all -> { WayButtons(all, all.map { wayText(it, account, current, answer, hours) }, account, ::part, lead, play, fit.column, { playAt = it }, { parts[it] = PartFocus(HEAD) }, onFocused, { hovered = true },
+                                    active = !leaving && viewer == null && shell.layer == null, settled = settled(), onWay = ::go) } }) { onStart(game) }
                         }
                         Column(Modifier.graphicsLayer { alpha = ((open.value - .5f) * 2f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                            if (fit.compact) Glance(game, details, known, ratings::value, still || tv, fit)
+                            if (fit.compact) Glance(game, details, known, looking, ratings::value, still || tv, fit)
                             if (!fit.compact) Spacer(Modifier.height(SECTION_GAP.px))
                             About(game, details, layout, fit, parts, onFocused) { hovered = true }
                             if (media.isNotEmpty()) {
@@ -260,6 +331,7 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
                     }
                     Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind {
                         track.firstVisibleItemScrollOffset
+                        playAt
                         with(focus) { drawRing(ringColors, k, shown = if (leaving) 0f else 1f) }
                     })
                 }
@@ -289,23 +361,32 @@ internal fun cloudInfoFit(stage: StageMetrics, layout: XboxCloudLayout): Overvie
         stage.stageWidth - 2 * (if (compact) OverviewSize.COMPACT_SIDE else OverviewSize.SIDE) - cover - if (compact) OverviewSize.COMPACT_COVER_GAP else OverviewSize.COVER_GAP, roundSettings = false)
 }
 
-/** The trailers, then the pictures, as the media row and the viewer take them; their large pictures come after the small ones. */
+/**
+ * The trailers, then the pictures, as the media row and the viewer take them: each as soon as it and those before it are here. The large
+ * ones come only for the picture the viewer shows ([viewed]) and its neighbours.
+ */
 @Composable
-private fun rememberCloudMedia(library: XboxLibrary, game: CloudGame, details: CloudDetails?): List<OverviewModel.Media> {
-    val media by produceState(emptyList<OverviewModel.Media>(), library, details) {
-        val record = details ?: return@produceState
-        val trailers = record.trailers.map { trailer -> Triple(OverviewModel.MediaKind.VIDEO, trailer.poster, trailer) }
-        val shots = record.screenshots.map { Triple(OverviewModel.MediaKind.SCREENSHOT, it, null) }
-        suspend fun files(kind: CloudPicture) = coroutineScope { (trailers + shots).map { (_, address, _) -> async { address?.let { library.picture(it, kind) } } }.awaitAll() }
-        suspend fun show(small: List<java.io.File?>, large: List<java.io.File?>) {
-            value = (trailers + shots).mapIndexedNotNull { i, (kind, _, trailer) ->
-                val thumb = small[i]?.let { "file:${it.path}" } ?: if (trailer == null) return@mapIndexedNotNull null else ""
-                OverviewModel.Media(kind, "${game.id}-$i", trailer?.title, thumb, large.getOrNull(i)?.let { "file:${it.path}" } ?: thumb, i, trailer?.stream)
-            }
+private fun rememberCloudMedia(library: XboxLibrary, game: CloudGame, details: CloudDetails?, viewed: Int?): List<OverviewModel.Media> {
+    val items = remember(details) { details?.run { trailers.map { it.poster to it } + screenshots.map { it to null } }.orEmpty() }
+    val small by produceState(emptyList<java.io.File?>(), library, items) {
+        value = emptyList()
+        coroutineScope {
+            val coming = items.map { (address, _) -> async { address?.let { library.picture(it, CloudPicture.SHOT) } } }
+            // Inside the scope, which ends only with its slowest picture
+            coming.forEach { value = value + it.await() }
         }
-        val small = files(CloudPicture.SHOT)
-        show(small, emptyList())
-        show(small, files(CloudPicture.SHOT_LARGE))
+    }
+    val large = remember(library, items) { mutableStateMapOf<String, java.io.File>() }
+    val media = small.zip(items).mapIndexedNotNull { i, (file, item) ->
+        val (address, trailer) = item
+        if (file == null && trailer == null) return@mapIndexedNotNull null
+        val thumb = file?.let { "file:${it.path}" }.orEmpty()
+        OverviewModel.Media(if (trailer != null) OverviewModel.MediaKind.VIDEO else OverviewModel.MediaKind.SCREENSHOT, "${game.id}-$i", trailer?.title, thumb,
+            large[address]?.let { "file:${it.path}" } ?: thumb, i, trailer?.stream)
+    }
+    val wanted = if (viewed == null) emptyList() else listOf(viewed, viewed + 1, viewed - 1).mapNotNull { media.getOrNull(it)?.number }.mapNotNull { items[it].first }
+    LaunchedEffect(library, wanted) {
+        for (address in wanted) if (address !in large) launch { library.picture(address, CloudPicture.SHOT_LARGE)?.let { large[address] = it } }
     }
     return media
 }
@@ -313,14 +394,15 @@ private fun rememberCloudMedia(library: XboxLibrary, game: CloudGame, details: C
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(
-    library: XboxLibrary, state: XboxCloudState, game: CloudGame, details: CloudDetails?, known: CloudFacts?, fit: OverviewHeaderFit, layout: XboxCloudLayout, top: Float,
+    library: XboxLibrary, state: XboxCloudState, game: CloudGame, details: CloudDetails?, known: CloudFacts?, looking: Boolean, fit: OverviewHeaderFit, layout: XboxCloudLayout, top: Float,
     open: () -> Float, from: androidx.compose.ui.geometry.Rect?, play: FocusRequester, verdict: CloudStart, answer: CloudAnswer?, ratings: () -> Float, reduced: Boolean, media: Boolean, active: Boolean,
-    settled: Boolean, register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, onStart: () -> Unit,
+    settled: Boolean, onPlaced: (Float) -> Unit, register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, /** The ways to play where there is a choice. */ buttons: (@Composable () -> Unit)?, onStart: () -> Unit,
 ) {
     val stage = LocalStage.current
     val colors = LocalDelosColors.current
     val res = textResources()
     val shape = RoundedCornerShape(30.px)
+    val focus = LocalOverviewFocus.current
     Box(Modifier.fillMaxWidth().then(if (fit.compact) Modifier else Modifier.heightIn(min = (stage.stageHeight - OverviewSize.HEADER_ROOM).px)).overviewSection(HEAD)) {
         Row(Modifier.padding(start = (fit.side + stage.frame.left).px, end = (fit.side + stage.frame.right).px, top = top.px, bottom = 70.px)) {
             Box(Modifier.cloudFlight(from.takeUnless { reduced }, open).size(fit.cover.px, fit.coverHeight.px).clip(shape)) {
@@ -337,24 +419,27 @@ private fun Header(
                 BasicText(game.name, Modifier.staggerEntrance(1), maxLines = 3, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = titleSize(game.name, fit).tpx, lineHeight = 1.12.em, letterSpacing = (-.01).em))
                 Tags(game, details, Modifier.staggerEntrance(2))
-                if (!fit.compact) Ratings(details, known, ratings, reduced, Modifier.staggerEntrance(3))
-                Row(Modifier.padding(vertical = 14.px).staggerEntrance(4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.px)) {
-                    OverviewButton("play", if (verdict.starts) Symbols.PLAY_ARROW else Symbols.INFO, stringResource(if (verdict.starts) R.string.xbox_cloud_start else R.string.xbox_cloud_why_not), primary = true, play, onStart,
-                        register, onFocused, onHover, effectActive = active, effectRunning = settled)
-                    val wait = answer?.wait
-                    val line = when {
-                        verdict == CloudStart.OUTSIDE -> stringResource(R.string.xbox_cloud_not_in_plan)
-                        !verdict.starts -> null
-                        wait == null -> null
-                        wait == 0 -> stringResource(R.string.xbox_cloud_no_wait)
-                        else -> stringResource(R.string.xbox_cloud_queue, wait)
-                    }
-                    if (line != null) Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.px)) {
-                        Symbol(if (verdict == CloudStart.OUTSIDE) Symbols.PLAN else if (wait == 0) Symbols.CHECK else Symbols.HOURGLASS_TOP, 26.tpx, colors.accentText)
-                        BasicText(line, maxLines = 2, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 24.tpx))
+                Column {
+                    if (!fit.compact) Awaited(looking, RATINGS_ROW + 24f) { Ratings(details, known, ratings, reduced, Modifier.padding(bottom = 24.px)) }
+                    if (buttons != null) Box(Modifier.staggerEntrance(4)) { buttons() }
+                    else Row(Modifier.onGloballyPositioned { row -> focus?.host?.takeIf { it.isAttached }?.let { onPlaced(it.localPositionOf(row).y) } }.padding(vertical = 14.px).staggerEntrance(4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.px)) {
+                        OverviewButton("play", if (verdict.starts) Symbols.PLAY_ARROW else Symbols.INFO, stringResource(if (verdict.starts) R.string.xbox_cloud_start else R.string.xbox_cloud_why_not), primary = true, play, onStart,
+                            register, onFocused, onHover, effectActive = active, effectRunning = settled)
+                        val wait = answer?.wait
+                        val line = when {
+                            verdict == CloudStart.OUTSIDE -> stringResource(R.string.xbox_cloud_not_in_plan)
+                            !verdict.starts -> null
+                            wait == null -> null
+                            wait == 0 -> stringResource(R.string.xbox_cloud_no_wait)
+                            else -> stringResource(R.string.xbox_cloud_queue, wait)
+                        }
+                        if (line != null) Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.px)) {
+                            Symbol(if (verdict == CloudStart.OUTSIDE) Symbols.PLAN else if (wait == 0) Symbols.CHECK else Symbols.HOURGLASS_TOP, 26.tpx, colors.accentText)
+                            BasicText(line, maxLines = 2, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 24.tpx))
+                        }
                     }
                 }
-                if (!fit.compact) Times(game, known, Modifier.staggerEntrance(5))
+                if (!fit.compact) Times(game, known, looking, Modifier.staggerEntrance(5))
             }
         }
         if (!fit.compact) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.px).staggerEntrance(6), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
@@ -362,6 +447,60 @@ private fun Header(
             BasicText(listOfNotNull(stringResource(R.string.overview_section_about), if (media) stringResource(R.string.overview_cue_media) else null).reduce { a, b -> res.getString(R.string.home_meta_join, a, b) },
                 style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))
         }
+    }
+}
+
+/**
+ * The ways to play as buttons with what is to know under each (docs/DESIGN_SYSTEM.md, "Cloud or console"). A button says
+ * what it does, the line under it on which console. The form is chosen for every answer a console can give, so nothing moves when it comes.
+ */
+@Composable
+private fun WayButtons(
+    ways: List<CloudWay>, texts: List<WayText>, account: com.limelight.xbox.XboxAccountState, id: (CloudWay) -> String, lead: String, play: FocusRequester, column: Float, onPlaced: (Float) -> Unit,
+    register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, active: Boolean, settled: Boolean, onWay: (CloudWay) -> Unit,
+) {
+    val focus = LocalOverviewFocus.current
+    val measure = WayStyle.measure()
+    val most = ways.mapIndexed { i, way ->
+        val other = if (way.console == null) WayText(texts[i].title, stringResource(R.string.xbox_cloud_queue, 120), texts[i].second) else wayText(way.copy(download = !way.download), account, CloudStart.UNKNOWN, null, null)
+        val both = listOf(texts[i], other)
+        both.maxOf { measure(it.title, WayStyle.label.copy(fontWeight = FontWeight.Bold), WAY_BUTTON) } + 2 * 54f + 32f + 14f to both.maxOf { measure(it.line, WayStyle.second, WayStyle.SECOND) }
+    }
+    val form = WaysForm.of(most.map { it.first }, most.map { it.second }, column)
+    val requesters = remember { HashMap<String, FocusRequester>() }
+    fun requester(name: String) = if (name == "play") play else requesters.getOrPut(name) { FocusRequester() }
+    val button = @Composable { i: Int ->
+        val way = ways[i]
+        val name = id(way)
+        val icon = if (way.console == null) Symbols.CLOUD else Symbols.XBOX_MARK
+        if (way.open) OverviewButton(name, icon, texts[i].title, primary = name == lead, requester(name), { onWay(way) }, register, onFocused, onHover, effectActive = active, effectRunning = settled)
+        else ClosedWay(icon, texts[i].title)
+    }
+    val colors = LocalDelosColors.current
+    val note = @Composable { i: Int, modifier: Modifier ->
+        BasicText(texts[i].line, modifier, maxLines = if (form == WaysForm.UNDER) 2 else 1, overflow = TextOverflow.Ellipsis,
+            style = WayStyle.second.copy(color = if (texts[i].warn) StatusColors.warnText(colors.dark) else colors.text2, fontSize = WayStyle.SECOND.tpx))
+    }
+    val placed = Modifier.onGloballyPositioned { row -> focus?.host?.takeIf { it.isAttached }?.let { onPlaced(it.localPositionOf(row).y) } }
+        // The facts belong to their buttons: what follows stands clearly further from them
+        .padding(top = 14.px, bottom = (if (form == WaysForm.BESIDE) 14 else 44).px)
+    val each = @Composable { i: Int ->
+        // The focused button's ring reaches 11 past it, the fact keeps the focus air from that
+        if (form == WaysForm.BESIDE) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WaysForm.FACT_BESIDE.px)) { button(i); note(i, Modifier) }
+        else Column(verticalArrangement = Arrangement.spacedBy(38.px)) { button(i); note(i, Modifier.padding(start = WaysForm.FACT_INSET.px)) }
+    }
+    if (form == WaysForm.ROW) Row(placed, horizontalArrangement = Arrangement.spacedBy(WaysForm.WAYS_GAP.px)) { ways.indices.forEach { i -> key(ways[i].id) { each(i) } } }
+    else Column(placed, verticalArrangement = Arrangement.spacedBy((if (form == WaysForm.UNDER) 44 else 37).px)) { ways.indices.forEach { i -> key(ways[i].id) { each(i) } } }
+}
+
+/** A way that does not go now: its button stays in its place, quiet and without the focus. */
+@Composable
+private fun ClosedWay(icon: String, label: String) {
+    val colors = LocalDelosColors.current
+    Row(Modifier.height(com.limelight.shell.screens.OverviewGaps.BUTTON_H.px).graphicsLayer { alpha = .5f }.clip(androidx.compose.foundation.shape.CircleShape).glass(GlassRole.CONTROL, colors.surface, androidx.compose.foundation.shape.CircleShape)
+        .border(1.px, colors.line, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 54.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+        Symbol(icon, 32.tpx, colors.text)
+        BasicText(label, maxLines = 1, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx))
     }
 }
 
@@ -392,6 +531,18 @@ private fun Tags(game: CloudGame, details: CloudDetails?, modifier: Modifier) {
     }
 }
 
+/** Keeps [reserve] free while the [content] is still looked up; what does not come lets its place go softly, so nothing below jumps. */
+@Composable
+private fun Awaited(waiting: Boolean, reserve: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val still = LocalReducedMotion.current || rememberTv()
+    val kept by animateFloatAsState(if (waiting) 1f else 0f, if (still || waiting) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "awaited")
+    val k = stageUnit()
+    Box(modifier.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, maxOf(placeable.height, (reserve * k * kept).roundToInt())) { placeable.place(0, 0) }
+    }) { if (!waiting) content() }
+}
+
 /** The critics' and the players' rings from DELOS's metadata and the age rating from the catalogue; only what is known. */
 @Composable
 private fun Ratings(details: CloudDetails?, known: CloudFacts?, millis: () -> Float, reduced: Boolean, modifier: Modifier) {
@@ -400,7 +551,7 @@ private fun Ratings(details: CloudDetails?, known: CloudFacts?, millis: () -> Fl
     val players = known?.players
     val age = details?.rating
     if (critics == null && players == null && age == null) return
-    RatingsFlow(modifier) {
+    RatingsFlow(modifier.graphicsLayer { alpha = (millis() / Motion.FADE).coerceIn(0f, 1f) }) {
         if (critics != null) critics.count.let { n -> RatingRing(critics.percent.toDouble(), stringResource(R.string.overview_critics), pluralStringResource(R.plurals.overview_reviews, n, groupedNumber(n)), colors.accent, millis, 0, reduced) }
         if (players != null) players.count.let { n -> RatingRing(players.percent.toDouble(), stringResource(R.string.overview_players), pluralStringResource(R.plurals.overview_ratings, n, groupedNumber(n)), colors.accent2, millis, 1, reduced) }
         if (age != null) AgeRatingView(DetailAgeRating(age.name.substringBefore(' '), age.name.substringAfter(' '), age.reasons), "", "", age.description.orEmpty(),
@@ -410,15 +561,16 @@ private fun Ratings(details: CloudDetails?, known: CloudFacts?, millis: () -> Fl
 
 /** How long it was streamed here, when it was played last and how long it takes; nothing where neither is known. */
 @Composable
-private fun Times(game: CloudGame, known: CloudFacts?, modifier: Modifier) {
+private fun Times(game: CloudGame, known: CloudFacts?, looking: Boolean, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val state = XboxCloudState.current ?: return
     val time = rememberPlayed(state.library, game.id)
     val played = state.lastPlayed(game.id, time)?.let { LastStreamed.format(res, it) }
     val beat = known?.beatMinutes?.let { completionText(res, it * 60L) }
-    if (time == null && played == null && beat == null) return
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(48.px), verticalArrangement = Arrangement.spacedBy(16.px)) {
+    // Only a game that was never played waits for its one time here; beside others it just joins them
+    val nothing = time == null && played == null
+    Awaited(looking && nothing, TIMES_ROW, modifier) { if (!nothing || beat != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(48.px), verticalArrangement = Arrangement.spacedBy(16.px)) {
         @Composable fun Time(label: String, value: String) = Column(verticalArrangement = Arrangement.spacedBy(2.px)) {
             OverviewEyebrow(label, colors.text2, size = 22)
             BasicText(value, maxLines = 1, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, fontFeatureSettings = "tnum"))
@@ -426,14 +578,16 @@ private fun Times(game: CloudGame, known: CloudFacts?, modifier: Modifier) {
         if (time != null) Time(stringResource(R.string.playtime_eyebrow_time), playedText(res, time))
         if (played != null) Time(stringResource(R.string.xbox_cloud_last_played), played)
         if (beat != null) Time(stringResource(R.string.overview_hltb), beat)
-    }
+    } }
 }
 
 @Composable
-private fun Glance(game: CloudGame, details: CloudDetails?, known: CloudFacts?, ratings: () -> Float, reduced: Boolean, fit: OverviewHeaderFit) {
+private fun Glance(game: CloudGame, details: CloudDetails?, known: CloudFacts?, looking: Boolean, ratings: () -> Float, reduced: Boolean, fit: OverviewHeaderFit) {
     Column(Modifier.padding(start = fit.side.px, end = fit.side.px, bottom = 34.px), verticalArrangement = Arrangement.spacedBy(24.px)) {
-        Ratings(details, known, ratings, reduced, Modifier)
-        Times(game, known, Modifier)
+        Column {
+            Awaited(looking, RATINGS_ROW + 24f) { Ratings(details, known, ratings, reduced, Modifier.padding(bottom = 24.px)) }
+            Times(game, known, looking, Modifier)
+        }
     }
 }
 
@@ -450,13 +604,25 @@ private fun About(game: CloudGame, details: CloudDetails?, layout: XboxCloudLayo
         (details?.released ?: game.released)?.let { Triple(Symbols.FACT_RELEASED, stringResource(R.string.overview_fact_released), DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(it)) },
         Triple(Symbols.SPORTS_ESPORTS, stringResource(R.string.xbox_cloud_filter_controls), stringResource(if (game.touch) R.string.xbox_cloud_pad_touch else R.string.xbox_cloud_pad)),
     )
+    val stacked = layout.narrow || layout.upright
+    // No word breaks inside a tile: where the longest does not fit beside another tile, each has the card's whole width
+    val measurer = rememberTextMeasurer()
+    val k = stageUnit()
+    val label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = FactTile.LABEL.tpx, letterSpacing = .16.em)
+    val value = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = FactTile.VALUE.tpx)
+    val single = remember(facts, stacked, layout, fit, k, label, value) {
+        fun wide(text: String, style: TextStyle) = text.split(' ').maxOf { measurer.measure(it, style).size.width } / k
+        val card = if (stacked) minOf(layout.width, OverviewSize.FACTS_STACKED_MAX) else OverviewSize.FACTS_W
+        val room = (card - 2 * FactTile.CARD_PAD - FactTile.GAP) / 2 - 2 * FactTile.PAD_H - FactTile.DISC - FactTile.ICON_GAP
+        facts.any { (_, name, text) -> wide(name.uppercase(locale), label) > room || wide(text, value) > room }
+    }
     Column(Modifier.padding(horizontal = fit.side.px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_ABOUT, stringResource(R.string.overview_section_about))
-        AboutRow(stacked = layout.narrow || layout.upright) {
+        AboutRow(stacked = stacked) {
             if (text != null) BasicText(text, Modifier.part("summary", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f), maxLines = 10, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 28.tpx, lineHeight = 1.5.em))
             WholeRows(Modifier.part("facts", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(8f, 34f), corner = 34f).overviewGlass(null, 34f).padding(FactTile.CARD_PAD.px), FactTile.GAP) {
-                facts.chunked(2).forEach { pair ->
+                facts.chunked(if (single) 1 else 2).forEach { pair ->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FactTile.GAP.px)) {
                         pair.forEach { (icon, label, value) -> FactTileView(icon, label, value, Modifier.weight(1f).fillMaxHeight()) }
                     }
@@ -480,4 +646,13 @@ internal fun cloudStory(details: CloudDetails?): String? {
 
 private const val OPENS = 610
 private const val LEAVES = 240
-private const val RATINGS_WAIT = 1_500L
+
+/** How high the ratings and the times are: the places kept for them. */
+private const val RATINGS_ROW = 104f
+/** Under a way's button: the gap to its fact and two lines of it. */
+private const val WAY_FACT = 100f
+
+/** How far the background steps back: the small texts read at 4.5:1 also on the brightest line of the wave. */
+private const val DEEP_DIM = .6f
+
+private const val TIMES_ROW = 64f

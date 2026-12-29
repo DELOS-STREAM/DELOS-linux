@@ -16,6 +16,7 @@ import android.widget.FrameLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.limelight.shell.side.PlatformSide;
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.input.KeyboardPacket;
@@ -102,7 +103,7 @@ public class StreamKeyHandlerTest {
     @Test
     public void startClosesTheFullKeyboardAndItsReleaseNeverReachesTheStream() {
         Context context = ApplicationProvider.getApplicationContext();
-        host.fullKeyboard = new KeyBoardLayoutController(new FrameLayout(context), context, prefs);
+        host.fullKeyboard = new KeyBoardLayoutController(new FrameLayout(context), context, PlatformSide.PC, prefs);
         host.fullKeyboard.show();
 
         assertTrue(handler.handleKeyDown(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_START)));

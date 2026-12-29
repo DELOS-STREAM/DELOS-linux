@@ -75,6 +75,9 @@ internal interface StreamMenuHost {
      */
     val console: Boolean get() = side != PlatformSide.PC
 
+    /** A game of XBOX's cloud: the hours the plan has left, over the game's name; null everywhere else. */
+    val cloudHours: com.limelight.xbox.XboxHours? get() = null
+
     /** Whether leaving quits the game, as in XBOX's cloud: the one tile that leaves says so, and there is no Disconnect. */
     val leavingQuits: Boolean get() = false
 

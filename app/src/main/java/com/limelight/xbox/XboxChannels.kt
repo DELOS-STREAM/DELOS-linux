@@ -16,12 +16,14 @@ internal interface XboxChannelPort {
  * answers the server needs. Called from one thread.
  */
 internal class XboxChannels(private val port: XboxChannelPort, private val installId: String, private val uuid: () -> String,
-                            private val log: XboxLog, private var picture: XboxWantedPicture? = null) {
+                            private val log: XboxLog, private var picture: XboxWantedPicture? = null, private val cloud: Boolean = false) {
     private val open = HashSet<String>()
     private var handshakeSent = false
     private var acknowledged = false
     private var authorized = false
     private var inputStarted = false
+    /** How many of the configuration's messages went out. */
+    private var configured = 0
     private val controllers = sortedSetOf<Int>()
 
     /** Whether the whole start order went through. */
@@ -59,7 +61,10 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
             inputStarted = port.startInput()
             if (!inputStarted) return
         }
-        configuration(installId, picture).forEach { (target, content) -> configure(target, content) }
+        for ((target, content) in configuration(installId, picture).drop(configured)) {
+            if (!configure(target, content)) return
+            configured++
+        }
         ready = true
         log.line("channels: handshake acknowledged, authorization, ${controllers.size} controllers, input and configuration sent")
     }
@@ -86,8 +91,14 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
         val size = json("width" to picture.width, "height" to picture.height)
         port.sendText(CONTROL, json("message" to "VideoPreference", "type" to "VideoPreference", "resolution" to size, "dimensions" to size,
             "maxFPS" to picture.framesPerSecond).toString())
-        port.sendText(CONTROL, json("message" to "userRequestedResolutionUpdate", "resolutionAlias" to picture.alias).toString())
-        log.line("channels: asked for ${picture.alias}, ${picture.width} × ${picture.height} at ${picture.framesPerSecond}")
+        val tiers = XboxQuality.requests(picture, cloud)
+        tiers.forEach(::askTier)
+        log.line("channels: asked for ${tiers.joinToString(", then ")}, ${picture.width} × ${picture.height} at ${picture.framesPerSecond}")
+    }
+
+    /** Asks for the quality [tier] alone; the size and the rate stay as they were asked for. */
+    fun askTier(tier: String) {
+        port.sendText(CONTROL, json("message" to "userRequestedResolutionUpdate", "resolutionAlias" to tier).toString())
     }
 
     private fun announce(index: Int, added: Boolean) =

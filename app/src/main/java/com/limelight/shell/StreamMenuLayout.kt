@@ -763,10 +763,10 @@ internal fun dockHeadCovered(cardLeft: Float, cardRight: Float, headLeft: Float,
     cardLeft < headRight + air && cardRight > headLeft - air
 
 /** The top edge of the dock's head (the game's name over the A / B hints, [StreamMenuLayout.HEAD_BOTTOM] above the tiles) on a stage [stageHeight] high. */
-internal fun dockHeadTop(stageHeight: Float, g: DockGeometry): Float {
+internal fun dockHeadTop(stageHeight: Float, g: DockGeometry, /** The cloud's hours stand over the name. */ hours: Boolean = false): Float {
     val c = StreamMenuLayout
     val hints = if (g.hintsInRow) c.HINT_GLYPH_SIZE.toFloat() else 2f * c.HINT_GLYPH_SIZE + c.HINTS_GAP
-    return stageHeight - g.dockHeight - c.HEAD_BOTTOM - (c.TITLE_SIZE * c.TITLE_LINE_HEIGHT + c.HEAD_GAP + hints)
+    return stageHeight - g.dockHeight - c.HEAD_BOTTOM - (c.TITLE_SIZE * c.TITLE_LINE_HEIGHT + c.HEAD_GAP + hints) - if (hours) com.limelight.shell.xbox.StreamHoursLayout.run { RING + OVER_NAME } else 0f
 }
 
 /**
@@ -830,8 +830,8 @@ internal fun screenshotButtonBox(g: DockGeometry, stageHeight: Float, width: Flo
 }
 
 /** The dock's head (the game's name, [headWidth] wide, over the A / B hints) on the dock's box, sunk by [shift]. */
-internal fun dockHeadBox(g: DockGeometry, stageHeight: Float, headWidth: Float, shift: Float = 0f): StageBox =
-    StageBox(g.tilesLeft, dockHeadTop(stageHeight, g) + shift, g.tilesLeft + headWidth, stageHeight - g.dockHeight + shift - StreamMenuLayout.HEAD_BOTTOM)
+internal fun dockHeadBox(g: DockGeometry, stageHeight: Float, headWidth: Float, shift: Float = 0f, hours: Boolean = false): StageBox =
+    StageBox(g.tilesLeft, dockHeadTop(stageHeight, g, hours) + shift, g.tilesLeft + headWidth, stageHeight - g.dockHeight + shift - StreamMenuLayout.HEAD_BOTTOM)
 
 /** The open popover's card [cardHeight] high with its caret, on the dock's box. */
 internal fun popoverBox(p: PopoverPlacement, cardHeight: Float, stageHeight: Float, g: DockGeometry): StageBox {

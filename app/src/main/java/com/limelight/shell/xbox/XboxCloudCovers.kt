@@ -1,8 +1,10 @@
 package com.limelight.shell.xbox
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -36,16 +38,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import com.limelight.R
 import com.limelight.shell.ContextMenu
 import com.limelight.shell.LocalShell
-import com.limelight.shell.data.ArtDecode
 import com.limelight.shell.platform.stringResource
 import com.limelight.shell.ui.*
 import com.limelight.xbox.CloudGame
@@ -55,7 +58,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /** The dark glass on a cover, in every theme. */
 private val OnCover = Color(0x8C050A14)
@@ -85,15 +87,17 @@ internal fun cloudKey(id: String) = "xbox/$id"
 internal fun cloudHue(id: String): Float = Math.floorMod(id.hashCode(), 360).toFloat()
 
 /** A game's upright cover, or its name on a colour of its own until the picture is there, and where there is none. */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 internal fun CloudCoverArt(library: XboxLibrary, game: CloudGame, width: Float, modifier: Modifier = Modifier, lifted: Boolean = false) {
     val pixels = (width * TILE_SCALE * stageUnit()).roundToInt()
     val cover by rememberCloudPicture(library, game.cover, CloudPicture.COVER, pixels)
-    // The hues of the background and of the info page's tags
-    LaunchedEffect(game.id, cover) { cover?.let { withContext(ArtDecode.dispatcher) { HeroBitmaps.analyzeCover(cloudKey(game.id), it) } } }
-    // The name on a cover without a picture makes way for the chip under it
-    val lift by animateFloatAsState(if (lifted) 50f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "coverTitle")
-    Crossfade(cover, modifier, animationSpec = tween(400), label = "cloudCover") { picture ->
+    // A cover that was here from the first frame, as most are while the list runs, needs no fade and none of its layers
+    val atOnce = remember(game.id) { cover != null }
+    if (atOnce) cover?.let { Image(it, null, modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    else updateTransition(cover, label = "cloudCover").Crossfade(modifier, animationSpec = tween(400), contentKey = { it != null }) { picture ->
+        // The name on a cover without a picture makes way for the chip under it
+        val lift by animateFloatAsState(if (lifted) 60f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "coverTitle")
         if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else {
             val hue = cloudHue(game.id)
@@ -115,25 +119,39 @@ internal fun CloudCover(
 ) {
     val outside = stringResource(R.string.xbox_cloud_outside)
     var look by remember { mutableStateOf(false) }
+    // The chip and its glass are made for the first focus: most covers only pass by
+    var visited by remember { mutableStateOf(false) }
     val small = layout.coverWidth < SMALL
-    val art = remember { HazeState() }
+    val art = if (visited) remember { HazeState() } else null
     val shape = RoundedCornerShape(CORNER.px)
+    val info = stringResource(R.string.overview_game_info)
+    val marked = mark?.let { stringResource(it.label) }
     Box(modifier
         .graphicsLayer { alpha = if (lent) 0f else 1f }
-        .focusEffects(onClick, CORNER, ring = RING, glow = GLOW, clickCue = Cue.OPEN, contextMenu = menu, onFocusChange = { if (it) onFocused() }, onLookChange = { look = it }, onTouchTap = { it })
+        .focusEffects(onClick, CORNER, ring = RING, glow = GLOW, clickCue = Cue.OPEN, contextMenu = menu, onFocusChange = { if (it) onFocused() }, onLookChange = { look = it; if (it) visited = true }, onTouchTap = { it })
         .size(layout.coverWidth.px, layout.coverHeight.px)
         .clip(shape)
-        .semantics { contentDescription = if (game.playable) game.name else "${game.name}, $outside" }) {
-        CloudCoverArt(library, game, layout.coverWidth, Modifier.matchParentSize().then(if (look && !TvLook.on) Modifier.hazeSource(art) else Modifier), lifted = look && hint)
+        .semantics {
+            contentDescription = listOfNotNull(game.name, marked, outside.takeUnless { game.playable }).joinToString(", ")
+            if (hint) customActions = listOf(CustomAccessibilityAction(info) { onInfo(); true })
+        }) {
+        CloudCoverArt(library, game, layout.coverWidth, Modifier.matchParentSize().then(if (look && art != null && !TvLook.on) Modifier.hazeSource(art) else Modifier), lifted = look && hint)
         if (!game.playable) {
             val veil by animateFloatAsState(if (look) .2f else .54f, tween(Motion.FADE), label = "veil")
             Box(Modifier.matchParentSize().graphicsLayer { alpha = veil }.background(Color(0xFF060A06)))
         }
-        FlowRow(Modifier.padding(12.px), horizontalArrangement = Arrangement.spacedBy(8.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
-            if (mark != null) CoverPill(mark.icon, stringResource(mark.label).takeUnless { small }, if (mark.warns) Amber else Lime)
+        if (mark != null || !game.playable) FlowRow(Modifier.padding(12.px), horizontalArrangement = Arrangement.spacedBy(8.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
+            if (mark != null) CoverPill(mark.icon, marked.takeUnless { small }, if (mark.warns) Amber else Lime)
             if (!game.playable) CoverPill(Symbols.PLAN, outside.takeIf { look && !small }, Amber)
         }
-        CloudInfoHint(look && hint, layout.coverWidth >= WORDS, art, onInfo, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.px))
+        if (visited) {
+            // The chip keeps the same room to the cover's sides as to its lower edge, or it leaves its words out
+            val measurer = rememberTextMeasurer()
+            val k = stageUnit()
+            val chip = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx)
+            val words = remember(info, layout, k, chip) { measurer.measure(info, chip).size.width / k + CHIP_EXTRA + 2 * FocusSpacing.AIR <= layout.coverWidth }
+            CloudInfoHint(look && hint, words, art, onInfo, Modifier.align(Alignment.BottomCenter).padding(bottom = FocusSpacing.AIR.px))
+        }
     }
 }
 
@@ -163,6 +181,8 @@ internal fun CloudInfoHint(visible: Boolean, words: Boolean, art: HazeState?, on
     if (!visible && shown == 0f) return
     val kind = ControllerGlyphs.kind
     val touch = kind == InputKind.TOUCH || kind == InputKind.POINTER
+    // A TV's remote has no X: its menu key opens the options, with Game info in them
+    if (!touch && ControllerGlyphs.remote != null) return
     val k = stageUnit()
     val label = stringResource(R.string.overview_game_info)
     Row(modifier.graphicsLayer { alpha = shown; translationY = rise * k }
@@ -188,24 +208,31 @@ internal fun CloudRecentCard(library: XboxLibrary, game: CloudGame, played: Stri
     val measurer = rememberTextMeasurer()
     val label = stringResource(R.string.overview_game_info)
     val k = stageUnit()
-    val words = remember(played, label, width, k, line) {
+    val name = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = XboxCloudLayout.CARD_NAME.tpx)
+    // A card too low for two lines says its name alone: the hint bar tells of X
+    val over = remember(height, k, name) { height - FocusSpacing.AIR - CARD_CHIP - CAPTION_GAP - measurer.measure(label, name).size.height / k }
+    val low = over < FocusSpacing.AIR / 2
+    val words = !low && remember(played, label, width, k, line) {
         fun wide(text: String, style: TextStyle) = measurer.measure(text, style).size.width / k
-        20f + wide(played.orEmpty(), line) + 16f + 62f + wide(label, line.copy(fontWeight = FontWeight.SemiBold)) + 14f <= width
+        2 * FocusSpacing.AIR + wide(played.orEmpty(), line) + 16f + CHIP_EXTRA + wide(label, line.copy(fontWeight = FontWeight.SemiBold)) <= width
     }
     Box(modifier
         .graphicsLayer { alpha = if (lent) 0f else 1f }
         .focusEffects(onClick, CORNER, focusScale = 1.03f, ring = RING, glow = GLOW, clickCue = Cue.OPEN, contextMenu = menu, onFocusChange = { if (it) onFocused() }, onLookChange = { look = it }, onTouchTap = { it })
         .size(width.px, height.px)
         .clip(RoundedCornerShape(CORNER.px))
-        .semantics { contentDescription = game.name }) {
+        .semantics {
+            contentDescription = game.name
+            customActions = listOf(CustomAccessibilityAction(label) { onInfo(); true })
+        }) {
         Crossfade(wide, Modifier.matchParentSize().then(if (look && !TvLook.on) Modifier.hazeSource(art) else Modifier), animationSpec = tween(400), label = "cloudWide") { picture ->
             if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else cloudHue(game.id).let { PlaceholderArt(it, (it + 40f) % 360f, Symbols.CLOUD, Modifier.fillMaxSize(), glyphSize = height) }
         }
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(CAPTION).padding(start = 20.px, end = 20.px, top = 54.px, bottom = 13.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
-            BasicText(game.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(CAPTION).padding(start = FocusSpacing.AIR.px, end = FocusSpacing.AIR.px, top = (if (low) height - FocusSpacing.AIR - CARD_CHIP else over).coerceIn(0f, 46f).px, bottom = FocusSpacing.AIR.px), verticalArrangement = Arrangement.spacedBy(CAPTION_GAP.px)) {
+            Box(if (low) Modifier.height(CARD_CHIP.px) else Modifier, contentAlignment = Alignment.CenterStart) { BasicText(game.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = name) }
             // As high as the chip that comes beside it at the line's end: a clear gap stays under the name
-            Box(Modifier.height(CARD_CHIP.px), contentAlignment = Alignment.CenterStart) {
+            if (!low) Box(Modifier.height(CARD_CHIP.px), contentAlignment = Alignment.CenterStart) {
                 // The time makes way for the chip; the day stays free beside it
                 val quiet by animateFloatAsState(if (look) 0f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "cardTime")
                 Row {
@@ -214,7 +241,7 @@ internal fun CloudRecentCard(library: XboxLibrary, game: CloudGame, played: Stri
                 }
             }
         }
-        CloudInfoHint(look, words, art, onInfo, Modifier.align(Alignment.BottomEnd).padding(end = 14.px, bottom = 13.px), CARD_CHIP)
+        if (!low) CloudInfoHint(look, words, art, onInfo, Modifier.align(Alignment.BottomEnd).padding(end = FocusSpacing.AIR.px, bottom = FocusSpacing.AIR.px), CARD_CHIP)
     }
 }
 
@@ -228,9 +255,10 @@ private const val TILE_SCALE = 1.055f
 /** Covers narrower than this say their marks with the icon alone. */
 private const val SMALL = 215f
 
-/** From here the info chip has room for its words. */
-private const val WORDS = 212f
+/** The info chip without its words: the cap, the gap and the padding. */
+private const val CHIP_EXTRA = 66f
 private const val HINT_RESTS = 240L
 
 /** The chip on a wide card, in the line under the name. */
 private const val CARD_CHIP = 36f
+private const val CAPTION_GAP = 10f

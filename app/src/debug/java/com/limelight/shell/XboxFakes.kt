@@ -77,6 +77,52 @@ internal class XboxFakes(private val state: String?, private val walk: Boolean =
             XboxConsole("demo-den", "Herna", "XboxSeriesS", "On", awayWarning = true, wirelessWarning = false),
         )
 
+        /** The consoles a game can be played on: `none`, `one`, `asleep`, `off`, `two` or `five`. */
+        fun ways(name: String) = XboxFakes("ready").apply {
+            kept.value = when (name) {
+                "none" -> emptyList()
+                "asleep" -> CONSOLES.subList(1, 2)
+                "off" -> CONSOLES.subList(2, 3)
+                "two" -> CONSOLES.take(2)
+                "five" -> CONSOLES + MORE.takeLast(2)
+                else -> CONSOLES.take(1)
+            }.map(::keep)
+        }
+
+        /** What they have: `yes` every game, `no` none, `some` only the first console, `later` none after three seconds, else no answer. */
+        fun games(of: XboxFakes, name: String) = object : com.limelight.xbox.XboxConsoleGames {
+            private val every = (0..200).mapTo(HashSet()) { "FAKE%08d".format(it) }
+            private val ids = of.kept.value.map { it.id }
+            private val without = ids.associateWith { emptySet<String>() }
+            override val state = MutableStateFlow<Map<String, Set<String>>>(when (name) {
+                "yes" -> ids.associateWith { every }
+                "no" -> without
+                "some" -> ids.withIndex().associate { (i, id) -> id to if (i == 0) every else emptySet() }
+                else -> emptyMap()
+            })
+            override fun look(consoles: Collection<String>) { if (name == "later") Handler(Looper.getMainLooper()).postDelayed({ state.value = without }, 3_000) }
+        }
+
+        /** Invented numbers for the real names. `later`: they come in one by one, the last after 13 seconds; `gone`, `refused`: what became of the chosen one. */
+        fun servers(name: String) = object : com.limelight.xbox.XboxServers {
+            private val all = mapOf("WESTEUROPE" to 18, "UKSOUTH" to 31, "SWEDENCENTRAL" to 39, "EASTUS" to 97, "EASTUS2" to 101, "NORTHCENTRALUS" to 116, "SOUTHCENTRALUS" to 131, "WESTUS3" to 152, "WESTUS" to 163,
+                "WESTUS2" to 168, "MEXICOCENTRAL" to 160, "CENTRALINDIA" to 142, "SOUTHINDIA" to 158, "BRAZILSOUTH" to 211, "CHILECENTRAL" to 224, "JAPANEAST" to 243, "KOREACENTRAL" to 252, "AUSTRALIAEAST" to 281, "AUSTRALIASOUTHEAST" to -1)
+            private val order = all.keys.sortedBy { all.getValue(it).takeIf { ms -> ms > 0 } ?: 9_999 }
+            private val start = com.limelight.xbox.CloudServers(com.limelight.xbox.XboxPlaces.near("WESTEUROPE", all.keys.toList()), "WESTEUROPE",
+                when (name) { "gone" -> "NORWAYEAST"; "refused", "chosen" -> "SWEDENCENTRAL"; else -> null }, refused = if (name == "refused") setOf("SWEDENCENTRAL") else emptySet())
+            override val state = MutableStateFlow(if (name == "later") start else start.copy(servers = order, ms = all))
+            override suspend fun measure() {
+                if (name != "later" || state.value.ms.isNotEmpty()) return
+                for (server in start.servers) { kotlinx.coroutines.delay(700); state.value = state.value.run { copy(ms = ms + (server to all.getValue(server))) } }
+                kotlinx.coroutines.delay(520)
+                state.value = state.value.copy(servers = order)
+            }
+            override fun arrange() = Unit
+            override suspend fun opened() = Unit
+            override fun choose(name: String?) { state.value = state.value.copy(chosen = name, refused = emptySet()) }
+            override fun leave() = Unit
+        }
+
         /** A code as Microsoft gives one, but none of theirs. */
         private val CODE = XboxDeviceCode("demo", "UKAZKA24", "https://microsoft.com/link", "https://example.com/demo?otc=UKAZKA24", expiresAt = 872_000, intervalMs = 5_000)
 
@@ -98,8 +144,10 @@ internal class XboxFakes(private val state: String?, private val walk: Boolean =
         }
 
         private fun playerOf(state: String?): XboxPlayer {
-            val player = XboxPlayer("NocniMeiton", picture(), 48_250, "Game Pass Premium", subscribed = true, playtime = XboxPlaytime(680, 900))
+            val player = XboxPlayer("NocniMeiton", picture(), 48_250, "Game Pass Starter Edition", subscribed = true, playtime = XboxPlaytime(680, 900), name = "Klára Dvořáková")
             return when (state) {
+                "no_name" -> player.copy(name = null)
+                "long_name" -> player.copy(name = "Maximiliana Konstantinopolská z Horního Podluží a Dolních Lhotic")
                 "no_picture" -> player.copy(picture = null)
                 "no_hours" -> player.copy(playtime = null)
                 "no_plan" -> player.copy(subscribed = false, plan = null, playtime = null)

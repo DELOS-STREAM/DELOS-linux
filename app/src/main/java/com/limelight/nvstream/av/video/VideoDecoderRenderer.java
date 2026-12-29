@@ -31,4 +31,16 @@ public abstract class VideoDecoderRenderer {
      * future, and neither its decode time nor the total latency can be measured. Call it before setup.
      */
     public void setFrameTimesAreNanoTime() {}
+
+    /**
+     * Delos: the host may send fewer frames than setup's rate (a console's 30 fps game under a setting of 60), so the frame pacing follows
+     * the rate that arrives. A PC sends what it was asked for and never needs it. Call it before setup.
+     */
+    public void followArrivalRate() {}
+
+    /**
+     * Delos: an XBOX was asked for this picture size (0 x 0: for none). It starts its video again soon after its first pictures, so those do
+     * not mean yet that the stream runs. Call it before setup, and again when another size is asked for.
+     */
+    public void askedSize(int width, int height) {}
 }

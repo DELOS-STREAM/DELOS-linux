@@ -154,7 +154,10 @@ private class MenuPlaceState(initial: MenuPlacement, private val stageWidth: Flo
     }
 }
 
-private class PathShape(outline: MenuOutline, val k: Float, val size: Size, val placement: MenuPlacement) : Shape {
+private class PathShape(outline: MenuOutline, val k: Float, val size: Size, val placement: MenuPlacement) : CaretShape {
+    // The room for the caret is there on every side ([menuCardPath])
+    override fun body(size: Size) = CaretBody(L.CARET_DEPTH * k, size.width - L.CARET_DEPTH * k, L.CORNER * k)
+
     val path = outline.card
 
     /** The caret's curve, lit like the rim of the stream popover's card. */

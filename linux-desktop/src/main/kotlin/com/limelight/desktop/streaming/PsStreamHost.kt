@@ -2,6 +2,9 @@
 package com.limelight.desktop.streaming
 
 import com.limelight.DelosStreamActivity
+import com.limelight.binding.audio.LaunchFade
+import com.limelight.binding.video.ConsoleRate
+import com.limelight.binding.video.LaunchSource
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
@@ -84,8 +87,34 @@ internal class ConsoleVideoDecoder(
 ) : VideoDecoderRenderer() {
     private val units = ConsoleDecodeUnits()
     @Volatile private var open = false
+    private var followsArrival = false
+    private var arrivals: ConsoleRate? = null
+    private var lastFrame = -1
+
+    /** The rate the pictures really arrive at, for the pacing; null before the video (MediaCodecDecoderRenderer.streamRate). */
+    val arrivalFps: Int? get() = arrivals?.fps
+
+    /** What the launch waits for (MediaCodecDecoderRenderer.getLaunchVideo): the kind of host and the size asked of an XBOX. */
+    @Volatile var source = LaunchSource.PC
+        private set
+    @Volatile var askedWidth = 0
+        private set
+    @Volatile var askedHeight = 0
+        private set
+
+    override fun followArrivalRate() {
+        followsArrival = true
+        if (source == LaunchSource.PC) source = LaunchSource.CONSOLE
+    }
+
+    override fun askedSize(width: Int, height: Int) {
+        askedWidth = width
+        askedHeight = height
+        source = LaunchSource.XBOX
+    }
 
     override fun setup(format: Int, width: Int, height: Int, redrawRate: Int): Int {
+        arrivals = if (followsArrival) ConsoleRate(redrawRate) else null
         val result = NativePsMedia.startVideo(listener, renderer, format, width, height, redrawRate, presentation())
         open = result == 0
         if (!open) DiagLog.e("PlayStation", "The video decoder did not start: $result") // l10n-ignore
@@ -98,6 +127,11 @@ internal class ConsoleVideoDecoder(
     override fun submitDecodeUnit(decodeUnitData: ByteArray, decodeUnitLength: Int, decodeUnitType: Int, frameNumber: Int, frameType: Int,
                                   frameHostProcessingLatency: Char, receiveTimeUs: Long, enqueueTimeUs: Long): Int {
         if (!open) return MoonBridge.DR_NEED_IDR
+        // Once per frame: a keyframe's parameter sets come with its number and time
+        if (frameNumber != lastFrame) {
+            lastFrame = frameNumber
+            arrivals?.arrived(enqueueTimeUs)
+        }
         val unit = units.add(decodeUnitData, decodeUnitLength, decodeUnitType) ?: return MoonBridge.DR_OK
         return NativePsMedia.submitVideo(unit, unit.size, frameNumber, frameType, receiveTimeUs, enqueueTimeUs)
     }
@@ -116,17 +150,20 @@ internal class ConsoleVideoDecoder(
 
 /**
  * A console connection's audio renderer: its decoded PCM on the PulseAudio-protocol output. A blocking write, as Android's AudioTrack: the
- * stream's jitter buffer is paced by the device.
+ * stream's jitter buffer is paced by the device. Silent behind a start's loader, rising with its opening ([LaunchFade]).
  */
 internal class ConsoleAudioOutput : AudioRenderer {
     @Volatile private var output: NativePsMedia.PcmOutput? = null
     private var channels = 2
+    private var rate = 48_000
+    private val launchFade = LaunchFade()
 
     /** The console sound's channels while the output is open, 0 otherwise (the statistics overlay's Audio reading). */
     val playingChannels: Int get() = if (output != null) channels else 0
 
     override fun setup(audioConfiguration: MoonBridge.AudioConfiguration, sampleRate: Int, samplesPerFrame: Int): Int {
         channels = audioConfiguration.channelCount
+        rate = sampleRate
         output = NativePsMedia.openPcm(sampleRate, channels)
         if (output == null) DiagLog.e("PlayStation", "The sound output did not open") // l10n-ignore
         return if (output != null) 0 else -1
@@ -136,7 +173,9 @@ internal class ConsoleAudioOutput : AudioRenderer {
     override fun stop() = Unit
 
     override fun playDecodedAudio(audioData: ShortArray) {
-        output?.play(audioData, audioData.size / channels, blocking = true)
+        val output = output ?: return
+        launchFade.apply(audioData, channels, rate, System.nanoTime())
+        output.play(audioData, audioData.size / channels, blocking = true)
     }
 
     override fun cleanup() {

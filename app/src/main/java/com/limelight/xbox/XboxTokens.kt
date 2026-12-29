@@ -21,8 +21,18 @@ internal class XboxLiveToken(val token: String, val userHash: String, val gamert
 internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClock, private val store: XboxStore, private val log: XboxLog) {
     // Also here, for a device whose Keystore cannot seal: the sign-in then lasts as long as the app
     @Volatile private var refresh: String? = store.refreshToken
+    /** Counts the ends of a sign-in: what a call that ran through one brings back is nobody's. */
+    @Volatile private var ends = 0
     private var access: XboxAccessToken? = null
     private val grants = java.util.EnumMap<XboxOffering, XboxGrant>(XboxOffering::class.java)
+
+    /** Which sign-in this is, for [belongs]. */
+    val signIn: Int get() = ends
+
+    val account: String? get() = store.account
+
+    /** Whether the tokens are still those of the sign-in [signIn], or again of its [account] ([XboxStore.account]). */
+    fun belongs(signIn: Int, account: String?): Boolean = signIn == ends || account != null && account == store.account
 
     /** Never waits for a call that runs. */
     val signedIn: Boolean get() = refresh != null
@@ -32,23 +42,32 @@ internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClo
     fun signIn(token: XboxAccessToken) {
         // Nothing of the account before, also when the answer brought no refresh token to replace its own
         forget()
-        accept(token)
+        accept(token, ends)
     }
 
-    /** Forgets the sign-in, here and on the device. The returned function takes it back, unless someone has signed in since. */
-    @Synchronized
+    /**
+     * Forgets the sign-in, here and on the device, at once: a login that runs can take many seconds, and the app may be closed before. The
+     * returned function takes it back, unless someone has signed in since.
+     */
     fun signOut(): () -> Unit {
         val gone = refresh
-        forget()
+        drop()
+        synchronized(this) { forget() }
         return { restore(gone) }
     }
 
-    private fun forget() {
+    private fun drop() {
+        ends++
         refresh = null
-        access = null
-        grants.clear()
         store.refreshToken = null
         store.account = null
+        XboxLeftSessions.forgetNameless(store)
+    }
+
+    private fun forget() {
+        drop()
+        access = null
+        grants.clear()
     }
 
     @Synchronized
@@ -58,28 +77,33 @@ internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClo
         store.refreshToken = token
     }
 
-    private fun accept(token: XboxAccessToken) {
+    /** [since]: [ends] when it was asked for. */
+    private fun accept(token: XboxAccessToken, since: Int, step: String = "sign-in") {
         log.hide(token.access, token.refresh)
+        if (since != ends) throw XboxException(XboxFailure.SIGNED_OUT, step)
         access = token
-        token.refresh?.let { refresh = it; store.refreshToken = it }
+        renewed(token)
     }
+
+    private fun renewed(token: XboxAccessToken) = token.refresh?.let { refresh = it; store.refreshToken = it }
 
     /** A Microsoft access token, renewed when it has under a minute left or [anyway]. */
     private fun accessToken(anyway: Boolean = false): String {
         access?.takeIf { !anyway && clock.now() + MARGIN_MS < it.expiresAt }?.let { return it.access }
         val step = "token renewal"
         val asked = clock.now()
+        val since = ends
         val answer = http.call(XboxRequest.form(step, XboxConstants.TOKEN_URL, "grant_type" to "refresh_token", "client_id" to XboxConstants.CLIENT_ID,
             "refresh_token" to kept(step), "scope" to XboxConstants.SCOPE), log)
         if (!answer.ok && errorCode(answer.body) == "invalid_grant") {
             // Microsoft no longer accepts the kept sign-in: it goes. Any other refusal keeps it
             log.line("$step: HTTP ${answer.code} invalid_grant, signed out")
-            signOut()
+            if (since == ends) signOut()
             throw XboxException(XboxFailure.SIGNED_OUT, step, answer.code, "invalid_grant")
         }
         answer.objectOrFail(step, log)
         val token = XboxSignIn.readToken(answer.body, asked) ?: throw XboxException(XboxFailure.UNREADABLE, step, answer.code)
-        accept(token)
+        accept(token, since, step)
         return token.access
     }
 
@@ -142,7 +166,10 @@ internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClo
     fun store(): XboxLiveToken = liveToken(XboxConstants.STORE_PARTY)
 
     /** The region of [offering] that plays: the chosen one, else the service's default. */
-    fun region(offering: XboxOffering): XboxRegion = XboxRegions.of(streaming(offering).regions, clock.now())
+    fun region(offering: XboxOffering): XboxRegion = XboxRegions.of(streaming(offering).regions, store.server, clock.now())
+
+    /** The service's own region of [offering]: the lists are the same everywhere, and a chosen region that refuses must not take them away. */
+    fun home(offering: XboxOffering): XboxRegion = streaming(offering).regions.run { firstOrNull { it.default } ?: first() }
 
     fun refuse(region: XboxRegion) = XboxRegions.refuse(region, clock.now())
 
@@ -151,13 +178,15 @@ internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClo
     fun transferToken(): String {
         val step = "transfer token"
         val asked = clock.now()
+        val since = ends
         val answer = http.call(XboxRequest.form(step, XboxConstants.TRANSFER_TOKEN_URL, "client_id" to XboxConstants.CLIENT_ID,
             "grant_type" to "refresh_token", "refresh_token" to kept(step), "scope" to XboxConstants.TRANSFER_SCOPE), log)
         // A refusal for this one purpose does not say that the sign-in is over: the next renewal tells
         answer.objectOrFail(step, log)
         val token = XboxSignIn.readToken(answer.body, asked) ?: throw XboxException(XboxFailure.UNREADABLE, step, answer.code)
         log.hide(token.access, token.refresh)
-        token.refresh?.let { refresh = it; store.refreshToken = it }
+        if (since != ends) throw XboxException(XboxFailure.SIGNED_OUT, step)
+        renewed(token)
         return token.access
     }
 

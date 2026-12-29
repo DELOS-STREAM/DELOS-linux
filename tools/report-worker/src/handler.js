@@ -53,6 +53,9 @@ function errorResponse(error) {
   return json(known ? error.status : 500, { error: known ? error.code : "internal" }, headers);
 }
 
+/** Where people read the report [id]: under PUBLIC_LINK (wrangler.toml), or null when this deployment has no address but its own. */
+const publicLink = (env, id) => (env.PUBLIC_LINK ? `${env.PUBLIC_LINK}/${id}` : null);
+
 function base64Url(bytes) {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
@@ -199,10 +202,16 @@ export function createHandler(deps = {}) {
     }
     const url = `${new URL(request.url).origin}/r/${id}`;
     const expires = new Date(now() + TTL_SECONDS * 1000).toISOString();
-    return json(201, { id, url, expires, rescrubbed: count }, { Location: url });
+    const link = publicLink(env, id);
+    return json(201, { id, url, ...(link && { link }), expires, rescrubbed: count }, { Location: url });
   }
 
   async function read(request, env, id) {
+    // A person who opens the service's own address sees the public one; the site, the bot and curl get the text.
+    const link = publicLink(env, id);
+    if (link && request.headers.get("sec-fetch-mode") === "navigate") {
+      return response(302, null, "text/plain; charset=utf-8", { Location: link, "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" });
+    }
     const clientKey = request.headers.get("cf-connecting-ip") ?? "unknown";
     if (!(await allowed(env.READ_LIMITER, readBucket, clientKey))) throw new HttpError(429, "rate_limited", { retryAfter: 30 });
     if (!env.REPORTS || typeof env.REPORTS.get !== "function") throw new HttpError(503, "not_configured");

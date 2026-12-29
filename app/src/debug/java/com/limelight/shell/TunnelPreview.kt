@@ -25,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.ui.CalmTunnel
 import com.limelight.shell.ui.GameArt
 import com.limelight.shell.ui.HyperspaceConfig
 import com.limelight.shell.ui.HyperspaceTravel
@@ -58,14 +60,36 @@ internal fun TunnelPreview(intent: Intent) {
     val opening = intent.getFloatExtra("preview_opening", 0f)
     Box(Modifier.fillMaxSize().background(Color(0xFF30343A))) {
         if (!intent.getBooleanExtra("preview_run", false)) {
-            // As the prototype's `LOADER.shot`: flown at this speed since the start
+            // As the prototype's still: every particle, flown at this speed since the start
+            DisposableEffect(Unit) { TunnelRenderer.wholeDust = true; onDispose { TunnelRenderer.wholeDust = false } }
             val colours = remember {
                 LaunchHandoff.travel = intent.getFloatExtra("preview_travel", time * HyperspaceTravel.speed(at))
                 LaunchHandoff.speedProgress = at
                 side.tunnelColours(colors)
             }
-            LaunchTunnelScene(tunnel, { at }, { opening }, { time }, colours, remember { SolidColor(Color.Transparent) })
+            // `--es preview_text <the game's name>`: with the information over it, `--es preview_line <words>` its line
+            val name = intent.getStringExtra("preview_text")
+            if (name != null) {
+                LaunchHandoff.tunnel = tunnel
+                val card = remember { LaunchCard(1, name, intent.getStringExtra("preview_line") ?: "Připojuji se k GAMING-PC…", GameArt("tunnel", 220f, 250f, side.deviceIcon, null), null, null, "1920 × 1080 · 60 FPS · HEVC", side = side) }
+                CompositionLocalProvider(LocalDelosColors provides colors) { LaunchScene(card, stage = null, progress = { at }, opening = { opening }, clock = { time }) }
+                return@Box
+            }
+            LaunchTunnelScene(tunnel, { at }, { opening }, { time }, colours, remember { SolidColor(Color.Transparent) }, judged = false)
             return@Box
+        }
+        // `--ei preview_slow <ms>`: as on a device whose GPU takes that long for a frame, down to the calm scene
+        val slow = intent.getIntExtra("preview_slow", 0)
+        val context = LocalContext.current
+        // Before the first tunnel below is composed, which asks for it
+        remember { context.also(CalmTunnel::forget) }
+        if (slow > 0) DisposableEffect(Unit) {
+            TunnelRenderer.probe = object : TunnelProbe {
+                override fun begin() = Thread.sleep(slow.toLong())
+                override fun end() = Unit
+                override fun presented() = Unit
+            }
+            onDispose { TunnelRenderer.probe = null }
         }
         val start = remember { LaunchHandoff.reset(); LaunchHandoff.tunnel = tunnel; System.nanoTime() }
         val clock = rememberLaunchClock(start)
@@ -131,10 +155,10 @@ internal fun TunnelBenchmark(seconds: Int) {
             delay(SETTLE_S * 1000L)
             frames.clear()
             delay(seconds * 1000L)
-            Log.i(TAG, "${side.name.lowercase()} ${tunnel?.name?.lowercase() ?: "app"} ${view.width}x${view.height}: ${frames.line()}")
+            Log.i(TAG, "${side.name.lowercase()} ${tunnel?.name?.lowercase() ?: "app"} ${view.width}x${view.height}: ${frames.line()}${if (tunnel != null) ", ${TunnelRenderer.dust} particles" else ""}")
             index++
         }
-        if (tunnel != null) LaunchTunnelScene(tunnel, { 1f }, { 0f }, { time.floatValue }, colours, remember { Brush.verticalGradient(listOf(Color.Black, Color.Black)) })
+        if (tunnel != null) LaunchTunnelScene(tunnel, { 1f }, { 0f }, { time.floatValue }, colours, remember { Brush.verticalGradient(listOf(Color.Black, Color.Black)) }, judged = false)
         else HyperspaceTunnel({ 1f }, { 0f }, { time.floatValue }, colours)
     }
 }

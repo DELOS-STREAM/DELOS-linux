@@ -38,6 +38,7 @@ import kotlin.math.sqrt
  */
 class PsConnection(context: Context, private val consoleId: String, private val prefs: PreferenceConfiguration) : ConsoleConnection {
     private val appContext = context.applicationContext
+    override val hasClickpad: Boolean get() = true
     /** This console model's PlayStation settings (#180): the stream menu keeps its changes there. */
     override val settings = PsPrefs.forConsole(appContext, consoleId)
     private val psPrefs get() = settings
@@ -396,6 +397,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                 PsCodec.HEVC_HDR -> MoonBridge.VIDEO_FORMAT_H265_MAIN10
             }
             val v = video ?: return
+            v.followArrivalRate()
             if (v.setup(format, width, height, request.fps) != 0) {
                 listener.stageFailed(STAGE_STREAM, 0, -1)
                 if (listener.lowerVideoMode(null)) startAgain()

@@ -484,6 +484,8 @@ same row as in Settings → Appearance); L1/R1 switch them.
 Its rows use the same localized, non-focusable section heading as global Settings; the ordered sections are in
 [Settings](../SETTINGS.md#playstation-settings). `PsSettingsLayout.kt` gives every classic, automatic-bitrate and
 console-only row exactly one section. Hidden and unavailable rows keep their existing rules.
+Frame pacing offers four choices on every console: Lowest latency, Balanced, Smoothest video and Fast V-Sync. The search finds a
+console's row only by the choices that row offers (`PsSettingsLogic.searchTerms`).
 Storage and console-specific rows: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 
 ### XBOX settings tabs
@@ -494,14 +496,17 @@ missing without being listed in `LEFT_OUT`. The values are the console's own (`X
 
 | Tab | Rows |
 |---|---|
-| Stream | Resolution (Automatic, 720p, 1080p, 1440p), frame rate (30, 60), bitrate, automatic bitrate, format (information: H.264, SDR), the two rows for metered networks, frame pacing |
-| Picture, Network, Appearance | As on PlayStation, without internet play |
+| Stream | Resolution (Automatic, 720p, 1080p, 1440p), frame rate (30, 60), bitrate, automatic bitrate, format (information: H.264, SDR), the two rows for metered networks, frame pacing (PlayStation's four choices) |
+| Picture, Appearance | As on PlayStation |
+| Network | With the cloud: **Server**; then as on PlayStation, without internet play |
 | Controls | As on PlayStation, without the USB DualSense and the touchscreen as a touchpad; gyro aiming names LT |
 | Audio | Sound on this device, audio buffer, swap left and right |
 | Account | With the cloud: plan and hours left; the signed-in account; sign in or out. Always the last tab |
 
 The bitrate goes from 2 to 30 Mbit/s with PlayStation's three zones (`ConsoleBitrate`; numbers `XboxPrefs.sureKbps` and `reportedKbps`). What limits an XBOX is the
-quality tier of the chosen size, and DELOS asks for the high quality one of 720p and 1080p (`XboxQuality.tier`), for a game of the cloud too:
+quality tier of the chosen size, and DELOS asks for the high quality one of 720p and 1080p (`XboxQuality.tier`), for a game of the cloud too.
+At 720p the cloud is asked for the plain tier first, because some regions ignore the high quality one; when the picture still stays larger
+for 6 s, the cloud or the console is asked for the plain tier alone, once. The limits by size:
 
 | Resolution | Green up to | Orange up to | Red | Automatic asks for |
 |---|---|---|---|---|
@@ -511,6 +516,23 @@ quality tier of the chosen size, and DELOS asks for the high quality one of 720p
 
 Nobody has seen a console send more than 30, so there is no unlock row, and a higher value of an older file is read as 30. The help adds that a
 subscription can set a lower limit in the cloud (12 Mbit/s for every plan but Ultimate, by Microsoft's table).
+
+**Server** (owner, 2026-12-29; `XboxServerRow`, `XboxServers`, `XboxRegions`): Automatic, or one of the servers the cloud login lists, by the place it stands in.
+
+1. The way to all of them is measured while the XBOX settings are open, any tab, once the screen has come in: the server in use first, then the likely
+   nearest, eight at once, five seconds at most for each. Leaving the settings or a stream's start cancels it, and the numbers go with the settings.
+2. The list opens with the numbers there are, Automatic on top with the server Microsoft gives now; a missing number has the loading circle in its place ([Reading](../DESIGN_SYSTEM.md)), a server
+   without an answer says so. The list is put in the order of the numbers once all are in, and moves with the focused entry. Numbers older than a
+   minute are measured again when the list opens and change in their places; the new order comes with the next opening.
+3. The number is the shortest of three connections to Azure in the same region, there and back; the service's own test servers do not answer. No colour
+   rates it.
+4. The choice is kept for each account. A server that is not offered any more stands under Automatic as unavailable, still checked, and one that refused a start rests for 30
+   minutes: Automatic plays, the row's help says why, and a refusal is told in the stream too.
+5. With a chosen server DELOS looks for a game that runs elsewhere there and on Microsoft's own server. One that another device started on a
+   third server may stay unseen; what the service does with the two then is not known.
+6. The login says that no region may be chosen, but a chosen one plays: with Virginia the stream's round trip was 116 to 120 ms, with Western Europe 33
+   (the owner's Odin, 2026-12-29). Nothing depends on that word of the login. The number in the list is Azure's way and can differ from the stream's
+   (Sweden: 55 against 38), because the two go through the net differently.
 
 Automatic counts as 2560 × 1440 wherever the size matters before the picture is there: the loader's line and
 [what the video decoder runs](../DECODER_ERRATA.md#the-start-of-a-stream). A size the decoder refuses is lowered for that stream alone, with the toast.

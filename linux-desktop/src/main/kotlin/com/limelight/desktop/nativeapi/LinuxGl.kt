@@ -44,6 +44,7 @@ object LinuxGl {
     const val GL_TRIANGLES = 0x0004
     const val GL_TRIANGLE_STRIP = 0x0005
     const val GL_ONE = 1
+    const val GL_ONE_MINUS_SRC_ALPHA = 0x0303
     const val GL_BLEND = 0x0BE2
     const val GL_SCISSOR_TEST = 0x0C11
     const val GL_STENCIL_TEST = 0x0B90

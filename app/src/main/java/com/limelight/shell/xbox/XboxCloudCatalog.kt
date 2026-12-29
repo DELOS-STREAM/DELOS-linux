@@ -80,8 +80,38 @@ internal class CloudCatalog(val library: CloudLibrary, locale: Locale) {
 
     fun count(filter: CloudFilter): Int = library.games.count { matches(it, filter) }
 
-    /** The shelves that have a game at all, the first with everything. A shelf the service did not give is not there. */
-    val shelves: List<CloudShelf> = CloudShelf.entries.filter { shelf -> shelf == CloudShelf.ALL || library.games.any { on(it, shelf) } }
+    /** How many games each answer of the filter would leave if it stood alone in its group, the other groups as they are; in one pass. */
+    class Counts(val mine: Int, val everything: Int, val shelves: Map<CloudShelf, Int>, val players: Map<CloudPlayers, Int>, val touch: Int)
+
+    fun counts(filter: CloudFilter): Counts {
+        var mine = 0
+        var everything = 0
+        var touch = 0
+        val onShelf = IntArray(CloudShelf.entries.size)
+        val with = IntArray(CloudPlayers.entries.size)
+        for (game in library.games) {
+            if (filter.genres.isNotEmpty() && game.categories.none { it in filter.genres }) continue
+            val scope = filter.everything || game.playable
+            val shelf = on(game, filter.shelf)
+            val players = filter.players.isEmpty() || game.players?.any { it in filter.players } == true
+            val touches = !filter.touch || game.touch
+            if (shelf && players && touches) {
+                everything++
+                if (game.playable) mine++
+            }
+            if (!scope) continue
+            if (players && touches) for (one in CloudShelf.entries) if (on(game, one)) onShelf[one.ordinal]++
+            if (!shelf) continue
+            if (touches) game.players?.forEach { with[it.ordinal]++ }
+            if (players && game.touch) touch++
+        }
+        return Counts(mine, everything, CloudShelf.entries.associateWith { onShelf[it.ordinal] }, CloudPlayers.entries.associateWith { with[it.ordinal] }, touch)
+    }
+
+    private val shelves = library.games.let { all -> listOf(all.filter { it.playable }, all) }.map { games -> CloudShelf.entries.filter { shelf -> shelf == CloudShelf.ALL || games.any { on(it, shelf) } } }
+
+    /** The shelves with a game, of the whole catalogue ([everything]) or of what the account may play; the first with all of them. */
+    fun shelves(everything: Boolean): List<CloudShelf> = shelves[if (everything) 1 else 0]
 
     /** The genres with a game under [filter] without its own, the largest first; a chosen one stays even without a game. */
     fun genres(filter: CloudFilter): List<Pair<String, Int>> {

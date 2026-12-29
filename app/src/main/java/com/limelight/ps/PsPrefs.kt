@@ -244,25 +244,43 @@ object PsPrefs {
                 .putInt(GYRO_AIM_V, (GYRO_AIM_V_DEFAULT * factor).toInt().coerceIn(GYRO_AIM_MIN, GYRO_AIM_MAX))
                 .apply()
         }
-        // A pacing mode the console does not offer (Phase lock, FRAME_PACING) goes back to the default, so the settings show
-        // what the stream uses
-        if (prefs.getString(PACING, null)?.let { it !in FRAME_PACING } == true) prefs.edit().remove(PACING).apply()
+        migratePacing(prefs)
         return prefs
     }
 
     /**
-     * The `frame_pacing` modes a console stream offers: every mode but Phase lock, which needs frame timing (a pacing timer) on
-     * the host as well, and a console has none (owner, 2026-12-05). Fast V-Sync stays: it paces from the frames' arrival on this
-     * device, the same clock a PC stream gives it (docs/PS_REMOTE_PLAY.md, Frame pacing).
+     * Replaces a stored pacing mode a console does not offer ([FRAME_PACING]) with the one its stream always ran as, so the settings show
+     * what the stream uses and nobody's picture changes; any other unknown value goes back to the default. For a console's own file only,
+     * at every opening: a file that was brought back from elsewhere is corrected as well.
      */
-    val FRAME_PACING = setOf("fast-vsync", "latency", "balanced", "cap-fps", "smoothness", "warp", "warp2")
+    internal fun migratePacing(prefs: SharedPreferences) {
+        val stored = prefs.getString(PACING, null) ?: return
+        if (stored in FRAME_PACING) return
+        val same = when (stored) {
+            "warp", "warp2" -> "latency"
+            "cap-fps" -> "smoothness"
+            else -> null
+        }
+        prefs.edit().apply { if (same != null) putString(PACING, same) else remove(PACING) }.apply()
+    }
+
+    /**
+     * The `frame_pacing` modes a console stream offers, PlayStation and XBOX alike (owner, 2026-12-29): those that work on this device alone.
+     * Warp Drive, Warp 2 and Balanced with FPS limit are requests to a PC for another frame rate, and Phase lock needs frame timing on
+     * the host; a console takes 30 or 60 and has no timing of ours. Fast V-Sync paces from the frames' arrival on this device
+     * (docs/PS_REMOTE_PLAY.md, Frame pacing).
+     */
+    val FRAME_PACING = setOf("latency", "balanced", "smoothness", "fast-vsync")
 
     /**
      * The mode (PreferenceConfiguration.FRAME_PACING_*) a console stream uses for [mode], the stored one or a debug A/B
-     * override: Phase lock streams with the default, Lowest latency.
+     * override: Phase lock streams with the default, Lowest latency, and Balanced with FPS limit as Smoothest video.
      */
-    fun framePacing(mode: Int): Int =
-        if (mode == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK) PreferenceConfiguration.FRAME_PACING_MIN_LATENCY else mode
+    fun framePacing(mode: Int): Int = when (mode) {
+        PreferenceConfiguration.FRAME_PACING_PHASE_LOCK -> PreferenceConfiguration.FRAME_PACING_MIN_LATENCY
+        PreferenceConfiguration.FRAME_PACING_CAP_FPS -> PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS
+        else -> mode
+    }
 
     private const val PACING = "frame_pacing"
 

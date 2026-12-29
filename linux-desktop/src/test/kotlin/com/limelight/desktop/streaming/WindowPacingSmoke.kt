@@ -85,15 +85,14 @@ fun main(args: Array<String>) {
             if (arrival) LaunchedEffect(Unit) {
                 while (!renderer.hasDrawnFrame) delay(16)
                 delay(1000)
-                // StreamLoader: linear from ACTIVATE_AT to 1 over the rest of the 2.2 s opening, then 1
+                // StreamLoader: linear from 0 to 1 over the 2.2 s opening, then 1
                 val start = System.nanoTime()
-                val span = (com.limelight.shell.ui.HyperspaceConfig.OPENING_MS * (1f - com.limelight.binding.video.LaunchArrival.ACTIVATE_AT) * 1e6).toLong()
+                val span = com.limelight.shell.ui.HyperspaceConfig.OPENING_MS * 1_000_000L
                 var readyAt = -1f
                 var captured = false
                 while (true) {
                     val now = androidx.compose.runtime.withFrameNanos { it }
-                    val value = com.limelight.binding.video.LaunchArrival.ACTIVATE_AT +
-                        (1f - com.limelight.binding.video.LaunchArrival.ACTIVATE_AT) * ((now - start) / span.toFloat()).coerceIn(0f, 1f)
+                    val value = ((now - start) / span.toFloat()).coerceIn(0f, 1f)
                     if (value >= 1f) break
                     renderer.arrival.setProgress(value)
                     if (readyAt < 0f && renderer.arrival.ready) readyAt = value

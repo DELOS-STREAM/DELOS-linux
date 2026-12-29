@@ -549,7 +549,7 @@ class ShellState(initial: Screen) {
             if (screen == Screen.Start) settingsFromStart = true
             else if (screen.main) settingsFromStart = false
         }
-        if (screen == Screen.XboxCloud) fromCloud = true else if (to == Screen.Start || to == Screen.Home) fromCloud = false
+        if (to == Screen.Start || to == Screen.Home) fromCloud = false else if (screen == Screen.XboxCloud) fromCloud = true
         layer = null
         picker = null
         pickerReturn = null

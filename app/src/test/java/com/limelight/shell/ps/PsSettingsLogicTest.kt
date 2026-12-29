@@ -10,9 +10,7 @@ class PsSettingsLogicTest {
         assertEquals(setOf("640x360", "1280x720", "1920x1080"), PsSettingsLogic.allowed["list_resolution"])
         assertEquals(setOf("30", "60"), PsSettingsLogic.allowed["list_fps"])
         assertEquals(setOf("neverh265", "forceh265"), PsSettingsLogic.allowed["video_format"])
-        val pacing = PsSettingsLogic.allowed.getValue("frame_pacing")
-        assertFalse("phase-lock" in pacing)
-        assertTrue("fast-vsync" in pacing && "latency" in pacing)
+        assertEquals(setOf("latency", "balanced", "smoothness", "fast-vsync"), PsSettingsLogic.allowed["frame_pacing"])
     }
 
     @Test fun `console specific help replaces every PC description that needs it`() {
@@ -21,6 +19,9 @@ class PsSettingsLogicTest {
             "list_fps" to R.string.ps_help_list_fps,
             "video_format" to R.string.ps_help_video_format,
             "checkbox_enable_hdr" to R.string.ps_help_checkbox_enable_hdr,
+            "frame_pacing" to R.string.ps_help_frame_pacing,
+            "checkbox_sgsr" to R.string.ps_help_checkbox_sgsr,
+            "list_sgsr_supersampling_level" to R.string.ps_help_list_sgsr_supersampling_level,
         ), PsSettingsLogic.help)
     }
 

@@ -1404,6 +1404,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         try {
             if (cachedSource == 0) return;
             float progress = arrivalProgress;
+            if (LaunchArrival.rests(arrivalReady,progress)) return;
             if (!arrivalOnly && progress >= 1f) {
                 // The exact normal endpoint uses its last reconstruction, without drawing it again.
                 if (!presentCachedNormal()) return;

@@ -211,6 +211,9 @@ class FfmpegVideoRenderer(
     /** A decoded frame has been drawn (the loader may open onto the stream). */
     val hasDrawnFrame: Boolean get() = pacing.hasDrawn
 
+    /** The frames drawn since the start. */
+    val drawnFrames: Long get() = composeDrawCallbacks.get()
+
     /** Allocates Skia-owned 4:2:0 planes; JNI/FFmpeg writes into these addresses, the window's GPU reads them. */
     @Synchronized
     override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {

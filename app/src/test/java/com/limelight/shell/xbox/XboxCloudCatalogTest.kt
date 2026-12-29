@@ -56,10 +56,27 @@ class XboxCloudCatalogTest {
         }
     }
 
+    @Test fun theFiltersCountsAreWhatEachAnswerWouldLeave() {
+        val answers = listOf(CloudFilter(), CloudFilter(genres = setOf("Akce")), CloudFilter(players = setOf(CloudPlayers.ONLINE)), CloudFilter(touch = true),
+            CloudFilter(genres = setOf("Rolové"), shelf = CloudShelf.POPULAR), CloudFilter(players = setOf(CloudPlayers.SOLO), shelf = CloudShelf.RECENT))
+        for (filter in answers + answers.map { it.copy(everything = true) }) {
+            val counts = catalog.counts(filter)
+            assertEquals("$filter", catalog.count(filter.copy(everything = false)), counts.mine)
+            assertEquals("$filter", catalog.count(filter.copy(everything = true)), counts.everything)
+            assertEquals("$filter", CloudShelf.entries.associateWith { catalog.count(filter.copy(shelf = it)) }, counts.shelves)
+            assertEquals("$filter", CloudPlayers.entries.associateWith { catalog.count(filter.copy(players = setOf(it))) }, counts.players)
+            assertEquals("$filter", catalog.count(filter.copy(touch = true)), counts.touch)
+            for ((genre, games) in catalog.genres(filter)) assertEquals("$filter, $genre", catalog.count(filter.copy(genres = setOf(genre))), games)
+        }
+    }
+
     @Test fun anEmptyShelfIsNotOffered() {
-        assertFalse(CloudShelf.LEAVING in catalog.shelves)
-        assertTrue(CloudShelf.NEW in catalog.shelves && CloudShelf.RECENT in catalog.shelves)
-        assertEquals(listOf(CloudShelf.ALL), CloudCatalog(CloudLibrary(), Locale.ROOT).shelves)
+        for (everything in listOf(true, false)) {
+            val shelves = catalog.shelves(everything)
+            assertFalse(CloudShelf.LEAVING in shelves)
+            assertEquals("$everything", CloudShelf.entries.filter { it == CloudShelf.ALL || catalog.count(CloudFilter(everything = everything, shelf = it)) > 0 }, shelves)
+        }
+        assertEquals(listOf(CloudShelf.ALL), CloudCatalog(CloudLibrary(), Locale.ROOT).shelves(true))
     }
 
     @Test fun genresCountWithTheRestOfTheFilterAndAChosenOneStays() {
@@ -101,6 +118,8 @@ class XboxCloudCatalogTest {
         assertEquals(com.limelight.R.string.xbox_cloud_hours_renew_short, of(com.limelight.xbox.CloudReset.MONTHLY, narrow = true))
         assertEquals(com.limelight.R.string.xbox_cloud_hours_renew_week, of(com.limelight.xbox.CloudReset.WEEKLY))
         assertEquals(com.limelight.R.string.xbox_cloud_hours_renew_day, of(com.limelight.xbox.CloudReset.DAILY))
+        assertEquals(com.limelight.R.string.xbox_cloud_hours_renew_week_short, of(com.limelight.xbox.CloudReset.WEEKLY, narrow = true))
+        assertEquals(com.limelight.R.string.xbox_cloud_hours_renew_day_short, of(com.limelight.xbox.CloudReset.DAILY, narrow = true))
         assertEquals("unlimited hours have nothing to renew", com.limelight.R.string.xbox_cloud_hours_month, of(com.limelight.xbox.CloudReset.DAILY, unlimited = true))
     }
 }

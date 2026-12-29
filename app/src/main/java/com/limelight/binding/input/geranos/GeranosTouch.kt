@@ -75,12 +75,18 @@ class OwedTurn(private val settings: GeranosSettings) {
 }
 
 /** An on-screen stick, lengths in mm: [floating] ones appear under the thumb and follow it lazily, fixed ones stay at their home. */
-class GeranosStick(private val homeX: Float, private val homeY: Float, private val floating: Boolean) {
+class GeranosStick(private var homeX: Float, private var homeY: Float, private val floating: Boolean) {
     var baseX = homeX; private set
     var baseY = homeY; private set
     var held = false; private set
     var x = 0f; private set
     var y = 0f; private set
+
+    /** It rests elsewhere from now on; a held one stays where the thumb has it. */
+    fun moveHome(x: Float, y: Float) {
+        homeX = x; homeY = y
+        if (!held) { baseX = x; baseY = y }
+    }
 
     fun start(px: Float, py: Float) {
         if (floating) { baseX = px; baseY = py }
@@ -126,7 +132,9 @@ class GeranosStick(private val homeX: Float, private val homeY: Float, private v
  * The touch core of DELOS Geranos: one owner of every finger, without any drawing (docs/gui/GERANOS.md). Lengths in mm, times in ms.
  * A finger on a button near the camera's area first shows what it wants: a tap or a hold presses, a swipe only turns the camera.
  */
-class GeranosTouch(val layout: GeranosLayout, private val onPress: (GeranosButton) -> Unit = {}) {
+class GeranosTouch(layout: GeranosLayout, private val onPress: (GeranosButton) -> Unit = {}) {
+    var layout = layout; private set
+
     private enum class Role { NONE, STICK, RIGHT, LOOK, BUTTON }
 
     private class Finger(var x: Float, var y: Float, val at: Long) {
@@ -177,6 +185,14 @@ class GeranosTouch(val layout: GeranosLayout, private val onPress: (GeranosButto
 
     /** Takes what was sent as mouse movement off; a fraction of a count stays for the next time. */
     fun takeMouse(dx: Float = mouseX, dy: Float = mouseY) { mouseX -= dx; mouseY -= dy }
+
+    /** The same controls stand elsewhere from now on. Every finger keeps what it holds. */
+    fun moveTo(next: GeranosLayout) {
+        for (finger in fingers.values) finger.control = finger.control?.let { held -> next.controls.first { it.button == held.button } }
+        left.moveHome(next.stickX, next.stickY)
+        right?.moveHome(next.rightX, next.rightY)
+        layout = next
+    }
 
     /** Lets everything go (the stream menu, a lost window). */
     fun reset() {

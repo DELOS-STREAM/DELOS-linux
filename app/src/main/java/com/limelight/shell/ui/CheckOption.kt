@@ -221,7 +221,7 @@ fun CheckBox(checked: Boolean, focused: Boolean, modifier: Modifier = Modifier) 
                 cornerRadius = CornerRadius(corner.x - ring / 2), style = Stroke(ring),
             )
         }
-        if (lit > 0f) drawRoundRect(Brush.horizontalGradient(listOf(colors.fill.fade(lit), colors.accent2.fade(lit))), cornerRadius = corner)
+        if (lit > 0f) drawRoundRect(Brush.horizontalGradient(listOf(colors.fill.fade(lit), colors.gradientEnd.fade(lit))), cornerRadius = corner)
         if (drawn > 0f) {
             // The check of a 30-unit square, drawn CHECK_MARK px wide in the middle of the box: 6.5,15.5 → 12.5,21.5 → 24,9
             val u = CHECK_MARK * k / 30f

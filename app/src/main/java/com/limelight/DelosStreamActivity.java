@@ -61,6 +61,8 @@ import com.limelight.utils.ExternalDisplayControlActivity;
 import com.limelight.utils.PanZoomHandler;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
+import com.limelight.shell.side.PlatformSide;
+import com.limelight.shell.side.PlatformSideKt;
 import com.limelight.shell.ui.LaunchHandoff;
 import com.limelight.shell.LoaderKey;
 import com.limelight.shell.LoaderKeys;
@@ -233,6 +235,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         return psConsoleId != null || xboxConsoleId != null;
     }
 
+    /** Whether this is a game of XBOX's cloud, where there is no console to speak of. */
+    private boolean isCloud() {
+        return conn instanceof com.limelight.console.ConsoleConnection && ((com.limelight.console.ConsoleConnection) conn).getLeavingQuits();
+    }
+
     /** The settings of this stream's console. */
     private android.content.SharedPreferences consoleSettings() {
         return XboxSupportKt.getXBOX_BUILT() && xboxConsoleId != null ? com.limelight.xbox.XboxPrefs.INSTANCE.prefs(this) : psSettings();
@@ -273,6 +280,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     // Delos: streaming time of this app (docs/GUI.md, "Streaming time"): counts while connected, flushed every PLAYTIME_FLUSH_MS and when the stream ends
     private static final long PLAYTIME_FLUSH_MS = 30_000;
     private PlaytimeTracker playtime;
+    // The plan's hours while a game of XBOX's cloud is played; null for everything else
+    public com.limelight.xbox.XboxHours cloudHours;
     private final Runnable playtimeFlush = new Runnable() {
         @Override
         public void run() {
@@ -349,7 +358,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ControllerGlyphs.INSTANCE.start(this);
-        com.limelight.shell.DelosToastOverlay.attach(this);
+        com.limelight.shell.DelosToastOverlay.attach(this, PlatformSideKt.streamSide(getIntent()));
         volumeHud = com.limelight.shell.VolumeHud.attach(this, this::soundOnDevice);
 
         // External-display DelosStreamActivity runs as a separate task. Android otherwise applies its default
@@ -380,8 +389,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 : PreferenceConfiguration.readPreferences(this);
         // Debug builds: the A/B measurement may stream with another frame pacing mode, without touching the stored settings
         if (StreamAb.getFramePacing() >= 0) prefConfig.framePacing = StreamAb.getFramePacing();
-        // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the default (PsPrefs.prefs
-        // already reset a stored one)
+        // An A/B mode a console does not offer streams as the one it stands for (PsPrefs.prefs already replaced a stored one)
         if (isConsole()) prefConfig.framePacing = PsPrefs.INSTANCE.framePacing(prefConfig.framePacing);
         // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
         new com.limelight.shell.settings.GpuFitStore(this).applyTo(prefConfig);
@@ -594,7 +602,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (xbox) {
             // A game of the cloud counts from its first picture on, as an app of a PC does while it is connected
             PlaytimeKey played = com.limelight.xbox.XboxPlayed.INSTANCE.ofStream(this, xboxConsoleId, getIntent().getStringExtra(XboxSupportKt.XBOX_PRODUCT_EXTRA));
-            if (played != null) playtime.begin(played);
+            if (played != null) {
+                playtime.begin(played);
+                cloudHours = com.limelight.xbox.XboxService.Companion.get(this).getLibrary().hours(playtime::getTotal);
+            }
         }
         if (!isConsole()) {
             String playtimePc = getIntent().getStringExtra(EXTRA_PC_UUID);
@@ -909,7 +920,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
 
     private void initKeyboardController(){
-        keyBoardController = new KeyBoardController(conn,(FrameLayout)rootView, this);
+        keyBoardController = new KeyBoardController(conn,(FrameLayout)rootView, this, PlatformSideKt.streamSide(getIntent()));
         keyBoardController.refreshLayout();
         keyBoardController.show();
     }
@@ -919,13 +930,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     private void initVirtualController(){
-        boolean playStation = psConsoleId != null;
+        PlatformSide side = PlatformSideKt.streamSide(getIntent());
         virtualController = prefConfig.geranos
                 ? new GeranosControls(controllerHandler, (FrameLayout)rootView, this,
-                        prefConfig.geranosSettings, prefConfig.geranosHaptics, playStation, prefConfig.oscOpacity, conn::sendMouseMove)
-                : new VirtualController(controllerHandler, (FrameLayout)rootView, this, playStation);
-        // The statistics keep clear of the controls, which never move for them
-        if (statsPanel != null && virtualController instanceof GeranosControls) ((GeranosControls) virtualController).watch(statsPanel::setControls);
+                        prefConfig.geranosSettings, prefConfig.geranosHaptics, side, prefConfig.oscOpacity, conn::sendMouseMove)
+                : new VirtualController(controllerHandler, (FrameLayout)rootView, this, side);
+        // The full statistics keep clear of the controls, which make room for the compact ones
+        if (statsPanel != null && virtualController instanceof GeranosControls) {
+            ((GeranosControls) virtualController).watch(statsPanel::setControls);
+            statsPanel.setRoomMaker(((GeranosControls) virtualController)::makeRoom);
+        }
         virtualController.refreshLayout();
         virtualController.show();
     }
@@ -944,7 +958,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     private void initkeyBoardLayoutController(){
-        keyBoardLayoutController = new KeyBoardLayoutController((FrameLayout)rootView, this, prefConfig);
+        keyBoardLayoutController = new KeyBoardLayoutController((FrameLayout)rootView, this, PlatformSideKt.streamSide(getIntent()), prefConfig);
         keyBoardLayoutController.setViewCallbacks(visible -> onFullKeyboardVisibilityChanged());
         keyBoardLayoutController.refreshLayout();
         keyBoardLayoutController.show();
@@ -1523,7 +1537,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     protected void onDestroy() {
-        if (playtime != null) playtime.end();
+        endPlaytime();
         if (ambientLayer != null) ambientLayer.release();
         // No stop thread ran (the connection had already ended): nothing is left to wait for after Quit game
         if (!stopStarted) com.limelight.shell.StreamExit.INSTANCE.quitEnded(this);
@@ -1846,10 +1860,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         StreamOutcome.cancelled(this);
     }
 
+    /** The streaming time is over; both ways out of a stream come here. */
+    private void endPlaytime() {
+        if (playtime != null) playtime.end();
+        if (XboxSupportKt.getXBOX_BUILT() && cloudHours != null) cloudHours.end();
+    }
+
     private void stopConnection() {
         if (connecting || connected) {
             DiagLog.i("Stream", "Stream stopped");
-            playtime.end();
+            endPlaytime();
             timerHandler.removeCallbacks(playtimeFlush);
             connecting = connected = false;
             windowController.updatePipAutoEnter();
@@ -2046,10 +2066,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
                 if (connectionStatus == MoonBridge.CONN_STATUS_POOR) {
                     if (prefConfig.bitrate > 5000) {
-                        notificationOverlayView.setText(getResources().getString(isConsole() ? R.string.slow_connection_console_msg : R.string.slow_connection_msg));
+                        notificationOverlayView.setText(getResources().getString(isCloud() ? R.string.xbox_cloud_slow_connection : isConsole() ? R.string.slow_connection_console_msg : R.string.slow_connection_msg));
                     }
                     else {
-                        notificationOverlayView.setText(getResources().getString(isConsole() ? R.string.poor_connection_console_msg : R.string.poor_connection_msg));
+                        notificationOverlayView.setText(getResources().getString(isCloud() ? R.string.xbox_cloud_poor_connection : isConsole() ? R.string.poor_connection_console_msg : R.string.poor_connection_msg));
                     }
 
                     windowController.requestNotificationOverlayVisibility(View.VISIBLE);
@@ -2670,7 +2690,12 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public boolean streamMenuKey(KeyEvent event) {
-        return streamMenu != null && menuTook(streamMenu.onExternalKey(event));
+        return !inputBlocked && streamMenu != null && menuTook(streamMenu.onExternalKey(event));
+    }
+
+    @Override
+    public boolean isStreamHintOpen() {
+        return streamMenu != null && streamMenu.getHintOpen();
     }
 
     public void hideGameMenu() {

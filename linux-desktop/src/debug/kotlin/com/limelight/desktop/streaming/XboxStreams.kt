@@ -21,6 +21,7 @@ import com.limelight.shell.xbox.XboxDesktopStreams
 import com.limelight.shell.xbox.XboxWorld
 import com.limelight.xbox.NativeXboxTransport
 import com.limelight.xbox.XboxConnection
+import com.limelight.xbox.XboxHours
 import com.limelight.xbox.XboxLeftSessions
 import com.limelight.xbox.XboxLibraryFake
 import com.limelight.xbox.XboxPlayed
@@ -34,22 +35,21 @@ import com.limelight.xbox.XboxTransports
  */
 internal object XboxStreams {
     /**
-     * As a normal start of Android's debug build (ScreenPreviews.from): the XBOX tab is there, with the demo until an account is signed in;
-     * the streams start through [app]'s stream requests, as Android's launchXboxStream starts DelosStreamActivity.
+     * As a normal start of Android's debug build (ScreenPreviews.from): the XBOX tab is there with the account, signed in or not, and the
+     * demo of Settings → About is at hand; the streams start through [app]'s stream requests, as Android's launchXboxStream starts DelosStreamActivity.
      */
     @OptIn(InternalComposeUiApi::class)
     fun install(app: Context) {
-        XboxTransports.factory = NativeXboxTransport.FACTORY
+        XboxTransports.factory = NativeXboxTransport.factory
         XboxDesktopStreams.launch = { target, name, product -> app.startActivity(intent(app, target, name, product)) }
         XboxDebug.demo = { XboxFakes("ready", walk = true) }
         XboxDebug.demoLibrary = { XboxLibraryFake(it, "ready") }
-        XboxDebug.on = true
+        XboxWorld.previewServers = XboxFakes.servers("all")
+        XboxDebug.on = XboxTransports.factory != null
+        XboxDebug.begin()
         // The invented player has a drawn picture, and the shell is made before its window
         registerSkikoComposeImplementation()
-        // A kept sign-in shows the account itself, not the demo (ShellActivity)
-        val service = XboxService.get(app)
-        XboxWorld.preview = if (service.store.signedIn) null else XboxDebug.demo?.invoke()
-        XboxLeftSessions.endAtStart(service)
+        XboxLeftSessions.endAtStart(XboxService.get(app))
     }
 
     /** The stream request of [target] (XboxTarget.text: a console's id on the account, or a title of the cloud), as XboxPlatform.android.kt's launchXboxStream. */
@@ -73,6 +73,9 @@ internal object XboxStreams {
         val store = XboxPlayed.store(context)
         return PlaytimeTracker(com.limelight.shell.platform.SystemClock::elapsedRealtime, store::add).apply { begin(key) }
     }
+
+    /** The plan's hours while [playtime] counts a game of the cloud (DelosStreamActivity.java:607). */
+    fun hours(context: Context, playtime: PlaytimeTracker): XboxHours? = XboxService.get(context).library.hours(playtime::total)
 
     /** The decoder's average time per picture since the last question, in ms (MediaCodecDecoderRenderer.getAverageDecoderLatency). */
     private class DecodeTime {

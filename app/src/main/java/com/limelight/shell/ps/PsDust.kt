@@ -30,8 +30,8 @@ import kotlin.random.Random
  *   the picture ([periodX], [periodY]); a cell whose mote could never pass its keep test is left out.
  * - **Keep test:** whether a mote shows follows two slow cloud fields and its distance from the streams, as in the prototype.
  *   The fields change slowly, so each mote is tested again every [KEEP_ROUNDS] frames only.
- * - **Drawing:** small motes and the faint halo of every mote are round points, sorted into batches by colour, size and
- *   brightness (one draw call per batch); the larger soft motes and all lights are sprites from one-channel bitmaps tinted by
+ * - **Drawing:** small motes and the faint halo of every mote are round points of [SIZES], each with its own colour and
+ *   brightness, so a colour more costs nothing; the larger soft motes and all lights are sprites from one-channel bitmaps tinted by
  *   the paint. Everything adds up ([PorterDuff.Mode.ADD]). [PsDustRenderer] gathers these into textured quad batches,
  *   drawn by [PsDustRenderer.finish] at the frame's end.
  * - **Tone:** the prototype maps the summed light through 1 − exp(−1.35 c). Adding clips instead, so every element's own
@@ -42,7 +42,7 @@ import kotlin.random.Random
  * their two finest scales by under 5 %. Random values come from another generator, so single motes and lights sit elsewhere.
  *
  * **Light theme** (prototype `ps-light-proto`, background B): the same motes and lights in the same places, laid over the pale veil
- * ([PsVeil]) instead of added to it: white for the sharp and the violet ones, blue and cyan as deep inks, each as opaque as it is bright.
+ * ([PsVeil]) instead of added to it: white for the sharp and the violet ones, blue, cyan and gold as deep inks, each as opaque as it is bright.
  *
  * One thread draws ([draw]); the constructor may run on another.
  */
@@ -89,16 +89,10 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
     private val kept: BooleanArray
     private val stream: FloatArray
 
-    // The frame's points before and after sorting into batches
-    private var pointBatch = IntArray(INITIAL_POINTS)
-    private var pointX = FloatArray(INITIAL_POINTS)
-    private var pointY = FloatArray(INITIAL_POINTS)
-    private var sorted = FloatArray(INITIAL_POINTS * 2)
-    private var points = 0
-    private val batchCount = IntArray(BATCHES)
-    private val batchStart = IntArray(BATCHES)
-    private val glints = FloatArray(GLINT_LEVELS * GLINT_CAPACITY)
-    private val glintCount = IntArray(GLINT_LEVELS)
+    /** The point discs of [SIZES] at this frame's scale. */
+    private val discs = arrayOfNulls<Quads>(SIZES.size)
+    private val glints = FloatArray(COLOURS * GLINT_LEVELS * GLINT_CAPACITY)
+    private val glintCount = IntArray(COLOURS * GLINT_LEVELS)
 
     private val renderer = PsDustRenderer(GLINT_WIDTH, pxPerPicture)
     private val soft = softSprite()
@@ -160,7 +154,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         var count = 0
         for (l in 0 until layers) {
             start[l] = count
-            count += eachCell(l) { _, _, _, _, _, _, _, _ -> }
+            count += eachCell(l) { _, _, _, _, _, _, _, _, _ -> }
         }
         start[layers] = count
         candidates = count
@@ -174,7 +168,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             val z = layerZ[l]
             val weight = if (layerFine[l]) .75f else mix(1f, .6f, l / (COARSE_LAYERS - 1f))
             val blur = (abs(1f / z - 1f) * .8f).coerceIn(.05f, 1f)
-            eachCell(l) { x, y, rx, ry, k, small, sparkle, moteKind ->
+            eachCell(l) { x, y, rx, ry, k, small, sparkle, moteKind, gild ->
                 frameX[i] = x; frameY[i] = y; threshold[i] = rx; kind[i] = moteKind
                 swayA[i] = ry * 30f
                 swayB[i] = x * .004f + rx * 50f
@@ -196,8 +190,8 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
                     coreAmp[i] = amp
                 }
                 coreSigma[i] = sigma
-                // The sharp motes are near-white; the others take one of the three tints
-                colour[i] = (if (small >= .5f) 0 else 1 + tintIndex(ry * .9f + .05f)).toByte()
+                // The sharp motes are near-white or gold; the others take one of the three tints, most of the violet ones gold
+                colour[i] = gilded(if (small >= .5f) 0 else 1 + tintIndex(ry * .9f + .05f), gild).toByte()
                 // The halo: two rings of points with the energy of its Gaussian (diameters 2.2 σ and 4.4 σ)
                 val halo = min(size * 4f + 3f, cell[l] * .13f)
                 val inner = sizeClass(halo * 2.2f)
@@ -251,9 +245,9 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
 
     /**
      * Calls [mote] for every cell of layer [l] whose mote can ever show (its frame position, its two random values, its size
-     * value k, how small it is (1 sharp dust … 0 soft), its sparkle value and its kind) and returns how many there are.
+     * value k, how small it is (1 sharp dust … 0 soft), its sparkle value, its kind and its share in the gold) and returns how many there are.
      */
-    private inline fun eachCell(l: Int, mote: (Float, Float, Float, Float, Float, Float, Float, Byte) -> Unit): Int {
+    private inline fun eachCell(l: Int, mote: (Float, Float, Float, Float, Float, Float, Float, Byte, Float) -> Unit): Int {
         val size = cell[l]
         val nx = (periodX[l] / size).roundToInt()
         val ny = (periodY[l] / size).roundToInt()
@@ -269,7 +263,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             val most = when (moteKind) { FINE -> .139f; SMALL -> .0026f + .593f; LARGE -> .52f * .7f; else -> .52f * .103f }
             if (rx > most) continue
             mote((cx + .2f + .6f * hash(cx, cy, l * 8 + 2)) * size, (cy + .2f + .6f * hash(cx, cy, l * 8 + 3)) * size,
-                rx, hash(cx, cy, l * 8 + 4), k, small, hash(cx, cy, l * 8 + 5), moteKind)
+                rx, hash(cx, cy, l * 8 + 4), k, small, hash(cx, cy, l * 8 + 5), moteKind, hash(cx, cy, l * 8 + 6))
             count++
         }
         return count
@@ -313,7 +307,8 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
     /** Draws the lights and the dust at time [t] (seconds) into [canvas], whose units are picture px; [light]: over the light theme's veil. */
     fun draw(canvas: Canvas, t: Double, light: Boolean = false) {
         this.light = light
-        points = 0
+        drawnPoints = 0
+        for (i in discs.indices) discs[i] = renderer.disc(canvas, SIZES[i])
         drawnSprites = 0
         glintCount.fill(0)
         drawLights(canvas, t)
@@ -357,10 +352,9 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
                     point(c, haloOuter[i].toInt(), halo * .3f, x, y)
                 }
                 val flare = glintAmp[i] * twinkle
-                if (flare > GLINT_LEAST) glint(x, y, flare, GLINT_REACH / z)
+                if (flare > GLINT_LEAST) glint(c, x, y, flare, GLINT_REACH / z)
             }
         }
-        drawPoints(canvas)
         drawGlints(canvas)
         renderer.finish(canvas, add = !light)
     }
@@ -386,47 +380,17 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         drawnSprites += LIGHTS * 2 + GIANTS
     }
 
-    /** A point of colour class [c] and size class [size] with light [amp] (before the tone curve) for this frame's batches. */
+    /** A point of colour class [c] and size class [size] with light [amp] (before the tone curve). */
     private fun point(c: Int, size: Int, amp: Float, x: Float, y: Float) {
         val level = level(tone(amp))
         if (level < 0) return
-        if (points == pointBatch.size) {
-            pointBatch = pointBatch.copyOf(points * 2)
-            pointX = pointX.copyOf(points * 2)
-            pointY = pointY.copyOf(points * 2)
-            sorted = FloatArray(points * 4)
-        }
-        pointBatch[points] = (c * SIZES.size + size) * LEVELS + level
-        pointX[points] = x
-        pointY[points] = y
-        points++
+        renderer.point(discs[size]!!, x, y, (if (light) LEVEL_INK else LEVEL_COLOUR)[c * LEVELS + level])
+        drawnPoints++
     }
 
-    /** The frame's points sorted by batch, one draw call per batch that has any. */
-    private fun drawPoints(canvas: Canvas) {
-        batchCount.fill(0)
-        for (i in 0 until points) batchCount[pointBatch[i]]++
-        var at = 0
-        for (b in 0 until BATCHES) { batchStart[b] = at; at += batchCount[b] }
-        for (i in 0 until points) {
-            val slot = batchStart[pointBatch[i]]++ * 2
-            sorted[slot] = pointX[i]
-            sorted[slot + 1] = pointY[i]
-        }
-        var from = 0
-        for (b in 0 until BATCHES) {
-            val count = batchCount[b]
-            if (count == 0) continue
-            renderer.points(canvas, sorted, from * 2, count * 2, SIZES[b / LEVELS % SIZES.size],
-                (if (light) BATCH_INK else BATCH_COLOUR)[b / (LEVELS * SIZES.size) * LEVELS + b % LEVELS])
-            from += count
-        }
-        drawnPoints = points
-    }
-
-    /** A sparkle's four-point glint: a short horizontal and a short vertical stroke. */
-    private fun glint(x: Float, y: Float, amp: Float, reach: Float) {
-        val level = ((1f - tone(amp * GLINT_MEAN)) * GLINT_LEVELS).toInt().coerceIn(0, GLINT_LEVELS - 1)
+    /** A sparkle's four-point glint in its mote's colour class [c]: a short horizontal and a short vertical stroke. */
+    private fun glint(c: Int, x: Float, y: Float, amp: Float, reach: Float) {
+        val level = c * GLINT_LEVELS + ((1f - tone(amp * GLINT_MEAN)) * GLINT_LEVELS).toInt().coerceIn(0, GLINT_LEVELS - 1)
         val count = glintCount[level]
         if (count + 8 > GLINT_CAPACITY) return
         val at = level * GLINT_CAPACITY + count
@@ -438,10 +402,10 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
 
     private fun drawGlints(canvas: Canvas) {
         var lines = 0
-        for (level in 0 until GLINT_LEVELS) {
+        for (level in glintCount.indices) {
             val count = glintCount[level]
             if (count == 0) continue
-            renderer.lines(canvas, glints, level * GLINT_CAPACITY, count, colour(0, 1f - (level + .5f) / GLINT_LEVELS))
+            renderer.lines(canvas, glints, level * GLINT_CAPACITY, count, colour(level / GLINT_LEVELS, 1f - (level % GLINT_LEVELS + .5f) / GLINT_LEVELS))
             lines += count / 4
         }
         drawnGlints = lines
@@ -494,13 +458,11 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         /** Light under this (after the tone curve, about 2 / 255) is not drawn. */
         const val LEAST = .008f
 
-        /** The point sizes (diameters, picture px) and brightness levels of the batches: both ladders are geometric. */
+        /** The point sizes (diameters, picture px) and brightness levels: both ladders are geometric. */
         val SIZES = FloatArray(13) { 1.4f * 1.25f.pow(it) }
         const val LEVELS = 14
         const val LEVEL_STEP = .7f
-        const val COLOURS = 4
-        val BATCHES = COLOURS * SIZES.size * LEVELS
-        const val INITIAL_POINTS = 1 shl 15
+        const val COLOURS = 6
 
         /** The glint: strokes this wide and at most this long each way, brighter than this only, in this many levels. */
         const val GLINT_WIDTH = 1.4f
@@ -509,23 +471,23 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         const val GLINT_LEAST = .06f
         const val GLINT_MEAN = .6f
         const val GLINT_LEVELS = 8
-        const val GLINT_CAPACITY = 2048
+        const val GLINT_CAPACITY = 1024
 
         /** The giant lights' peak: the prototype's disc (.065) plus rim (.05). */
         const val GIANT_PEAK = .115f
 
-        /** The colour classes: the sharp motes' near-white, then the three tints (PlayStation blue, cyan, white-violet). */
-        val RED = floatArrayOf(.92f, .24f, .259f, .582f)
-        val GREEN = floatArrayOf(.96f, .569f, .909f, .608f)
-        val BLUE = floatArrayOf(1f, 1f, .981f, .978f)
-        val BATCH_COLOUR = IntArray(COLOURS * LEVELS) { grey(it / LEVELS, LEVEL_STEP.pow(it % LEVELS)) }
+        /** The colour classes: the sharp motes' near-white, then the three tints (PlayStation blue, cyan, white-violet), a pale and a deep gold. */
+        val RED = floatArrayOf(.92f, .24f, .259f, .582f, 1f, 1f)
+        val GREEN = floatArrayOf(.96f, .569f, .909f, .608f, .80f, .62f)
+        val BLUE = floatArrayOf(1f, 1f, .981f, .978f, .40f, .16f)
+        val LEVEL_COLOUR = IntArray(COLOURS * LEVELS) { grey(it / LEVELS, LEVEL_STEP.pow(it % LEVELS)) }
 
         /** The light theme's inks of the same classes, and how opaque a mote, a large light and a giant one of full brightness are. */
-        val INKS = arrayOf(Color.White, hsl(212f, 100f, 52f), hsl(198f, 100f, 46f), Color.White).let { inks -> IntArray(COLOURS) { inks[it].toArgb() and 0xFFFFFF } }
+        val INKS = arrayOf(Color.White, hsl(212f, 100f, 52f), hsl(198f, 100f, 46f), Color.White, Color(.80f, .60f, .18f), Color(.66f, .46f, .08f)).let { inks -> IntArray(COLOURS) { inks[it].toArgb() and 0xFFFFFF } }
         const val INK = .9f
         const val INK_LIGHTS = .34f
         const val INK_GIANTS = INK_LIGHTS * 1.6f
-        val BATCH_INK = IntArray(COLOURS * LEVELS) { ink(it / LEVELS, LEVEL_STEP.pow(it % LEVELS) * INK) }
+        val LEVEL_INK = IntArray(COLOURS * LEVELS) { ink(it / LEVELS, LEVEL_STEP.pow(it % LEVELS) * INK) }
 
         // A sine table: the per-mote waves need no more
         const val TABLE = 4096
@@ -548,7 +510,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         /** The prototype's tone curve. */
         fun tone(light: Float): Float = 1f - exp(-1.35f * light)
 
-        /** The brightness level of [light] (after the tone curve) on the batches' ladder, or −1 when it is too faint to draw. */
+        /** The brightness level of [light] (after the tone curve) on their ladder, or −1 when it is too faint to draw. */
         fun level(light: Float): Int {
             if (light < LEAST) return -1
             return (ln(light) / ln(LEVEL_STEP)).roundToInt().coerceIn(0, LEVELS - 1)
@@ -556,6 +518,13 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
 
         /** The size class nearest to a diameter (picture px). */
         fun sizeClass(diameter: Float): Int = (ln(diameter / SIZES[0]) / ln(1.25f)).roundToInt().coerceIn(0, SIZES.size - 1)
+
+        /** Colour class [c] with its share of gold ([gild] 0 … 1; prototype `ps-zlata-1`): of the near-white motes 62 % (half pale, half deep), of the violet 60 %. */
+        fun gilded(c: Int, gild: Float): Int = when {
+            c == 0 && gild < .31f -> 4
+            c == 0 && gild < .62f || c == 3 && gild < .6f -> 5
+            else -> c
+        }
 
         /** The prototype's tint choice: 0 PlayStation blue, 1 cyan, 2 white-violet. */
         fun tintIndex(k: Float): Int = if (k < .45f) 0 else if (k < .8f) 1 else 2

@@ -24,8 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +51,7 @@ import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.companion.CompanionAction
 import com.limelight.shell.companion.PublishCompanionXboxStep
+import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.stringResource
 import com.limelight.shell.screens.QrCard
 import com.limelight.shell.screens.StartFocus
@@ -78,8 +79,11 @@ sealed interface XboxStep {
     data class Code(val want: XboxWant) : XboxStep
     /** The account's consoles, to put on the start screen. */
     data object Consoles : XboxStep
-    /** A start that failed or a stream that ended by itself; [console]: which one, [details]: the technical line. */
-    data class Problem(val problem: XboxProblem, val console: String, val details: String? = null) : XboxStep
+    /**
+     * A start that failed or a stream that ended by itself; [console]: which one, [details]: the technical line. [target] and [product]: what
+     * was started, for the page's button; null when nothing was.
+     */
+    data class Problem(val problem: XboxProblem, val console: String, val details: String? = null, val target: String? = null, val product: String? = null) : XboxStep
 }
 
 @Composable
@@ -262,7 +266,11 @@ private fun CodePage(want: XboxWant) {
     var asked by remember { mutableStateOf(false) }
     LaunchedEffect(account.signIn) {
         if (account.signIn != XboxSignInState.Idle) asked = true
-        else if (asked && account.signedIn == true) shell.navigate(if (want == XboxWant.CONSOLE) Screen.Xbox(XboxStep.Consoles, back = Screen.Start) else Screen.Start)
+        else if (asked && account.signedIn == true) {
+            // Straight to what he signed in for
+            XboxHalves.cloud = want == XboxWant.CLOUD
+            shell.navigate(if (want == XboxWant.CONSOLE) Screen.Xbox(XboxStep.Consoles, back = Screen.Start) else Screen.Start)
+        }
     }
     val again = { source.signIn() }
     val back: () -> Unit = { shell.back() }
@@ -444,14 +452,9 @@ private fun ProblemPage(step: XboxStep.Problem, onRetry: (() -> Unit)? = null) {
     val first = remember { FocusRequester() }
     InitialFocus(first, problem)
     val source = rememberXbox()
-    val again = {
-        when {
-            problem == XboxProblem.SIGN_IN -> shell.navigate(Screen.Xbox(XboxStep.Code(XboxWant.CONSOLE), back = Screen.Start))
-            onRetry != null -> onRetry()
-            // The next answer of the service decides whether the console can be tried
-            else -> { source.refresh(all = false); shell.navigate(Screen.Start) }
-        }
-    }
+    val context = LocalContext.current
+    val feedback = LocalFeedback.current
+    val again = { if (onRetry != null && problem != XboxProblem.SIGN_IN) onRetry() else XboxHandOver.again(shell, context, feedback, step, source) }
     val title = stringResource(problem.title)
     val text = stringResource(problem.text, step.console)
     val retry = stringResource(problem.action)

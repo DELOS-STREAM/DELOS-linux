@@ -2,8 +2,8 @@ package com.limelight.xbox
 
 /**
  * The console's quality tiers (8.2). The tier, not the bitrate asked for, sets the most it sends: about 12 Mbit/s for the plain 1080 lines, 18
- * for the high quality ones, 30 for 1440 (parts/bitrate.md). So DELOS asks for the high quality one, and for that alone: one client got the
- * plain tier when it had asked for it first.
+ * for the high quality ones, 30 for 1440 (parts/bitrate.md). So DELOS asks for the high quality one, and at 1080 for that alone: one client got
+ * the plain tier when it had asked for it first. 720 in the cloud is the exception, see [requests].
  */
 internal object XboxQuality {
     /** Every tier with its lines, for the comparison on the test screen. */
@@ -15,6 +15,15 @@ internal object XboxQuality {
         "720", "1080" -> "${size}HQ"
         else -> size
     }
+
+    /**
+     * What is sent for [picture], in this order and without a pause. Some regions of the cloud ignore "720HQ" and stay at 1080 lines, but take
+     * "720"; so that one goes first there, and the high quality one replaces it where it is given. A tier under [trial] is asked for alone.
+     */
+    fun requests(picture: XboxWantedPicture, cloud: Boolean): List<String> =
+        if (cloud && trial == null && picture.alias == "720HQ") listOf(PLAIN_720, picture.alias) else listOf(picture.alias)
+
+    const val PLAIN_720 = "720"
 
     /** One of [TIERS] in place of the settings, for this run of the app; the test screen of debug builds alone sets it. */
     @Volatile var trial: String? = null
@@ -38,22 +47,43 @@ internal object XboxQuality {
     }
 }
 
-/** Tells once, some seconds after a tier was asked for, what the console made of it. */
+/**
+ * Tells once, some seconds after a tier was asked for, what the console made of it. When 720 lines were asked for and the pictures stay larger,
+ * it asks for the plain tier alone, once for each request.
+ */
 internal class XboxQualityWatch(private var asked: XboxWantedPicture?, private val log: XboxLog) {
     private var waited = 0
+    /** Seconds with a larger picture than asked for. */
+    private var larger = 0
+    /** The size came once, or the plain tier was asked for: nothing more is sent. */
+    private var settled = false
 
     fun ask(picture: XboxWantedPicture) {
         asked = picture
         waited = 0
+        larger = 0
+        settled = false
     }
 
-    /** A second of the stream since the request went out, with the size of its pictures. */
-    fun second(came: XboxPicture?) {
-        val picture = asked ?: return
-        if (++waited == SECONDS) log.line("quality: ${XboxQuality.outcome(picture, came)}, $SECONDS s after the request")
+    /** A second of the stream since the request went out, with the size of its pictures. Returns what to ask for now, alone; null: nothing. */
+    fun second(came: XboxPicture?): XboxWantedPicture? {
+        val picture = asked ?: return null
+        waited++
+        if (came != null && !settled) {
+            if (came.height <= picture.height) settled = true
+            else if (++larger == PATIENCE && picture.height == 720 && XboxQuality.trial == null) {
+                log.line("quality: ${XboxQuality.outcome(picture, came)}, $waited s after the request; now ${XboxQuality.PLAIN_720} alone")
+                return picture.copy(alias = XboxQuality.PLAIN_720).also { ask(it); settled = true }
+            }
+        }
+        if (waited == SECONDS) log.line("quality: ${XboxQuality.outcome(picture, came)}, $SECONDS s after the request")
+        return null
     }
 
     companion object {
+        /** So many seconds a larger picture is waited out: a console changed its size after three. */
+        const val PATIENCE = 6
+
         /** The console changed its size within a few seconds in every run. */
         const val SECONDS = 10
     }

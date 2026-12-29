@@ -31,12 +31,12 @@ internal class ConnectionWarning {
     var shown by mutableStateOf<Int?>(null)
         private set
 
-    /** A connection status from common-c or a [console] (DelosStreamActivity.connectionStatusUpdate). [warningsOff]: the "Disable warnings" setting. */
-    fun statusChanged(status: Int, bitrateKbps: Int, warningsOff: Boolean, console: Boolean = false) {
+    /** A connection status from common-c or a [console], or a [cloud], where there is no console to speak of (DelosStreamActivity.connectionStatusUpdate). [warningsOff]: the "Disable warnings" setting. */
+    fun statusChanged(status: Int, bitrateKbps: Int, warningsOff: Boolean, console: Boolean = false, cloud: Boolean = false) {
         if (warningsOff) return
         when (status) {
-            MoonBridge.CONN_STATUS_POOR -> shown = if (bitrateKbps > 5000) (if (console) R.string.slow_connection_console_msg else R.string.slow_connection_msg)
-                else (if (console) R.string.poor_connection_console_msg else R.string.poor_connection_msg)
+            MoonBridge.CONN_STATUS_POOR -> shown = if (bitrateKbps > 5000) (if (cloud) R.string.xbox_cloud_slow_connection else if (console) R.string.slow_connection_console_msg else R.string.slow_connection_msg)
+                else (if (cloud) R.string.xbox_cloud_poor_connection else if (console) R.string.poor_connection_console_msg else R.string.poor_connection_msg)
             MoonBridge.CONN_STATUS_OKAY -> shown = null
         }
     }

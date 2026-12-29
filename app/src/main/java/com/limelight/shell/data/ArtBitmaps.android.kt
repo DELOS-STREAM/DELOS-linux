@@ -2,11 +2,13 @@ package com.limelight.shell.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
 import com.limelight.shell.platform.Context
+import java.io.File
 import java.io.InputStream
 
 /*
@@ -37,6 +39,14 @@ internal const val ART_MEMORY_KIB = 96 * 1024
  */
 internal fun decodeImageFile(path: String, sample: Int = 1, upload: Boolean = false): ImageBitmap? =
     decoded(sample, upload) { BitmapFactory.decodeFile(path, it) }
+
+/**
+ * The image file at [path] decoded to [width] x [height] in graphics memory, off the main thread: a picture that is only drawn, no larger
+ * than it is shown. Null when it cannot be decoded.
+ */
+internal fun decodeImageFitted(path: String, width: Int, height: Int): ImageBitmap? = runCatching {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(path))) { decoder, _, _ -> decoder.setTargetSize(width, height) }.asImageBitmap()
+}.getOrNull()
 
 /** The encoded image [bytes] decoded at 1/[sample] of their size, uploaded at once with [upload] ([decodeImageFile]). */
 internal fun decodeImageBytes(bytes: ByteArray, sample: Int = 1, upload: Boolean = false): ImageBitmap? =

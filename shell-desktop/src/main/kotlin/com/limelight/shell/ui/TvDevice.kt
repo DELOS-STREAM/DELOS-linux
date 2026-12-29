@@ -9,7 +9,7 @@ import kotlin.math.hypot
  * Steam Deck on a TV draws the full look (owner, 2026-12-24). It has a controller, not a TV remote, so it needs no remote controls either.
  */
 @Suppress("UNUSED_PARAMETER")
-fun isTvDevice(context: Context): Boolean = false
+fun isTvDevice(context: Context): Boolean = TvLook.preview
 
 /** Steam's Big Picture mode (SteamTenfoot) on a TV-sized screen: seen from across the room, so sizes in millimetres do not apply to it. */
 internal object DesktopTv {

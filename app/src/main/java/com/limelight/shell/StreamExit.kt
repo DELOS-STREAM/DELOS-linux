@@ -79,6 +79,9 @@ object StreamExit {
         pending = arrival
     }
 
+    /** The game and the host the portal names; a cloud game ([game] is all there is: `ConsoleConnection.leavingQuits`) has no host. */
+    internal fun names(app: String?, host: String?, game: Boolean): Pair<String?, String> = if (game) host to "" else app to host.orEmpty()
+
     /** What the portal says: disconnecting, or quitting [title] (the game, when the stream knows its name). */
     internal fun label(res: ShellText, quit: Boolean, title: String?): String = when {
         !quit -> res.getString(R.string.stream_exit_disconnecting)

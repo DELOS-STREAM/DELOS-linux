@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.toSize
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.ui.HintBox
 import com.limelight.shell.ui.HintContent
@@ -53,7 +54,7 @@ class InputOnlyMessageRenderTest {
         time = TestRecomposer()
         view.setParentCompositionContext(time.recomposer)
         view.setContent {
-            CompositionLocalProvider(LocalDelosColors provides overVideoColors(Appearance(), null), LocalReducedMotion provides false) {
+            CompositionLocalProvider(LocalDelosColors provides overVideoColors(Appearance(), null, PlatformSide.PC), LocalReducedMotion provides false) {
                 Stage(1f) { InputOnlyMessage(shown, controls, HintContent(activity.getString(com.limelight.R.string.hint_stream_touch))) }
             }
         }

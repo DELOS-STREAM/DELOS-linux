@@ -182,6 +182,12 @@ internal fun XboxStartContent(title: String, start: XboxStart, sides: List<Start
     LaunchedEffect(lifecycle, start.source, active, start.account.signedIn) {
         if (active && start.account.signedIn == true) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { start.source.shown() }
     }
+    // The cloud's half says what the account may play, also before its library was ever opened
+    LaunchedEffect(lifecycle, active, start.account.signedIn, start.halves && XboxHalves.cloud) {
+        if (active && start.account.signedIn == true && start.halves && XboxHalves.cloud) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            XboxWorld.library(context)?.run { glance(); awaitCount() }
+        }
+    }
     com.limelight.shell.companion.PublishCompanionXbox(start, focused.takeIf { active })
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     fun requester(key: String) = requesters.getOrPut(key) { FocusRequester() }

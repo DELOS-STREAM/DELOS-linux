@@ -73,20 +73,30 @@ private fun pageTag(section: Int): String = when (section) {
 }
 
 /**
- * Where the statistics stand beside the controls of DELOS Geranos ([controls], pixels of the overlay's stage) for the stream's readings
- * [s]; null at today's place ([statsPlace]). [scale]: the overlay's size, by which [stage] is zoomed.
+ * Where the full statistics stand beside the controls of DELOS Geranos ([controls], pixels of the overlay's stage) for the stream's readings
+ * [s]; null at their own place ([statsPlace]), as the [compact] ones always are. [scale]: the overlay's size, by which [stage] is zoomed.
  */
 @Composable
 internal fun rememberStatsPlace(s: StreamStats?, compact: Boolean, position: StatsPosition, controls: List<StageBox>, stage: StageMetrics,
                                 scale: Float): StatsPlace? {
-    if (s == null || controls.isEmpty()) return null
-    val words = StatsWords(stringResource(R.string.stats_overlay_sign), StatsMetric.pins.map { stringResource(labels[it.ordinal]) },
-        compactPinShortLabels(), tide = s.gameFps >= 0f && s.shownFps >= 0f)
+    if (s == null || compact || controls.isEmpty()) return null
+    val words = statsWords(tide = s.gameFps >= 0f && s.shownFps >= 0f)
     val encrypted = com.limelight.diag.StreamEncryption.last != null
     val height = remember(s, encrypted) { fullStatsHeight(StatsMetric.entries.filterTo(HashSet()) { statsApplicable(it, s, encrypted) }) }
-    return remember(compact, position, stage, controls, height, words) {
-        statsPlace(compact, position, stage, STATS_CONTROL_AIR / scale, controls, height, words)
+    return remember(position, stage, controls, height, words) {
+        statsPlace(position, stage, STATS_CONTROL_AIR / scale, controls, height, words)
     }
+}
+
+@Composable
+private fun statsWords(tide: Boolean) = StatsWords(stringResource(R.string.stats_overlay_sign), StatsMetric.pins.map { stringResource(labels[it.ordinal]) },
+    compactPinShortLabels(), tide)
+
+/** [compactStatsRoom] in the player's language, pixels of the overlay's [stage]; none before that has a size. */
+@Composable
+internal fun rememberCompactRoom(stage: StageMetrics, scale: Float): StatsRoom {
+    val words = statsWords(tide = false)
+    return remember(stage, scale, words) { if (stage.stageWidth <= 0f) StatsRoom.None else compactStatsRoom(stage, scale, words) }
 }
 
 /**

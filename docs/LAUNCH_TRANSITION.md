@@ -25,7 +25,7 @@ The shell side:
 - Launch parameters are inspected off the UI thread and without side effects.
 - The window hands over from the shell through the exit cover to a flat color.
 - Connection lines do not hold back a usable stream while their queue drains.
-- The first-frame gate waits at most 3 seconds.
+- The exit begins only once the stream runs (`LaunchFlow`, [START_AND_HOME.md 6.4](gui/START_AND_HOME.md#64-exit-and-stream-arrival)) and the arrival has shown a picture; nothing waits inside it (`LaunchOpening`).
 - Reduced motion shows a static scene and a 500 ms fade.
 
 ## Native rendering paths
@@ -49,20 +49,23 @@ Each live image refreshes its RGB mip source when needed. The final RGB-separati
 
 ## Timeline, activation and bounded waits
 
-The normal exit clock is 2200 ms; pose values match the approved reference: initial 118% zoom and blur 20 source-pixel units; settle starts at opening 0.68; spring damping 3.8, frequency 15, squish 0.10, spring zoom 0.025, spatial warp 70 source pixels, and RGB split peak control 9. The endpoint is exactly identity scale with zero skew, warp, blur and split.
+The normal exit clock is 2200 ms; pose values match the approved reference: initial 118% zoom and blur 20 source-pixel units; settle starts at opening 0.36, where the picture begins to show; spring damping 3.8, frequency 15, squish 0.10, spring zoom 0.025, spatial warp 70 source pixels, and RGB split peak control 9. The endpoint is exactly identity scale with zero skew, warp, blur and split.
 
 | Event | Exit phase / budget |
 | --- | --- |
 | Resource preparation | Requested early during renderer setup; warm-only, no output takeover or continuous hidden full effect pass. |
-| Actual output takeover/activation | Opening 0.55, about 1210 ms into the nominal exit. |
-| Readiness checkpoint | Opening 0.60; wait at most 1500 ms for an actual effected output frame. |
-| Soft center aperture | Opening 0.68–0.88, unchanged from the tunnel reference. |
+| Actual output takeover/activation | Before the exit, at progress 0: with the first picture that will stay (PC, PlayStation), once the stream runs (XBOX, whose video starts again). |
+| Readiness | An actual effected output frame before the exit begins; at most 500 ms after the stream runs, then the exit goes without the effect. |
+| Rest | Once it has shown that frame the pass draws nothing on its own until opening 0.30 (`LaunchArrival.DRAWN_FROM`, `ARRIVAL_DRAWN_FROM` in the PyroWave renderer): the tunnel in front is opaque and needs the GPU. PyroWave still draws the stream's own frames. |
+| Soft center aperture | Opening 0.36 to the end, the same in every tunnel (`shell/ui/HyperspaceConfig.kt`). |
 | Identity request | Opening 1.0. |
 | Loader completion wait | At most 1000 ms; then log and cancel the effect rather than retain the loader indefinitely. |
 | Direct identity presentation policy | At most 400 ms before exceptional restoration proceeds. |
 | Fresh direct-frame wait | At most 350 ms after the codec returns to its real surface. |
 
-The two linear animation legs add up to the same nominal exit duration; the readiness checkpoint normally finds the late-started backend already ready. Extra waiting occurs only when a required output frame is late. Neither connection nor decoder initialization waits for an animation timer.
+The exit is one linear run of 2200 ms. It had a checkpoint at 0.60 until 2026-12-29: an XBOX stream that started its video again held it there for 1.5 s, and the tunnel stood. Pictures that stop during the exit do not hold it; it lands on the last one. Neither connection nor decoder initialization waits for an animation timer.
+
+The log has one line for each start, in ms after the connection: `Start: connected after 4210 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272`.
 
 On preparation/identity/direct timeout or graphics capability failure, `StreamSurfaceController.reportLaunchArrivalError()` logs the reason and requests cancellation; it does not show a long cosmetic toast or kill the live game. The native/controller paths recover direct presentation. This is an explicit failure path, not a claim that an unsupported effect combination rendered successfully. HDR is never quietly converted to SDR to make the transition work.
 
@@ -89,7 +92,7 @@ The DELOS output uses a cached Choreographer callback on its owning GL thread wh
 
 PyroWave uses an arrival-only native owning worker to keep Vulkan/P010 and the HDR GL bridge on a consistent thread while timed redraws are needed. Native submit remains synchronous, with no copied frame payload. Completion/cancel fences and releases the transient arrival resources, detaches the HDR EGL context and ends the worker even on a static host. The first subsequent normal submit acquires the context once and resumes the original inline path; there is no steady-state CV dispatch queue or arrival timer. JNI arrival controls/status use short lifetime/control locks, not a lock held across GPU waits. Destruction unregisters the handle and moves waiting/teardown off the UI thread while preserving callback lifetime.
 
-A direct codec cannot populate a brand-new OES texture if the host supplies no frame at all after redirection. There is no CPU screenshot substitute: the bounded readiness cancellation restores the original valid direct picture. After the first OES latch, static-source animation no longer requires new decoded frames.
+A direct codec cannot populate a brand-new OES texture if the host supplies no frame at all after redirection (a PC desktop where nothing moves). There is no CPU screenshot substitute: after 500 ms the readiness cancellation restores the original valid direct picture and the exit goes without the effect. After the first OES latch, static-source animation no longer requires new decoded frames.
 
 ## Capabilities and device-only limits
 
@@ -103,6 +106,7 @@ Hardware frame pacing, codec-specific `setOutputSurface` behavior, HDR10/PQ meta
 |---|---|
 | `shell/ui/HyperspaceConfig.kt`, `shell/ui/HyperspaceTunnel.kt` | The constants and the tunnel of the shell |
 | `shell/StreamLoader.kt` | The launch loader and the handoff to the stream |
+| `binding/video/LaunchFlow.kt`, `shell/LaunchOpening.kt` | When the stream runs; the wait before the exit, the exit and its log line |
 | `binding/video/LaunchArrival.java` | `writePose()`: the pose curve shared by all paths |
 | `binding/video/LaunchArrivalHandover.java`, `binding/video/DirectLaunchArrival.java` | State, deadlines and the surface handover of the direct MediaCodec path |
 | `binding/video/StreamSurfaceController.java` | `reportLaunchArrivalError()`: failure and cancellation |
@@ -110,12 +114,13 @@ Hardware frame pacing, codec-specific `setOutputSurface` behavior, HDR10/PQ meta
 
 ## Verification
 
-`LaunchArrivalTest`, `LaunchArrivalHandoverTest`, `StreamSurfaceControllerTest` and `HyperspaceConfigTest` cover the
+`LaunchFlowTest`, `LaunchOpeningTest`, `LaunchArrivalTest`, `LaunchArrivalHandoverTest`, `StreamSurfaceControllerTest` and `HyperspaceConfigTest` cover the
 pose curve, the handover states and deadlines, the failure report and the constants.
 
 ### Not verified
 
 - No device run of the matrix in "Capabilities and device-only limits" is recorded in this document.
+- The takeover before the exit (2026-12-29) on a device: how long the effect takes to be ready on each path, and an HDR start.
 - PlayStation arrival and arrival with DELOS Tide enabled, including their combination, are not verified.
 
 ## Related

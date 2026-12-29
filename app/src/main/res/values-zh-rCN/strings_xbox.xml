@@ -30,6 +30,7 @@
     <string name="xbox_plan_unknown">订阅尚未确认</string>
     <string name="xbox_plan_unknown_note">确认后，这里会显示你能否从云端游玩。</string>
     <string name="xbox_time">%1$d小时%2$d分钟</string>
+    <string name="xbox_time_minutes">%1$d分钟</string>
     <string name="xbox_sign_in_title">使用Microsoft账户登录</string>
     <string name="xbox_sign_in_note_console">DELOS通过账户查找你的主机。即使在家玩也需要互联网。</string>
     <string name="xbox_sign_in_note_cloud">DELOS通过账户识别你的订阅，并加载云端游戏。</string>
@@ -108,6 +109,10 @@
     <string name="xbox_settings_resolution_auto">自动</string>
     <string name="xbox_settings_bitrate_help">主机每秒最多可发送的数据量。越高画面越清晰，越低越适合较弱的网络。主机发送的可能少于允许的量。</string>
     <string name="xbox_settings_bitrate_note">云游戏的上限可能因订阅而更低。</string>
+    <string name="xbox_settings_resolution_plan">在 Cloud gaming 中，你的订阅最高支持 %1$dp；1440p 仅限 Ultimate。你自己的主机不受订阅影响。</string>
+    <string name="xbox_settings_resolution_best_plan">在 Cloud gaming 中，你的订阅最高支持 %1$dp。你自己的主机不受影响。</string>
+    <string name="xbox_settings_resolution_any_plan">在 Cloud gaming 中，最佳画质取决于你的订阅；1440p 仅限 Ultimate。你自己的主机不受影响。</string>
+    <string name="xbox_settings_bitrate_plan">在 Cloud gaming 中，你的订阅最高约为 %1$d Mbps。你自己的主机不受影响。</string>
     <string name="xbox_settings_metered_bitrate_help">在按流量计费的网络（移动数据、热点）上，XBOX 串流最多使用的码率。数值越低，流量越少。5 Mbps 约为每小时 2.3 GB。</string>
     <string name="xbox_settings_gyro_aim_help">转动设备会移动右摇杆，可在任何游戏中瞄准。按住 LT：仅在按住 LT 时。</string>
     <string name="xbox_settings_gyro_aim_lt">按住 LT</string>
@@ -158,4 +163,5 @@
         <item>正在请云朵让一让</item>
         <item>正在用航空邮件寄出你的手柄</item>
     </string-array>
+    <string name="xbox_open_refused">主机未能打开游戏。你可以直接在主机上启动。</string>
 </resources>

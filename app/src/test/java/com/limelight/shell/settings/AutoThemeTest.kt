@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ApplicationProvider
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ShellTheme
 import com.limelight.shell.TestRecomposer
 import com.limelight.shell.current
@@ -177,7 +178,7 @@ class AutoThemeTest {
     @Test fun aLightSystemLeavesWhatLiesOverTheVideoDark() {
         val auto = AppearanceStore { prefs }.run { update { it.withTheme(ThemeChoice.AUTO) }; appearance.value }
         assertFalse(delosColors(auto, null).dark)
-        assertEquals(overVideoColors(Appearance(), null), overVideoColors(auto, null))
+        assertEquals(overVideoColors(Appearance(), null, PlatformSide.PC), overVideoColors(auto, null, PlatformSide.PC))
     }
 
     @Test fun theSearchFindsAutoWhileAnotherThemeIsChosen() {

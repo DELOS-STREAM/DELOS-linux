@@ -7,8 +7,8 @@ import com.limelight.desktop.nativeapi.LaunchArrivalPass
 /**
  * The end of the launch tunnel in an HDR stream (DELOS-STREAM/DELOS-linux#7): Android's arrival over the first pictures, drawn by
  * the HDR presenter over the HDR picture itself (hdr_presenter.cpp's arrival pass, the same pose maths as the DELOS window's
- * [LaunchArrivalPass]), so the game arrives once, in HDR. The loader drives it as on Android ([setProgress], from
- * [LaunchArrival.ACTIVATE_AT] to 1): each step [push]es the pose to the window and gets the change's serial; it is ready once the
+ * [LaunchArrivalPass]), so the game arrives once, in HDR. The loader drives it as on Android ([setProgress], 0 while the tunnel still
+ * hides the picture, then the opening to 1; once ready it rests until [LaunchArrival.DRAWN_FROM]): each step [push]es the pose to the window and gets the change's serial; it is ready once the
  * window drew a picture with the first pose ([drawn] is the serial of the last change drawn over a picture) and complete once it
  * drew one plainly after the end. UI thread.
  */
@@ -43,6 +43,11 @@ internal class HdrArrival(
         if (value >= 1f) {
             posed = false
             endSerial = push(null)
+            return
+        }
+        if (ready && value < LaunchArrival.DRAWN_FROM) {
+            if (posed) push(null)
+            posed = false
             return
         }
         LaunchArrival.writePose(value, values)

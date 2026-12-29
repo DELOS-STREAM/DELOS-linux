@@ -348,7 +348,12 @@ fun Shell(
         // Cleared only once it has been taken over below (the change restarts this effect)
         val console = r.side != com.limelight.shell.side.PlatformSide.PC
         if (console) com.limelight.shell.side.ShellSide.set(r.side) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
-        if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(if (console) Screen.Start else Screen.Home)
+        if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(when {
+            // A game that ended in its own menu, as one of a PC does: back where it was started
+            r.kind == StreamResultKind.HOST_CLOSED && com.limelight.shell.xbox.XboxHandOver.fromCloud(r) -> Screen.XboxCloud
+            console -> Screen.Start
+            else -> Screen.Home
+        })
         if (r.kind == StreamResultKind.HOST_CLOSED) {
             results.value = null
             shell.showToast(r.title, Symbols.INFO)
@@ -357,7 +362,7 @@ fun Shell(
         // The launch scene that was waiting for the stream goes away when the shell resumes; the overlay follows it
         withTimeoutOrNull(3_000) { snapshotFlow { shell.launch == null }.first { it } }
         // What an XBOX stream ended with may have a page of its own, with what to do about it
-        if (com.limelight.shell.xbox.XBOX_BUILT && com.limelight.shell.xbox.XboxHandOver.showProblem(shell, r)) {
+        if (com.limelight.shell.xbox.XBOX_BUILT && com.limelight.shell.xbox.XboxHandOver.showProblem(shell, r) { com.limelight.shell.xbox.XboxWorld.source(appContext) }) {
             results.value = null
             return@LaunchedEffect
         }
@@ -942,7 +947,7 @@ fun Shell(
                 Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(backdropHaze)).backdropMirrorSource(backdropMirror).then(with(com.limelight.shell.ui.Shockwave) { Modifier.shockwave() })) {
                     // The intro on a TV stands on the still background: the first profile, which brings the TV look, is made after it
                     val backdropLook = if (tv && shell.screen is Screen.Boot) appearance.copy(background = com.limelight.shell.settings.BackgroundKind.STILL) else appearance
-                    ShellBackdrop(shell, backdropLook, colors, heroShown = shell.screen == Screen.Home || shell.screen == Screen.XboxCloud, animate = shell.launch == null && shell.portal == null)
+                    ShellBackdrop(shell, backdropLook, colors, heroShown = shell.screen == Screen.Home, animate = shell.launch == null && shell.portal == null)
                 }
                 val windowControls = LocalWindowControls.current != null
                 AnimatedContent(
@@ -1063,7 +1068,7 @@ fun Shell(
                                 is Screen.XboxSettings, is Screen.XboxSettingsSearch -> res.getString(R.string.xbox_settings_title)
                                 else -> null
                             },
-                            section = if (shell.screen == Screen.XboxCloud) "XBOX Cloud Gaming" else null, // l10n-ignore
+                            section = if (shell.screen == Screen.XboxCloud) "XBOX Game Pass" else null, // l10n-ignore
                         )
                         // Under the bar, over the start screen only (its PC and PlayStation tabs; owner, 2026-11-27): it names a
                         // network problem and is gone while there is none
@@ -1176,9 +1181,10 @@ fun Shell(
                 }
             }
 
-            // Not over the intro and the tutorial: they own the whole window
+            // Not over the intro and the tutorial: they own the whole window. Nor over the Game Pass library, which has buttons and texts there and no
+            // part in it: it is a PC's artwork
             val artworkProgress = artwork.progress.value
-            val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial || shell.screen is Screen.DeviceBenchmark
+            val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial || shell.screen is Screen.DeviceBenchmark || shell.screen == Screen.XboxCloud
             val progress = (artworkProgress ?: metadata.progress.value).takeUnless { fullWindow }
             LaunchedEffect(progress != null) { progressGlass = progress != null }
             ArtworkProgressBar(progress, label = res.getString(if (artworkProgress != null) R.string.shell_progress_artwork else R.string.shell_progress_metadata),
@@ -1364,7 +1370,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
     }
     shell.picker?.let { request ->
         return when (request.popup) {
-            is RowPopup.Options -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_close))
+            is RowPopup.Options, is RowPopup.Live -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_close))
             is RowPopup.Value -> listOf(hint(Glyph.ADJUST, R.string.shell_hint_adjust), hint(Glyph.A, R.string.shell_hint_done), hint(Glyph.B, R.string.shell_hint_close))
         }
     }
@@ -1378,7 +1384,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
         ) else listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.X, R.string.shell_hint_reset), hint(Glyph.Y, R.string.shell_hint_apply), hint(Glyph.B, R.string.shell_hint_close))
         is Layer.XboxCloud -> if ((shell.layer as Layer.XboxCloud).sheet == com.limelight.shell.xbox.XboxCloudSheet.Filter)
             listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.X, R.string.shell_hint_reset), hint(Glyph.Y, R.string.shell_hint_done), hint(Glyph.B, R.string.shell_hint_close))
-        else listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
+        else listOf(hint(Glyph.A, com.limelight.shell.xbox.XboxCloudBar.way ?: R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
         is Layer.Dialog, Layer.PsModel -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_cancel))
         null -> when (val screen = shell.screen) {
             Screen.Home -> {
@@ -1396,7 +1402,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             }
             Screen.Settings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change), optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             Screen.SettingsSearch, is Screen.PsSettingsSearch, is Screen.XboxSettingsSearch -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
-            Screen.Start -> listOfNotNull(com.limelight.shell.screens.StartFocus.aHint(shell.startFocus)?.let { hint(Glyph.A, it) }, hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
+            Screen.Start -> listOfNotNull(hint(Glyph.A, com.limelight.shell.screens.StartFocus.aHint(shell.startFocus)), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
             is Screen.Boot -> emptyList() // The intro says what to press itself
             is Screen.Tutorial -> emptyList() // Each page owns its input-aware hints
             is Screen.DeviceBenchmark -> emptyList() // The page owns its hints and its note

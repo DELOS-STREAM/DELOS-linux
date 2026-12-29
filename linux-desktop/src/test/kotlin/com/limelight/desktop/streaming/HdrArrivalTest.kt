@@ -20,15 +20,24 @@ class HdrArrivalTest {
     private val arrival = HdrArrival(push = { pushed += it; ++serial }, drawn = { drawn }, log = {})
 
     @Test fun readyOnceAPosedPictureIsDrawnAndCompleteOnceAPlainOneIsDrawnAfterTheEnd() {
-        arrival.setProgress(LaunchArrival.ACTIVATE_AT)
+        arrival.setProgress(0f)
         val pose = assertNotNull(pushed.last())
-        val expected = FloatArray(LaunchArrival.POSE_FLOATS).also { LaunchArrival.writePose(LaunchArrival.ACTIVATE_AT, it) }
+        val expected = FloatArray(LaunchArrival.POSE_FLOATS).also { LaunchArrival.writePose(0f, it) }
         assertEquals(expected[LaunchArrival.SCALE_X], pose.scaleX)
         assertEquals(expected[LaunchArrival.CHROMATIC], pose.chromatic)
         // Not ready before the window drew it
         assertFalse(arrival.ready)
         drawn = serial
         assertTrue(arrival.ready)
+        // Behind the opaque tunnel the plain picture is enough, and is asked for once
+        arrival.setProgress(.1f)
+        arrival.setProgress(.2f)
+        assertNull(pushed.last())
+        assertEquals(2, pushed.size)
+        assertTrue(arrival.ready)
+        assertFalse(arrival.complete)
+        arrival.setProgress(LaunchArrival.DRAWN_FROM)
+        assertNotNull(pushed.last())
         arrival.setProgress(0.8f)
         arrival.setProgress(1f)
         assertNull(pushed.last())

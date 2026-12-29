@@ -56,8 +56,8 @@ carry no controller index; multiple-controller support is outside this specifica
    console's model (`PsPrefs.forConsole`), and the stream menu saves there (`PsConnection.settings`). Each holds the
    classic stream keys plus keyframe-on-loss, video queue depth, audio buffer and swapped channels.
    Defaults on first use: 1080p, 60 fps, HEVC and the recommended bitrate from `PreferenceConfiguration.getDefaultBitrate`.
-   `PsSettingsLogic.allowed` offers 360p, 720p and 1080p at 30 or 60 fps, with H.264 or HEVC, and every frame pacing
-   mode but Phase lock (item 27).
+   `PsSettingsLogic.allowed` offers 360p, 720p and 1080p at 30 or 60 fps, with H.264 or HEVC, and the four frame pacing
+   modes that need nothing from the host (item 27).
    The PlayStation-only keys and defaults are listed in Settings below.
    The last tab, Appearance, holds only Ambient mode (the same four rows as Settings → Appearance, with their preview); the
    console keeps its own values, which its stream's More → Visuals reads and changes.
@@ -211,16 +211,29 @@ carry no controller index; multiple-controller support is outside this specifica
 26. Upscaler, sharpness, supersampling, gyro smoothing and frame generation changed in the stream menu are saved to
     the stream's console model's file (`PsConnection.settings`) by `StreamMenu.savePlayStation`. `MenuAutoSave.DELAY_MS` is 500 ms after the last change;
     closing the menu or ending the stream flushes pending changes. These choices apply to the next console stream,
-    not to a PC profile or an individual PlayStation game.
-27. Frame pacing (owner, 2026-12-05): a console stream never uses Phase lock. It needs frame timing (a pacing timer) on the
-    host as well, and a PS4 or PS5 has none. The PS settings leave it out (`PsPrefs.FRAME_PACING`, the `frame_pacing` entry of
-    `PsSettingsLogic.allowed`), `PsPrefs.prefs` resets a stored Phase lock to the default, Lowest latency, and
-    `DelosStreamActivity` streams a debug A/B Phase lock with Lowest latency (`PsPrefs.framePacing`). Fast V-Sync stays: Nano
-    Pacer needs no host clock. The timestamp a console frame enters MediaCodec with is its local completion time
-    (`completeUs`, `System.nanoTime() / 1000` when the reassembled frame is
-    queued in `PsConnection`), the same kind of timestamp a PC frame gets (delos-common-c's `enqueueTimeUs`, local too), and
+    not to a PC profile or an individual PlayStation game; the help of the upscaler and its supersampling says so on a console
+    (`PsSettingsLogic.upscalerHelp`).
+27. Frame pacing (owner, 2026-12-05 and 2026-12-29): a console stream offers Lowest latency (the default), Balanced, Smoothest
+    video and Fast V-Sync (`PsPrefs.FRAME_PACING`, the `frame_pacing` entry of `PsSettingsLogic.allowed`). Phase lock needs
+    frame timing (a pacing timer) on the host, and a PS4 or PS5 has none. Warp Drive, Warp 2 and Balanced with FPS limit ask a
+    PC for another frame rate; a console is asked for 30 or 60 (`PsConnection.request`), so they ran as Lowest latency and as
+    Smoothest video. `PsPrefs.migratePacing` replaces a stored mode whenever the console's file is opened:
+
+    | Stored | Becomes |
+    |---|---|
+    | `warp`, `warp2` | `latency` |
+    | `cap-fps` | `smoothness` |
+    | `phase-lock`, any unknown value | removed: the default, Lowest latency |
+
+    PC profiles are other files and keep their value. `DelosStreamActivity` replaces a debug A/B mode the same way
+    (`PsPrefs.framePacing`). The row's help and its search use the console's own texts (`ps_help_frame_pacing…`), which speak of
+    nothing only a PC has. Fast V-Sync stays: Nano Pacer needs no host clock. The timestamp a console frame enters MediaCodec
+    with is its local completion time (`completeUs`, `System.nanoTime() / 1000` when the reassembled frame is queued in
+    `PsConnection`), the same kind of timestamp a PC frame gets (delos-common-c's `enqueueTimeUs`, local too), and
     the pacer locks only on a steady 1:1 decoder output cadence; an unsteady cadence releases frames at once
     ([STREAM_QUALITY.md](STREAM_QUALITY.md#fast-v-sync-and-asynchronous-decoding)). Not measured in a console stream.
+    Balanced and Fast V-Sync pace by the rate that arrives, 30 or 60, not by the setting
+    ([STREAM_QUALITY.md](STREAM_QUALITY.md#the-rate-a-consoles-frames-arrive-at)).
 
 ## Settings
 
@@ -275,7 +288,7 @@ Paths in the first two groups are relative to `app/src/main/java/com/limelight/`
 | `ps/PsMicrophone.kt` | Microphone capture and JNI Opus encoder wrapper |
 | `ps/PsOAuth.kt` | PSN OAuth URLs, redirect handling and account-id retrieval |
 | `ps/PsOpus.kt` | JNI Opus audio decoder wrapper |
-| `ps/PsPrefs.kt` | PlayStation settings file, defaults, limits, gyro migration and the console's frame pacing modes |
+| `ps/PsPrefs.kt` | PlayStation settings file, defaults, limits, gyro and frame pacing migration and the console's frame pacing modes |
 | `ps/PsProto.kt` | Minimal protobuf encoding/decoding and Remote Play message helpers |
 | `ps/PsRegistration.kt` | Registration request/response, registered console and account-id representation |
 | `ps/PsSenkusha.kt` | Network-test handshake, RTT and bidirectional MTU probes with fallback |

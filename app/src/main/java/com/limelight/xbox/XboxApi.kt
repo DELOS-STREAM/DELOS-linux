@@ -30,6 +30,9 @@ internal class XboxApi(private val http: XboxHttp, private val tokens: XboxToken
     /** The host of the cloud's region that plays (2.4, [XboxRegions]); from now on the one in use. */
     fun cloudBase(): String = tokens.region(offering).also { region = it; base = it.base }.base
 
+    /** [cloudBase], and the service's own region where the player chose another one: a session may stand in either. */
+    fun cloudBases(): List<String> = listOf(cloudBase(), tokens.home(offering).base).distinct()
+
     /** The region in use refused a start. True when the service's default is there to try instead, which is in use from now on. */
     fun refuseRegion(): Boolean {
         val refusing = region?.takeUnless { it.default } ?: return false
@@ -38,12 +41,35 @@ internal class XboxApi(private val http: XboxHttp, private val tokens: XboxToken
         return region?.name != refusing.name
     }
 
+    private class Owner(val signIn: Int, val account: String?, val grant: XboxGrant)
+    @Volatile private var owner: Owner? = null
+
+    /**
+     * A session was started: from now on every call here is made for the account that is signed in now, also after it signed out or another one
+     * signed in. Its last grant, good for hours, then ends the session; it is kept in memory only.
+     */
+    fun keepAccount() { owner = Owner(tokens.signIn, tokens.account, tokens.streaming(offering)) }
+
+    /** Null when a renewed one is wanted ([anyway]) and the account is no longer there to renew it. */
+    private fun grant(anyway: Boolean = false): XboxGrant? {
+        val mine = owner ?: return tokens.streaming(offering, anyway)
+        fun there() = tokens.belongs(mine.signIn, mine.account)
+        if (there()) try {
+            val now = tokens.streaming(offering, anyway)
+            if (there()) return now.also { owner = Owner(mine.signIn, mine.account ?: tokens.account, it) }
+        } catch (e: XboxException) {
+            if (e.failure != XboxFailure.SIGNED_OUT) throw e
+        }
+        return mine.grant.takeUnless { anyway }
+    }
+
     /** One call to a region host; a refused token (401, 403) is renewed and the call repeated once. */
     fun send(step: String, method: String, url: String, body: JsonObject? = null, limitMs: Long = 15_000): HttpsAnswer {
-        val answer = http.call(request(step, method, url, body, tokens.streaming(offering).token, limitMs), log)
+        val answer = http.call(request(step, method, url, body, grant()!!.token, limitMs), log)
         if (answer.code != 401 && answer.code != 403) return answer
-        log.line("$step: HTTP ${answer.code}, renewing the token once")
-        return http.call(request(step, method, url, body, tokens.streaming(offering, anyway = true).token, limitMs), log)
+        val renewed = grant(anyway = true) ?: return answer
+        log.line("$step: HTTP ${answer.code}, renewed the token once")
+        return http.call(request(step, method, url, body, renewed.token, limitMs), log)
     }
 
     /**

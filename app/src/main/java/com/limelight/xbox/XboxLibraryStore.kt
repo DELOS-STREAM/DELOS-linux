@@ -129,7 +129,7 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
 
         fun json(kept: KeptLibrary): JsonObject = kept.library.run {
             slim("version" to VERSION, "market" to kept.market, "namesAt" to kept.namesAt, "account" to kept.account, "checkedAt" to checkedAt, "access" to access.name, "plan" to plan,
-                "time" to time?.let { slim("left" to it.leftMinutes, "total" to it.totalMinutes, "unlimited" to it.unlimited, "resets" to it.resets?.name) },
+                "time" to time?.let { slim("left" to it.leftMinutes, "total" to it.totalMinutes, "unlimited" to it.unlimited, "resets" to it.resets?.name, "seconds" to it.leftSeconds, "countedAt" to it.countedAt) },
                 "games" to games.map { g ->
                     slim("id" to g.id, "target" to g.target.text, "name" to g.name, "playable" to g.playable, "publisher" to g.publisher, "categories" to g.categories, "cover" to g.cover,
                         "touch" to g.touch, "players" to players(g.players), "released" to g.released.kept())
@@ -144,7 +144,10 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
                     players(g.text("players")), keptDay(g.text("released")))
             }
             return KeptLibrary(CloudLibrary(CloudAccess.valueOf(o.text("access")!!), o.text("plan"),
-                o.child("time")?.let { CloudTime(it.long("left")?.toInt() ?: 0, it.long("total")?.toInt(), it.flag("unlimited"), CloudReset.entries.firstOrNull { r -> r.name == it.text("resets") }) }, games,
+                o.child("time")?.let {
+                    val left = it.long("left")?.toInt() ?: 0
+                    CloudTime(left, it.long("total")?.toInt(), it.flag("unlimited"), CloudReset.entries.firstOrNull { r -> r.name == it.text("resets") }, it.long("seconds")?.toInt() ?: (left * 60), it.long("countedAt"))
+                }, games,
                 o.children("recent").map { CloudPlayed(it.text("id")!!, it.long("at")) }, o.texts("new"), o.texts("leaving"), o.texts("popular"), checkedAt = o.long("checkedAt")),
                 o.text("market")!!, o.long("namesAt") ?: 0, o.text("account"))
         }

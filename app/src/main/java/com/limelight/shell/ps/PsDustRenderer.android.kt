@@ -30,15 +30,15 @@ internal class PsDustRenderer(private val glintWidth: Float, private val scale: 
     private val adding = PorterDuffXfermode(PorterDuff.Mode.ADD)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    fun points(canvas: Canvas, data: FloatArray, offset: Int, count: Int, width: Float, color: Int) {
-        val quads = disc(width)
-        use(quads)
-        val h = quads.half
-        for (i in offset until offset + count step 2) {
-            val x = data[i]
-            val y = data[i + 1]
-            quads.add(x - h, y - h, x + h, y - h, x + h, y + h, x - h, y + h, color)
-        }
+    /** The disc of a point [width] across, to draw with [point] in this frame. */
+    fun disc(@Suppress("UNUSED_PARAMETER") canvas: Canvas, width: Float): Quads {
+        return disc(width)
+    }
+
+    fun point(disc: Quads, x: Float, y: Float, color: Int) {
+        use(disc)
+        val h = disc.half
+        disc.add(x - h, y - h, x + h, y - h, x + h, y + h, x - h, y + h, color)
     }
 
     fun lines(canvas: Canvas, data: FloatArray, offset: Int, count: Int, color: Int) {
@@ -73,6 +73,13 @@ internal class PsDustRenderer(private val glintWidth: Float, private val scale: 
         val quads = bitmap.quads
         use(quads)
         quads.add(x - half, y - half, x + half, y - half, x + half, y + half, x - half, y + half, color)
+    }
+
+    /** A piece of a band: [bitmap] between [x0] and [x1], [up] over and [down] under the line from [y0] to [y1], in one colour. */
+    fun band(bitmap: PsDustSprite, x0: Float, y0: Float, x1: Float, y1: Float, up: Float, down: Float, color: Int) {
+        val quads = bitmap.quads
+        use(quads)
+        quads.add(x0, y0 - up, x1, y1 - up, x1, y1 + down, x0, y0 + down, color)
     }
 
     /** Draws the frame's quads: [add]ed to what is there, or laid over it. */

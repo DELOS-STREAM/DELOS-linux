@@ -470,7 +470,7 @@ internal fun StreamMenuRoot(
     val cameraRest = screenshotButtonBox(dock, menuStageHeight, cameraWidth)
     val dockLeft = (LocalStage.current.stageWidth - dock.width) / 2f
     val nearCamera = buildList {
-        if (!headHidden) add(dockHeadBox(dock, menuStageHeight, headWidth, cameraShift))
+        if (!headHidden) add(dockHeadBox(dock, menuStageHeight, headWidth, cameraShift, hours = host.cloudHours?.time != null))
         if (popPresent) {
             val tallest = popoverMaxHeight(menuStageHeight, dock)
             add(popoverBox(placement, if (natural > 0f) minOf(natural, tallest) else tallest, menuStageHeight, dock))
@@ -635,6 +635,7 @@ internal fun StreamMenuRoot(
                     .then(streamGlass?.let { Modifier.hazeSource(it, zIndex = StreamGlassZ.DOCK) } ?: Modifier)) {
                     StreamMenuDock(
                         title = host.gameName,
+                        hours = host.cloudHours,
                         circles = circles,
                         requesters = circleFocus,
                         focusItem = focusedItem ?: page.barItem() ?: barHelpItem,
@@ -1000,7 +1001,7 @@ private fun PageRows(
             // The outcome stands on the right of the row; a failure explains itself in the help
             val apply = { host.applyBitrate(requested) { requested = it } }
             val status = bitrateStatusText(res, host.bitrateBusy, host.bitrateResult)
-            KeyedRow(Symbols.CHECK, R.string.stream_menu_row_apply, MenuKey.APPLY, if (status == null) RowValue.Action(apply) else RowValue.Text(status, apply),
+            KeyedRow(Symbols.CHECK, R.string.stream_menu_row_apply, MenuKey.APPLY, if (status == null) RowValue.Action(apply) else RowValue.Text(status, onClick = apply),
                 enabled = !host.bitrateBusy, help = MenuKey.APPLY_BITRATE)
         }
         MenuPage.UPSCALER -> {

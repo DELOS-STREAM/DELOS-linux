@@ -9,6 +9,8 @@ import com.limelight.DelosStreamActivity
 import com.limelight.R
 import com.limelight.binding.audio.SurroundAuto
 import com.limelight.binding.video.LatencyStages
+import com.limelight.binding.video.LaunchSource
+import com.limelight.binding.video.LaunchVideo
 import com.limelight.binding.video.LinuxPresentTimes
 import com.limelight.binding.video.PyroWaveFormats
 import com.limelight.desktop.input.SdlController
@@ -536,7 +538,7 @@ internal class NativeStream(
             DiagLog.i("Stream", "Starting a PlayStation stream, engine: native (DELOS window)" + if (hdrStream) ", HDR" else "") // l10n-ignore
             val presentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION
             val audio = ConsoleAudioOutput().also { consoleAudio = it }
-            started.start(audio, ConsoleVideoDecoder(this, renderer) { presentation }, consoleListener)
+            started.start(audio, consoleDecoder(presentation), consoleListener)
         } catch (failure: Exception) {
             startEnded(failure, "The PlayStation stream did not start", consoleName) // l10n-ignore
         }
@@ -559,13 +561,27 @@ internal class NativeStream(
                 if (finishing) throw StartLeft("the console's session")
                 console = started
                 playtime = XboxStreams.playtime(this, target, intent)
+                cloudHours = playtime?.let { XboxStreams.hours(this, it) }
             }
             DiagLog.i("Stream", "Starting an XBOX stream, engine: native (DELOS window)") // l10n-ignore
             val audio = ConsoleAudioOutput().also { consoleAudio = it }
-            started.start(audio, ConsoleVideoDecoder(this, renderer) { PRESENTATION }, consoleListener)
+            started.start(audio, consoleDecoder(PRESENTATION), consoleListener)
         } catch (failure: Exception) {
             startEnded(failure, "The XBOX stream did not start", consoleName) // l10n-ignore
         }
+    }
+
+    @Volatile internal override var cloudHours: com.limelight.xbox.XboxHours? = null
+        private set
+
+    /** The console's decoder; null for a PC stream. */
+    @Volatile private var consoleVideo: ConsoleVideoDecoder? = null
+
+    /** A console's decoder renderer, whose arriving frame rate the stream's pacing follows. */
+    private fun consoleDecoder(presentation: String) = ConsoleVideoDecoder(this, renderer) { presentation }.also { decoder ->
+        consoleVideo = decoder
+        renderer.pacing.arrivalFps = decoder::arrivalFps
+        renderer.hdrPacer?.followArrival(decoder::arrivalFps)
     }
 
     /** The console's name, as the shell's launch named the stream (DelosStreamActivity's launch.pcName). */
@@ -823,7 +839,7 @@ internal class NativeStream(
         DiagLog.i("Stream", "Connection quality: " + if (status == MoonBridge.CONN_STATUS_POOR) "poor" else "okay") // l10n-ignore
         runOnUiThread {
             // Without a picture there is no bitrate to lower
-            if (!finishing) connectionWarning.statusChanged(status, prefConfig.bitrate, prefConfig.disableWarnings || isInputOnly, isConsole)
+            if (!finishing) connectionWarning.statusChanged(status, prefConfig.bitrate, prefConfig.disableWarnings || isInputOnly, isConsole, cloud = console?.leavingQuits == true)
         }
     }
 
@@ -941,6 +957,7 @@ internal class NativeStream(
         packetLossKeepAlive.stop()
         playtimeFlush.stop()
         playtime?.end()
+        cloudHours?.end()
         logAbSummary()
         // The frame budget measured by the DELOS output becomes the device's result for the Settings notes (FrameBudget); nothing
         // was shown during the stream
@@ -1148,6 +1165,16 @@ internal class NativeStream(
     // The launch runs where the stream is shown: an HDR stream's loader, tunnel and arrival are in its HDR window, over the HDR picture
     override val surfaceController: StreamSurface = object : StreamSurface {
         override val isLaunchFrameReady: Boolean get() = hdrWindow?.let { it.presented > 0 } ?: renderer.hasDrawnFrame
+        // MediaCodecDecoderRenderer.getLaunchVideo. This engine's decoder never starts again: it follows a new size by itself, which the
+        // drawn picture tells, and the HDR metadata goes to the window
+        override val launchVideo: LaunchVideo
+            get() {
+                val window = hdrWindow
+                val frame = if (window == null) renderer.frame.value else null
+                val console = consoleVideo
+                return LaunchVideo(isLaunchFrameReady, (window?.presented ?: renderer.drawnFrames).toInt(), console?.source ?: LaunchSource.PC,
+                    frame?.width ?: 0, frame?.height ?: 0, console?.askedWidth ?: 0, console?.askedHeight ?: 0)
+            }
         // The end of the tunnel: Android's arrival pass over the video ([FfmpegVideoRenderer.arrival], or the HDR window's [HdrArrival])
         override val isLaunchArrivalReady: Boolean
             get() = hdrWindow?.arrival?.ready ?: (renderer.arrival.ready && renderer.arrival.error == null)

@@ -130,6 +130,8 @@ internal data class FlowResult(
     val details: String?,
     /** The side of the stream: its pages wear that look, and a console's say console. */
     val side: PlatformSide = PlatformSide.PC,
+    /** A game of XBOX's cloud: no console to look after. */
+    val cloud: Boolean = false,
 ) {
     val console: Boolean get() = side != PlatformSide.PC
 }

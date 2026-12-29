@@ -1,7 +1,6 @@
 package com.limelight.shell.xbox
 
 import androidx.compose.ui.graphics.Color
-import com.limelight.shell.ui.GameColors
 import com.limelight.shell.xbox.XboxWave.mix
 import com.limelight.shell.xbox.XboxWave.step01
 import kotlin.math.PI
@@ -29,9 +28,6 @@ import kotlinx.coroutines.launch
  * nothing on the screen: no focus, text or press changes it (owner, 2026-12-27).
  */
 internal object XboxWave {
-    /** How often the moving wave is drawn, at most: the PlayStation background's pace. */
-    const val FRAME_NANOS = 31_000_000L
-
     /** Seconds added to the clock: the first picture. */
     const val START = 40f
 
@@ -59,41 +55,15 @@ internal object XboxWave {
     private val RIBBON = floatArrayOf(84f, 6f, .05f, 2f)
 
     /** The wave's colours in the [dark] or the light theme: its ground and the four the ribbons take. */
-    class Greens(val dark: Boolean, val base: Color, private val deep: Color, private val mid: Color, private val leaf: Color, private val lime: Color) {
+    class Greens(val dark: Boolean, val base: Color, deep: Color, mid: Color, leaf: Color, lime: Color) {
         /** The uniforms by name. */
         val uniforms = mapOf("cBase" to base.rgb(), "cMid" to mid.rgb(), "cLeaf" to leaf.rgb(), "cLime" to lime.rgb(), "cEdge" to floatArrayOf(1f, 1f, 1f))
 
         /** The fills the ribbons take in turn. */
         internal val fills = arrayOf(mid.rgb(), lime.rgb(), deep.rgb(), leaf.rgb())
 
-        /**
-         * As the wave lies over a game's picture: on a ground that adds nothing to it ([over] 0…1 of the way there), its ribbons in the
-         * [hues] of the game's cover where it has any, each as bright as the green it stands for.
-         */
-        fun over(over: Float, hues: GameColors?): Greens {
-            val ground = lerp(base, if (dark) Color.Black else Color.White, over)
-            if (hues == null) return Greens(dark, ground, deep, mid, leaf, lime)
-            fun own(green: Color, i: Int) = hued(hues.hues[i], hues.saturations[i], brightness(green) * if (dark) .62f else 1f)
-            return Greens(dark, ground, own(deep, 0), own(mid, 0), own(leaf, 1), own(lime, 2))
-        }
-
-        fun towards(to: Greens, share: Float) = if (share >= 1f) to else
-            Greens(to.dark, lerp(base, to.base, share), lerp(deep, to.deep, share), lerp(mid, to.mid, share), lerp(leaf, to.leaf, share), lerp(lime, to.lime, share))
-
-        private fun hued(hue: Float, saturation: Float, brightness: Float): Color {
-            var lightness = if (dark) .14f else .72f
-            var color: Color
-            do {
-                color = Color.hsl((hue % 360f + 360f) % 360f, (.85f * saturation).coerceAtMost(1f), lightness)
-                lightness += .01f
-            } while (brightness(color) < brightness && lightness < .9f)
-            return color
-        }
-
         private companion object {
             fun Color.rgb() = floatArrayOf(red, green, blue)
-            fun lerp(from: Color, to: Color, share: Float) = Color(mix(from.red, to.red, share), mix(from.green, to.green, share), mix(from.blue, to.blue, share))
-            fun brightness(color: Color) = .2126f * color.red.pow(2.2f) + .7152f * color.green.pow(2.2f) + .0722f * color.blue.pow(2.2f)
         }
     }
 

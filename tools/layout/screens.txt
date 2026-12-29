@@ -159,6 +159,18 @@ xbox-settings-network | --es preview_screen xbox_settings --es preview_tab netwo
 xbox-settings-audio | --es preview_screen xbox_settings --es preview_tab audio | 5
 xbox-settings-appearance | --es preview_screen xbox_settings --es preview_tab appearance | 5
 xbox-settings-account | --es preview_screen xbox_settings --es preview_tab account | 5
+xbox-cloud     | --es preview_screen xbox_cloud                     | 7
+xbox-cloud-grid | --es preview_screen xbox_cloud --ei preview_game 20 | 7
+xbox-cloud-empty | --es preview_screen xbox_cloud --ez preview_empty true | 7
+xbox-cloud-none | --es preview_screen xbox_cloud --es preview_state none | 7
+xbox-cloud-filter | --es preview_screen xbox_cloud --es preview_open filter | 7
+xbox-cloud-start | --es preview_screen xbox_cloud --es preview_open start | 7
+xbox-cloud-ways | --es preview_screen xbox_cloud --es preview_open start --es preview_consoles five --es preview_installed some | 7
+xbox-cloud-no-console | --es preview_screen xbox_cloud --es preview_open start --es preview_consoles none | 7
+xbox-cloud-info-ways | --es preview_screen xbox_cloud --es preview_open info --es preview_consoles two --es preview_installed some | 7
+xbox-cloud-info | --es preview_screen xbox_cloud --es preview_open info | 7
+xbox-cloud-search | --es preview_screen xbox_cloud --es preview_open search --es preview_text a | 7
+xbox-cloud-offline | --es preview_screen xbox_cloud --es preview_state offline --es preview_open start | 7
 xbox-search    | --es preview_screen xbox_settings_search           | 5
 
 # Launch, stream result, update
@@ -208,6 +220,7 @@ toast-action   | --es preview_screen toast --es preview_kind action | 3
 # Stream surfaces
 stream-menu    | --es preview_screen stream_menu --es preview_page main | 4
 stream-menu-quit | --es preview_screen stream_menu --es preview_page main --ei preview_focus 8 | 4
+stream-menu-cloud | --es preview_screen stream_menu --es preview_page main --ez preview_xbox true --ei preview_hours 580 | 4
 stream-menu-ps | --es preview_screen stream_menu --es preview_page main --ez preview_ps true | 4
 stream-menu-brightness | --es preview_screen stream_menu --es preview_page brightness --ez preview_ps true | 4
 stream-menu-bitrate  | --es preview_screen stream_menu --es preview_page bitrate  | 4

@@ -221,7 +221,7 @@ internal fun PsStartContent(title: String, side: com.limelight.shell.screens.Sta
                     big = true, selected = i == 0, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
                     contextMenu = ContextMenu(c.name, below = true, items = listOf(
                         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { rename(c) },
-                        MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove)) {
+                        MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove), danger = true) {
                             store.remove(c.id)?.let { undo ->
                                 // Internet play forgets the console's PSN id, and its sign-in with the last PlayStation
                                 PsRoutes.internet?.consoleRemoved(context, c.id, store.consoles.value)

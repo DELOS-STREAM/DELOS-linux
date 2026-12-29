@@ -6,6 +6,11 @@ preview_urls = false
 
 # No secrets: the Worker holds no credentials and calls no other service. The only state is the KV namespace below.
 
+# Where people read a report: `<PUBLIC_LINK>/<id>`, a page of the site that asks this Worker for the text (DELOS-web, server/log.php). A deployment
+# without such a page leaves this out; its links then lead to the Worker itself.
+[vars]
+PUBLIC_LINK = "https://delos-stream.com/log"
+
 # The reports themselves (key "r:<id>", expire after 30 days) and the daily upload counter (key "cap:<date>").
 # Create the namespace once and paste its id here (README.md, "Deploy"). The id is not a secret.
 [[kv_namespaces]]

@@ -27,8 +27,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 /** Plays the portal over [game] in a dialog window of its own, then brings the new UI back and runs [end] (disconnect or quit). */
 fun StreamExit.play(game: DelosStreamActivity, quit: Boolean, end: Runnable) {
-    val title = game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME)
-    val pcName = game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: ""
+    val (title, pcName) = names(game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME), game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME),
+        game = (game.conn as? com.limelight.console.ConsoleConnection)?.leavingQuits == true)
     val label = label(game.resources, quit, title)
     val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
     // A console stream leaves in its side's theme as it arrived (StreamLoader)

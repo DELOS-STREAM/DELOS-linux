@@ -51,8 +51,6 @@ import com.limelight.shell.ui.contentArea
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.tpx
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /*
@@ -68,15 +66,6 @@ fun withoutPicture(config: PreferenceConfiguration) {
     config.upscalerEnabled = false
     config.frameGenMultiplier = 1
     config.ambient = AmbientSettings()
-}
-
-/**
- * The loader's wait, once the stream runs, for the first picture on the screen: at most [boundMs], so a decoder that never reports one
- * does not leave the tunnel up for ever. An input-only stream has none to wait for.
- */
-internal suspend fun awaitFirstPicture(inputOnly: Boolean, boundMs: Long, finishing: () -> Boolean, shown: () -> Boolean) {
-    if (inputOnly) return
-    withTimeoutOrNull(boundMs) { while (!finishing() && !shown()) delay(16) }
 }
 
 /** Where the message of an input-only stream may stand (stage px, pure). */

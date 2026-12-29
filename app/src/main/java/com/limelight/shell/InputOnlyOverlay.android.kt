@@ -18,6 +18,7 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Stage
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 
@@ -36,7 +37,7 @@ internal class InputOnlyOverlay(private val game: DelosStreamActivity) {
         added = true
         val prefs = ProfileStore.currentSettings(game)
         val appearance = AppearanceStore { prefs }.appearance.value
-        val colors = overVideoColors(appearance, systemAccentHue(game))
+        val colors = overVideoColors(appearance, systemAccentHue(game), game.intent.streamSide())
         controlsMoved()
         val view = ComposeView(game).apply {
             isFocusable = false

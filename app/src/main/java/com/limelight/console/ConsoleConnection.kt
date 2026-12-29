@@ -28,6 +28,9 @@ interface ConsoleConnection : StreamConnection {
     /** The name of the page that explains why the stream ended, for a console that has its own (XboxProblem); null: the general result. */
     val problem: String? get() = null
 
+    /** What Try again starts, when that is another than what this stream was started with; null: the same. */
+    val again: String? get() = null
+
     /** Whether leaving the stream quits the game (XBOX's cloud): there is no console that goes on, and none that [rest] could put to sleep. */
     val leavingQuits: Boolean get() = false
 
@@ -41,6 +44,9 @@ interface ConsoleConnection : StreamConnection {
     var parkOnStop: Boolean
         get() = false
         set(@Suppress("UNUSED_PARAMETER") value) {}
+
+    /** Whether this console's controller has a clickpad (a PlayStation's). */
+    val hasClickpad: Boolean get() = false
 
     /** Whether the microphone is on for this stream (the setting and the permission). */
     val microphoneAvailable: Boolean get() = false

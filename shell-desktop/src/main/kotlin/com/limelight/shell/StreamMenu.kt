@@ -305,6 +305,7 @@ class StreamMenu(private val game: StreamSession) {
             game.playStation?.tapButton(com.limelight.ps.PsButton.SHARE)
         }
         override fun pressXboxButton() { game.tapGuide() }
+        override val cloudHours get() = game.cloudHours
         override val leavingQuits get() = game.console?.leavingQuits == true
         override val microphoneAvailable get() = game.console?.microphoneAvailable == true
         override val microphoneMuted get() = game.console?.microphoneMuted != false

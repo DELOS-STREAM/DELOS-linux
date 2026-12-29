@@ -52,6 +52,16 @@ class AbStatsTest {
         assertFalse("an unknown 1 % low is left out", summary.contains("onePercentLowFps"))
     }
 
+    @Test fun aGameThatArrivesAtThirtyUnderSixtyIsNoStall() {
+        val lines = ArrayList<String>()
+        val recorder = AbRecorder(60.0, null) { lines += it }
+        recorder.streamRate(30.0)
+        repeat(5) { recorder.window(window(29, 1f, 8f), network, -1f, nowNanos = (it + 1) * second) }
+        recorder.window(window(14, 1f, 8f), network, -1f, nowNanos = 6 * second)
+        recorder.summary(drops = 0, nowNanos = 6 * second)
+        assertTrue(lines.last(), lines.last().contains(" stalls=1"))
+    }
+
     @Test fun theNetworkFiguresAreKeptWhenKnown() {
         val values = AbRecorder.values(window(60, null, null),
             AbRecorder.Network(receivedFps = null, lossPct = 0.5, rttMs = 4, rttVarMs = 1, hostMs = 2.5), 58f)

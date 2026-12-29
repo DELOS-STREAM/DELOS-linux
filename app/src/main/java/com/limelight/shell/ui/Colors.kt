@@ -49,7 +49,7 @@ data class DelosColors(
     val accentText: Color = accent,
     val accent2Text: Color = accent2,
     val accent3Text: Color = accent3,
-    /** A mark (a tick, a switch's knob) on an [accent2] fill or on the gradient from [fill] to it ([Legibility.markOn]). */
+    /** A mark (a tick, a switch's knob) on a [gradientEnd] fill or on the gradient from [fill] to it ([Legibility.markOn]). */
     val onAccent2: Color = onAccent,
     /** What sits on an [accent3] fill ([Legibility.inkOn]). */
     val onAccent3: Color = onAccent,
@@ -60,8 +60,10 @@ data class DelosColors(
     val fill: Color = accent,
     /** What sits on a [fill] ([Legibility.inkOn]). */
     val onFill: Color = onAccent,
+    /** The far end of a gradient that begins in the main colour ([accent] or [fill]): [accent2], except where the two would mix to grey (PlayStation). */
+    val gradientEnd: Color = accent2,
     /** The far end of a slider's fill, which begins in [fill]. */
-    val progress: Color = accent2,
+    val progress: Color = gradientEnd,
     /** The colours of states (online, fine, a warning, a problem) on this theme's own surfaces. */
     val status: StatusInks = StatusInks(),
     /** The edge of a control that is off, where its track is as light as the row under it; transparent: none. */
@@ -95,7 +97,7 @@ data class StatusInks(
  */
 fun DelosColors.legible(): DelosColors =
     copy(
-        onAccent = Legibility.inkOn(accent, onAccent, accentHue), onAccent2 = Legibility.markOn(listOf(fill, accent2), onAccent2, accentHue),
+        onAccent = Legibility.inkOn(accent, onAccent, accentHue), onAccent2 = Legibility.markOn(listOf(fill, gradientEnd), onAccent2, accentHue),
         onAccent3 = Legibility.inkOn(accent3, onAccent3, accentHue), onFill = Legibility.inkOn(fill, onFill, accentHue),
     ).readableOn(listOf(bg, bg2, surface.compositeOver(bg), surface2.compositeOver(bg), surface3.compositeOver(bg)))
 
@@ -259,7 +261,7 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
  * the app, so what lies on it cannot follow the app's light theme: dark text on it was lost over any picture (a player, 2026-12-24).
  * A console's stream wears its [side]'s theme. The one place that decides it: every host of such a layer takes its colours here.
  */
-fun overVideoColors(appearance: Appearance, systemHue: SystemHues?, side: PlatformSide = PlatformSide.PC): DelosColors =
+fun overVideoColors(appearance: Appearance, systemHue: SystemHues?, side: PlatformSide): DelosColors =
     side.videoColors(appearance, systemHue)
 
 /** These dark colours with text that also reads on [OVER_VIDEO_PLATE] of the background over a white picture ([legible]). */
@@ -292,7 +294,7 @@ fun animateDelosColors(target: DelosColors, animate: Boolean = true): DelosColor
         onAccent = anim(target.onAccent), glow = anim(target.glow), scrim = anim(target.scrim),
         accentText = anim(target.accentText), accent2Text = anim(target.accent2Text), accent3Text = anim(target.accent3Text),
         onAccent2 = anim(target.onAccent2), onAccent3 = anim(target.onAccent3),
-        fill = anim(target.fill), onFill = anim(target.onFill), progress = anim(target.progress), halo = anim(target.halo),
+        fill = anim(target.fill), onFill = anim(target.onFill), gradientEnd = anim(target.gradientEnd), progress = anim(target.progress), halo = anim(target.halo),
         offEdge = anim(target.offEdge), track = anim(target.track), restShadow = anim(target.restShadow),
         status = StatusInks(
             anim(target.status.online), anim(target.status.ok), anim(target.status.warn), anim(target.status.bad), anim(target.status.high), anim(target.status.over),

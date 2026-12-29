@@ -575,6 +575,22 @@ public class StreamDisplayPlannerTest {
         assertEquals(119f, on.surfaceFrameRate, 0f);
     }
 
+    /** Balanced with FPS limit asked a 60 Hz display with VRR for 59 while the console sent 60; no mode a console offers does. */
+    @Test
+    public void vrrAsksForTheRateAConsoleSendsInEveryModeAConsoleOffers() {
+        assertEquals(59f, plan(vrrInput(HZ60, Arrays.asList(HZ60), 60f, 60, CAP_FPS).vrr(true)).surfaceFrameRate, 0f);
+        for (String stored : com.limelight.ps.PsPrefs.INSTANCE.getFRAME_PACING()) {
+            int pacing = PreferenceConfiguration.parseFramePacing(stored);
+            for (float fps : new float[]{30f, 60f}) {
+                for (Mode mode : new Mode[]{HZ60, HZ120, ARR120}) {
+                    Plan on = plan(vrrInput(mode, Arrays.asList(mode), mode.refreshRate, fps, pacing).vrr(true));
+                    assertEquals(stored, fps, on.surfaceFrameRate, 0f);
+                    assertEquals(stored, pacing, on.framePacing);
+                }
+            }
+        }
+    }
+
     @Test
     public void vrrSurfaceFrameRateIsTheTrueFpsOnA120HzOnlyList() {
         List<Mode> only120 = Arrays.asList(ARR120);

@@ -138,7 +138,7 @@ internal fun interface XboxTransportFactory {
     fun open(request: XboxTransportRequest, media: XboxMedia?, events: (XboxEvent) -> Unit): XboxTransport?
 }
 
-/** The transport of this build; null where it has none. The debug build brings its own (NativeXboxTransport). */
+/** The transport of this build on this device; null where there is none, and then no XBOX side either. The debug build brings its own (NativeXboxTransport). */
 internal object XboxTransports {
     @Volatile var factory: XboxTransportFactory? = null
 }

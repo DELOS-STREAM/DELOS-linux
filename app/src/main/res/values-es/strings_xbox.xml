@@ -30,6 +30,7 @@
     <string name="xbox_plan_unknown">Suscripción aún sin comprobar</string>
     <string name="xbox_plan_unknown_note">Cuando se compruebe, verás aquí si puedes jugar desde la nube.</string>
     <string name="xbox_time">%1$d h %2$d min</string>
+    <string name="xbox_time_minutes">%1$d min</string>
     <string name="xbox_sign_in_title">Inicia sesión con tu cuenta de Microsoft</string>
     <string name="xbox_sign_in_note_console">Con la cuenta, DELOS encuentra tus consolas. Hace falta internet incluso si juegas en casa.</string>
     <string name="xbox_sign_in_note_cloud">Con la cuenta, DELOS reconoce tu suscripción y carga los juegos de la nube.</string>
@@ -108,6 +109,10 @@
     <string name="xbox_settings_resolution_auto">Automático</string>
     <string name="xbox_settings_bitrate_help">Los datos por segundo que la consola puede enviar como máximo. Más se ve más nítido; menos conviene a una red débil. La consola puede enviar menos de lo permitido.</string>
     <string name="xbox_settings_bitrate_note">En la nube, tu suscripción puede fijar un límite más bajo.</string>
+    <string name="xbox_settings_resolution_plan">En Cloud gaming, tu suscripción permite como máximo %1$dp; 1440p solo está con Ultimate. En tu propia consola la suscripción no influye.</string>
+    <string name="xbox_settings_resolution_best_plan">En Cloud gaming, tu suscripción permite hasta %1$dp. En tu propia consola no influye.</string>
+    <string name="xbox_settings_resolution_any_plan">En Cloud gaming, la mejor imagen depende de tu suscripción; 1440p solo está con Ultimate. En tu propia consola no influye.</string>
+    <string name="xbox_settings_bitrate_plan">En Cloud gaming, tu suscripción permite como máximo unos %1$d Mbps. En tu propia consola no influye.</string>
     <string name="xbox_settings_metered_bitrate_help">Lo máximo que usa un stream de XBOX en una red de uso medido (datos móviles, punto de acceso). Los valores más bajos gastan menos datos. 5 Mbps son unos 2,3 GB por hora.</string>
     <string name="xbox_settings_gyro_aim_help">Girar el dispositivo mueve el stick derecho, para apuntar en cualquier juego. Con LT: solo mientras mantienes LT.</string>
     <string name="xbox_settings_gyro_aim_lt">Con LT</string>
@@ -158,4 +163,5 @@
         <item>Pidiendo a las nubes que se aparten</item>
         <item>Enviando tu mando por correo aéreo</item>
     </string-array>
+    <string name="xbox_open_refused">La consola no abrió el juego. Puedes iniciarlo desde la propia consola.</string>
 </resources>

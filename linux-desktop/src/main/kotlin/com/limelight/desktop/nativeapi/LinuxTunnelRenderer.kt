@@ -15,11 +15,13 @@ import com.limelight.diag.DiagLog
 import com.limelight.shell.ui.HyperspaceConfig
 import com.limelight.shell.ui.HyperspaceTravel
 import com.limelight.shell.ui.LaunchTunnel
+import com.limelight.shell.ui.TunnelBudget
 import com.limelight.shell.ui.TunnelColours
 import com.limelight.shell.ui.TunnelFrame
 import com.limelight.shell.ui.TunnelHost
 import com.limelight.shell.ui.TunnelPicture
 import com.limelight.shell.ui.TunnelScenes
+import com.limelight.shell.ui.TunnelText
 import org.jetbrains.skia.BackendTexture
 import org.jetbrains.skia.Canvas as SkiaCanvas
 import org.jetbrains.skia.ColorType
@@ -51,25 +53,7 @@ internal class LinuxTunnelRenderer(
         fun set(name: String, x: Float, y: Float, z: Float) = LinuxGl.glUniform3f(place(name), x, y, z)
         fun set(name: String, x: Float, y: Float, z: Float, w: Float) = LinuxGl.glUniform4f(place(name), x, y, z, w)
         fun set(name: String, c: Color) = set(name, c.red, c.green, c.blue)
-        fun set(name: String, c: FloatArray) = set(name, c[0], c[1], c[2])
         fun texture(name: String, unit: Int) = LinuxGl.glUniform1i(place(name), unit)
-    }
-
-    /**
-     * The dust of a tunnel (TunnelRenderer.android.kt:122, the same numbers): how many particles, in how many streams (0: everywhere) of which
-     * [spread] and [helix] per depth, how far from the middle they fly ([from] to [to] of the wall), the shares of motes, glints, slivers and
-     * squares (the rest: fine points), and the mapping of `place()` they go through ([mode], [bend]).
-     */
-    private class Dust(val count: Int, val streams: Float, val spread: Float, val helix: Float, val from: Float, val to: Float,
-                       val mote: Float, val glint: Float, val sliver: Float, val square: Float, val mode: Float, val bend: Float = 0f)
-
-    private fun dust(tunnel: LaunchTunnel) = when (tunnel) {
-        LaunchTunnel.CLASSIC -> Dust(4250, 0f, .55f, 0f, .40f, .99f, .30f, .05f, .03f, 0f, 5f)
-        LaunchTunnel.GATES -> Dust(3750, 3f, .9f, .10f, .45f, 1.35f, .34f, .07f, .04f, 0f, 1f)
-        LaunchTunnel.HONEYCOMB -> Dust(3750, 0f, 1f, 0f, .45f, 1f, .34f, .05f, .06f, 0f, 0f, bend = .15f)
-        LaunchTunnel.COASTER -> Dust(4250, 0f, .6f, 0f, .20f, .85f, .28f, .05f, 0f, 0f, 4f)
-        LaunchTunnel.EQUALIZER -> Dust(3250, 0f, 1f, 0f, .30f, 1.15f, .22f, .04f, 0f, .34f, 3f)
-        LaunchTunnel.SPIRAL -> Dust(4250, 0f, 1f, 0f, .55f, 1f, .34f, .07f, .03f, 0f, 7f, bend = .17f)
     }
 
     /** All that every start shares in the GL context [handle]. */
@@ -111,6 +95,12 @@ internal class LinuxTunnelRenderer(
     /** A start's own picture: a texture a Skia image owns, and the framebuffer that draws into it. */
     private class Output(val handle: Long, val context: DirectContext, val texture: Int, val framebuffer: Int, val image: Image, val width: Int, val height: Int)
 
+    /** How many particles this computer keeps up with; kept while the app runs (TunnelRenderer.android.kt:170). */
+    private val budget = TunnelBudget()
+    private var lastDraw = 0L
+    /** Longer from one draw to the next: a frame was left out. No shorter than [SMOOTH_NS], so a fast display alone costs no particles. */
+    private val lateNs by lazy { max(SMOOTH_NS, 1_500_000_000L / WindowPacingMode.displayRefreshHz()) }
+
     private var world: World? = null
     private val outputs = HashSet<Output>()
     /** Framebuffers of the closed ones, deleted at the next draw in their context. */
@@ -145,10 +135,11 @@ internal class LinuxTunnelRenderer(
         val context = gpuContext() ?: return false
         val first = picture.resources == null
         val start = System.nanoTime()
+        judge(picture, frame, first, start)
         var image: Image? = null
         val drawn = guarded(context) {
             val output = output(context, picture, width, height)
-            passes(picture.tunnel, picture.colours, frame, output.framebuffer, width, height)
+            passes(picture, frame, output.framebuffer, width, height)
             image = output.image
         }
         if (!drawn) return false
@@ -157,7 +148,24 @@ internal class LinuxTunnelRenderer(
         return true
     }
 
+    /** Whether this computer keeps up (TunnelRenderer.android.kt:277). The window draws the tunnel in its own frames, so their distance tells. */
+    private fun judge(picture: TunnelPicture, frame: TunnelFrame, first: Boolean, now: Long) {
+        if (first) {
+            budget.begin()
+            lastDraw = 0L
+        }
+        val behind = lastDraw != 0L && now - lastDraw > lateNs
+        lastDraw = now
+        // A long wait flies at fewer pictures on purpose: they tell nothing
+        if (picture.waits) return
+        budget.frame(now, behind, frame.opening > 0f)
+        if (budget.calm) picture.calm = true
+        if (budget.held) picture.held = true
+    }
+
     override fun release(picture: TunnelPicture) {
+        if (picture.resources != null) DiagLog.i(TAG, "${picture.tunnel.name.lowercase()}: ended with " + // l10n-ignore
+            if (picture.calm) "the calm scene" else if (budget.count < TunnelScenes.DUST) "fewer particles, ${budget.count}" else "all particles") // l10n-ignore
         (picture.resources as Output?)?.let(::close)
         picture.resources = null
     }
@@ -216,9 +224,11 @@ internal class LinuxTunnelRenderer(
         if (outputs.isEmpty() && w.handle == NativeVideoFrames.currentGlContext()) gpuContext()?.let { context -> guarded(context) { w.shrink() } }
     }
 
-    /** The scene, then its picture and the dust into [target] (TunnelRenderer.android.kt:260). */
-    internal fun passes(tunnel: LaunchTunnel, colours: TunnelColours, frame: TunnelFrame, target: Int, width: Int, height: Int) {
-        val w = ready(tunnel)
+    /** The scene, then its picture and the dust into [target] (TunnelRenderer.android.kt:295). */
+    private fun passes(picture: TunnelPicture, frame: TunnelFrame, target: Int, width: Int, height: Int) {
+        val colours = picture.colours
+        val recipe = TunnelScenes.recipe(picture.tunnel)
+        val w = ready(picture.tunnel)
         // Skia's state that the passes must not inherit (LinuxDelosOutput.prepareState)
         for (capability in intArrayOf(LinuxGl.GL_SCISSOR_TEST, LinuxGl.GL_BLEND, LinuxGl.GL_STENCIL_TEST, LinuxGl.GL_DEPTH_TEST, LinuxGl.GL_CULL_FACE,
             LinuxGl.GL_FRAMEBUFFER_SRGB, LinuxGl.GL_DITHER)) LinuxGl.glDisable(capability)
@@ -231,17 +241,17 @@ internal class LinuxTunnelRenderer(
         w.size(sceneWidth, max(1, (sceneWidth.toFloat() * height / width).roundToInt()))
         LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, w.target)
         LinuxGl.glViewport(0, 0, w.width, w.height)
-        w.scene(tunnel).apply {
+        w.scene(picture.tunnel).apply {
             use()
             set("uResolution", w.width.toFloat(), w.height.toFloat())
             set("uTime", frame.time)
             set("uTravel", frame.travel)
             set("uProgress", frame.progress)
             set("uOpening", frame.opening)
-            set("uGround", colours.ground)
-            set("uAccent", colours.accentLight)
-            set("uBody", colours.bodyLight)
-            set("uDeep", colours.deepLight)
+            set("uPace", recipe.pace)
+            set("uGain", recipe.gain * colours.gain)
+            set("uCeiling", picture.ceiling)
+            text(frame.text)
             shades(colours)
         }
         LinuxGl.glDrawArrays(LinuxGl.GL_TRIANGLES, 0, 3)
@@ -261,28 +271,30 @@ internal class LinuxTunnelRenderer(
         }
         LinuxGl.glDrawArrays(LinuxGl.GL_TRIANGLES, 0, 3)
         if (frame.opening < 1f) {
-            val dust = dust(tunnel)
             w.dust.apply {
                 use()
                 texture("uScene", 0)
                 texture("uDepth", 1)
                 set("uSize", width.toFloat(), height.toFloat())
                 set("uTime", frame.time)
-                set("uTravel", frame.travel + HyperspaceTravel.exit(frame.progress, frame.opening))
+                set("uTravel", (frame.travel + HyperspaceTravel.exit(frame.progress, frame.opening)) * recipe.pace)
+                set("uPace", recipe.pace)
+                set("uGlint", colours.glints)
                 set("uProgress", frame.progress)
                 set("uOpening", frame.opening)
                 set("uPx", height / 1080f)
-                set("uStream", dust.streams, dust.spread, dust.helix, 0f)
-                set("uKinds", dust.mote, dust.glint, dust.sliver, dust.square)
-                set("uR", dust.from, dust.to, 1f)
-                set("uMode", dust.mode)
-                set("uK", dust.bend)
+                set("uStream", recipe.streams, recipe.spread, recipe.helix, 0f)
+                set("uKinds", TunnelScenes.MOTES, TunnelScenes.GLINTS, TunnelScenes.SLIVERS, 0f)
+                set("uR", recipe.from, recipe.to, 1f)
+                set("uMode", recipe.mode)
+                set("uK", recipe.bend)
+                text(frame.text)
                 shades(colours)
             }
             LinuxGl.glEnable(LinuxGl.GL_BLEND)
-            // Light alone: it adds up and covers nothing, also over the opening
-            LinuxGl.glBlendFunc(LinuxGl.GL_ONE, LinuxGl.GL_ONE)
-            LinuxGl.glDrawArraysInstanced(LinuxGl.GL_TRIANGLE_STRIP, 0, 4, dust.count)
+            // Light adds up and covers nothing, also over the opening (its alpha is 0); only a glint covers what lies under it
+            LinuxGl.glBlendFunc(LinuxGl.GL_ONE, LinuxGl.GL_ONE_MINUS_SRC_ALPHA)
+            LinuxGl.glDrawArraysInstanced(LinuxGl.GL_TRIANGLE_STRIP, 0, 4, budget.count)
             LinuxGl.glDisable(LinuxGl.GL_BLEND)
         }
         LinuxGl.glBindVertexArray(0)
@@ -290,16 +302,22 @@ internal class LinuxTunnelRenderer(
         check(error == LinuxGl.GL_NO_ERROR) { "GL $error" }
     }
 
+    private fun Program.text(place: TunnelText) = set("uText", place.x, place.y, place.halfWidth, place.halfHeight)
+
     private fun Program.shades(colours: TunnelColours) = colours.shades.run {
         set("P0", deep)
         set("P1", main)
         set("P2", accent)
         set("P3", third)
         set("PW", white)
+        set("PG", glint)
     }
 
     private companion object {
         const val TAG = "LaunchTunnel" // l10n-ignore
+
+        /** Frames no longer than this (40 a second) are smooth enough for every particle. */
+        const val SMOOTH_NS = 25_000_000L
 
         fun allocate(texture: Int, width: Int, height: Int, min: Int, mag: Int) {
             LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, texture)

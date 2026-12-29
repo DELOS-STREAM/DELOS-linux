@@ -43,6 +43,17 @@ class ReportUploaderTest {
         assertEquals(report, seen.text)
     }
 
+    @Test fun theSitesPageIsTheLinkOnlyWhenItIsThisReportsOwn() {
+        lateinit var base: String
+        var link = ""
+        val server = server { created(base, extra = ""","link":$link""") }
+        base = server.url
+        fun linkFor(answered: String): String { link = answered; return (uploader(server).upload(report) as ReportUpload.Uploaded).link }
+        assertEquals("https://delos-stream.com/log/$id", linkFor("\"https://delos-stream.com/log/$id\""))
+        listOf("\"https://evil.example/log/$id\"", "\"https://delos-stream.com/log/other0000000000000000a\"", "\"http://delos-stream.com/log/$id\"", "null", "[1]", "{}")
+            .forEach { assertEquals(it, "${server.url}/r/$id", linkFor(it)) }
+    }
+
     @Test fun anUnusualButValidAnswerIsAccepted() {
         lateinit var base: String
         val server = server { ServerAnswer(201, """{"id":"$id","url":"$base/r/$id","expires":"x","unknown":[1,2]}""") }

@@ -69,7 +69,14 @@ class XboxSoundTest {
     @Test fun anOutputThatWasNotThereIsTriedAgainAfterAWhile() {
         var time = 0L
         val busy = Renderer(result = -1)
-        val sound = XboxSound(busy, prefs, XboxLog { lines += it }, now = { time }) { error("not reached") }
+        val open = java.util.concurrent.atomic.AtomicInteger()
+        val sound = XboxSound(busy, prefs, XboxLog { lines += it }, now = { time }) {
+            open.incrementAndGet()
+            object : ConsoleAudioDecoder {
+                override fun decode(packet: ByteArray?, pcm: ShortArray, frameSize: Int) = frameSize
+                override fun close() { open.decrementAndGet() }
+            }
+        }
         fun offered(tries: Int) {
             repeat(5) { sound.offer(packet, it) }
             val until = System.nanoTime() + 20_000_000_000
@@ -79,9 +86,15 @@ class XboxSoundTest {
         offered(1)
         offered(1)
         assertEquals("not at every packet", 1, lines.size)
-        time = 3_000
-        offered(2)
-        assertEquals(2, lines.size)
+        for (tries in 2..10) { time += 3_000; offered(tries) }
+        assertEquals(10, lines.size)
+        time += 3_000
+        offered(10)
+        assertEquals("then not so often", 10, lines.size)
+        time += 30_000
+        offered(11)
+        assertEquals("but as long as the stream plays", 11, lines.size)
+        assertEquals("no decoder stays open", 0, open.get())
     }
 
     @Test fun aDeviceWithoutAnOutputOrAnUnreadablePacketOnlyLeavesTheSoundOut() {

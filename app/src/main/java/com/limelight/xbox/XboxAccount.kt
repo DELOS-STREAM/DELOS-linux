@@ -164,6 +164,8 @@ internal class XboxAccount(
 
     /** The XBOX side is on the screen: asks for the profile when the kept one, or the last try, is more than some minutes old. */
     fun sideShown() {
+        // Microsoft ended the sign-in in the cloud library or a stream: the side learns it now, as from its own calls
+        if (flow.value.signedIn == true && !tokens.signedIn) return refresh(all = false)
         if (keptProfile.let { it != null && wall() - it.at in 0 until PROFILE_FRESH_MS }) return
         if (profileTriedAt?.let { clock.now() - it < PROFILE_FRESH_MS } == true) return
         askProfile()
@@ -185,7 +187,7 @@ internal class XboxAccount(
             keptProfile = fresh
             val before = flow.value.profile
             // The same picture stays the same object: nothing to fade
-            val shown = if (before != null && old?.picture != null && fresh.picture.contentEquals(old.picture)) before.copy(gamertag = fresh.gamertag, gamerscore = fresh.gamerscore)
+            val shown = if (before != null && old?.picture != null && fresh.picture.contentEquals(old.picture)) before.copy(gamertag = fresh.gamertag, gamerscore = fresh.gamerscore, name = fresh.name)
                 else blocking { profiles.shown(fresh) }
             flow.update { it.copy(profile = shown) }
         } catch (e: XboxException) {
@@ -212,9 +214,10 @@ internal class XboxAccount(
     private suspend fun load(): XboxException? {
         flow.update { it.copy(loading = true, failure = null) }
         try {
-            val listed = blocking { api.consoles() }
-            // Whose consoles these are; when it cannot be learned now, the next list tells
+            // Whose consoles these are, before the list that may fail: those of the account before must not stay. What cannot be learned now, the next list tells
             try { blocking { tokens.learnAccount() } } catch (e: XboxException) { log.line("account: ${e.message}") }
+            kept.belongTo(store.account)
+            val listed = blocking { api.consoles() }
             kept.belongTo(store.account)
             kept.update(listed)
             flow.update { it.copy(loading = false, listed = listed, unreachable = emptySet()) }

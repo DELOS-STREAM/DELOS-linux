@@ -10,6 +10,8 @@ import com.limelight.nvstream.jni.MoonBridge
 internal class XboxVideo(private val renderer: VideoDecoderRenderer, private val framesPerSecond: () -> Int, private val log: XboxLog,
                          /** The decoder refused to start with a picture of this size: the most pixels one may have from now on, or null when the stream cannot go on. */
                          private val refused: (width: Int, height: Int) -> Long? = { _, _ -> null },
+                         /** The size and rate asked of the console now, null for its own choice. */
+                         private val wanted: () -> XboxWantedPicture? = { null },
                          private val started: (width: Int, height: Int) -> Unit) {
     private var width = 0
     private var height = 0
@@ -26,8 +28,20 @@ internal class XboxVideo(private val renderer: VideoDecoderRenderer, private val
     @Volatile var running = false
         private set
 
+    /** How many pictures came to the decoder, and whether one is still being taken by it; the pictures' thread writes, any reads. */
+    @Volatile var given = 0
+        private set
+    @Volatile var busy = false
+        private set
+
     /** False when the decoder needs a keyframe. Throws [XboxException] when it cannot be set up. */
     fun picture(frame: XboxVideoFrame): Boolean {
+        given++
+        busy = true
+        try { return decode(frame) } finally { busy = false }
+    }
+
+    private fun decode(frame: XboxVideoFrame): Boolean {
         val sps = frame.sps
         val pps = frame.pps
         val type = if (sps != null && pps != null) MoonBridge.FRAME_TYPE_IDR else MoonBridge.FRAME_TYPE_PFRAME
@@ -36,6 +50,8 @@ internal class XboxVideo(private val renderer: VideoDecoderRenderer, private val
             if (sps == null) return false
             log.line("video: ${frame.width} × ${frame.height}, setting up the decoder")
             renderer.setFrameTimesAreNanoTime()
+            renderer.followArrivalRate()
+            wanted().let { renderer.askedSize(it?.width ?: 0, it?.height ?: 0) }
             if (renderer.setup(MoonBridge.VIDEO_FORMAT_H264, frame.width, frame.height, framesPerSecond()) != 0) {
                 most = refused(frame.width, frame.height) ?: throw XboxException(XboxFailure.DECODER, STAGE)
                 return false

@@ -130,8 +130,8 @@ class VolumeHud(
         val state by volume.state.collectAsState()
         // Recomposes on a switch of the shell's side while the dial shows; the supplier says which palette applies
         ShellSide.active.collectAsState().value
-        // The chosen palette's dark theme (VolumeHud.android.kt:102)
-        val palette = remember(look) { overVideoColors(look, null) }
+        // The player's palette; a console's side brings its own colours (VolumeDial)
+        val palette = remember(look) { overVideoColors(look, null, PlatformSide.PC) }
         // The window's glass: VolumeDial's gradient, top-left to bottom-right (Android: the dialog window's GradientDrawable)
         var glass by remember(dial) { mutableStateOf(palette.inPalette(Color(GLASS_TOP)).toArgb() to palette.inPalette(Color(GLASS_BOTTOM)).toArgb()) }
         Stage(look.stageSize) {

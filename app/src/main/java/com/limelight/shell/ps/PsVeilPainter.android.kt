@@ -78,7 +78,7 @@ private class VeilShapes {
             stroke(i, w, h, t, -PsVeil.EDGE_HALF)
             drawPath(path, ends(Color.White, PsVeil.EDGE, w), style = Stroke(2f * PsVeil.EDGE_HALF))
             stroke(i, w, h, t, 0f)
-            drawPath(path, ends(PsVeil.line[i], PsVeil.LINE, w), style = Stroke(2f * PsVeil.LINE_HALF))
+            drawPath(path, ends(PsVeil.line[i], PsVeil.LINE[i], w), style = Stroke(2f * PsVeil.LINE_HALF[i]))
         }
     }
 

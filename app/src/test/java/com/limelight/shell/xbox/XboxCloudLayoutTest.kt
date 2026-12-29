@@ -1,8 +1,20 @@
 package com.limelight.shell.xbox
 
+import com.limelight.shell.ui.FIELD_HEIGHT
+import com.limelight.shell.ui.FIELD_LOOK
+import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.ScreenInsets
 import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.contentArea
+import java.awt.Font
+import java.awt.font.FontRenderContext
+import java.io.File
+import kotlin.math.max
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,7 +42,7 @@ class XboxCloudLayoutTest {
             val layout = XboxCloudLayout(stage, true, wish)
             assertTrue("$name: $wish gives ${layout.columns}", layout.columns in layout.choices && layout.columns in XboxCloudLayout.COLUMNS)
             assertEquals("$name fills its width", layout.width, layout.columns * layout.coverWidth + (layout.columns - 1) * layout.gapX, .01f)
-            assertTrue("$name: two focused neighbours do not touch", layout.gapX >= 2 * XboxCloudLayout.reach(layout.coverWidth))
+            assertTrue("$name: two focused neighbours do not touch", layout.gapX >= XboxCloudLayout.COVER.minGap(layout.coverWidth) - .5f)
             assertTrue("$name: a whole cover fits under the tabs", layout.pinnedY + layout.coverHeight <= layout.bottom)
         }
     }
@@ -38,14 +50,35 @@ class XboxCloudLayoutTest {
     @Test fun aPartOfTheFirstCoversShowsUnderTheBox() {
         for ((name, stage) in shapes) {
             val layout = XboxCloudLayout(stage, true)
-            assertTrue("$name shows ${layout.bottom - layout.gridY}", layout.bottom - layout.gridY >= 59f || name == "short")
+            val seen = layout.bottom - layout.gridY + layout.opening
+            assertTrue("$name shows $seen", seen >= 59f)
             assertTrue("$name: the tabs end above the hints", layout.tabsY + XboxCloudLayout.TABS_HEIGHT <= layout.bottom)
         }
     }
 
-    @Test fun withoutGamesPlayedLastTheTabsFollowTheStrip() {
+    @Test fun theMessageOfAnEmptyListHasRoomOnEveryShape() {
+        for ((name, base) in shapes) for (scale in listOf(1f, 1.2f, 1.3f)) {
+            val stage = base.copy(stageWidth = max(base.stageWidth / scale, 1080f), stageHeight = max(base.stageHeight / scale, 720f))
+            for (recent in listOf(true, false)) XboxCloudLayout.of(stage, recent, empty = true, columns = null).run {
+                // A line of the title (46), the note (31), the button (76) and the gaps between them (32); its focus reaches into the air to the hints
+                assertTrue("$name at $scale: ${bottom - gridY}", bottom - gridY >= 185f)
+            }
+            assertTrue("with games the row stays", XboxCloudLayout.of(stage, true, empty = false, columns = null).hasRecent)
+        }
+    }
+
+    @Test fun thePlayersLinesAreWholeWhereTheSmallestTextIsLarge() {
+        for ((name, base) in shapes) for (least in listOf(0f, 24f, 30f, 36f)) {
+            val stage = base.copy(minTextDp = least)
+            val layout = XboxCloudLayout(stage, true)
+            val lines = (stage.textPx(layout.stripTitle) + stage.textPx(layout.stripNote)) * 1.2f + XboxCloudLayout.STRIP_GAP
+            assertTrue("$name, $least: $lines in ${layout.stripHeight}", layout.stripHeight >= lines)
+        }
+    }
+
+    @Test fun withoutGamesPlayedLastTheTabsFollowThePlayer() {
         val layout = XboxCloudLayout(shapes.getValue("16:9"), false)
-        assertEquals(layout.top + layout.stripHeight + layout.gap, layout.tabsY, .01f)
+        assertEquals(layout.top + layout.stripHeight + layout.blockGap - XboxCloudLayout.TAB_INSET, layout.tabsY, .01f)
     }
 
     @Test fun thePageRestsWithTheFocusedRowClearOfTheFades() {
@@ -58,8 +91,12 @@ class XboxCloudLayoutTest {
                 y = layout.rest(row, y, count)
                 val at = layout.gridY + row * layout.pitch - y
                 assertTrue("$name $columns, row $row folded: $y", y == 0f || y >= layout.fold)
-                assertTrue("$name $columns, row $row starts at $at", at >= layout.pinnedY - 1f)
-                assertTrue("$name $columns, row $row ends at ${at + layout.coverHeight}", at + layout.coverHeight <= layout.bottom + 1f)
+                val ring = XboxCloudLayout.COVER.reach(layout.coverHeight)
+                val tabs = max(layout.top, layout.tabsY - y) + XboxCloudLayout.TABS_HEIGHT
+                assertTrue("$name $columns, row $row: its focus at ${at - ring} under tabs that end at $tabs", at - ring >= tabs + FocusSpacing.AIR - .5f)
+                val from = layout.pinnedY - ring
+                if (y > layout.fold && y < layout.end(count)) assertTrue("$name $columns, row $row: no fade dims its focus", at - ring >= from + layout.fadeTop - 1.5f && at + layout.coverHeight + ring <= layout.bottom - layout.fadeEnd + 1.5f)
+                assertTrue("$name $columns, row $row: its focus ends at ${at + layout.coverHeight + ring}", at + layout.coverHeight + ring <= layout.bottom + .5f)
             }
         }
     }
@@ -89,5 +126,90 @@ class XboxCloudLayoutTest {
             assertTrue("$name: $gap between cover and text", gap in 30f..90f)
             assertTrue("$name: ${fit.column} for the text", fit.column >= 560f)
         }
+    }
+
+    @Test fun theTabsGiveWayStepByStepAndNeverOverlapTheTools() {
+        fun fit(room: Float, badges: Float? = 100f, every: Boolean = true) = CloudTabsFit.of(room, listOf(150f, 100f, 200f), listOf(50f, 20f, 20f), chosen = 0, badges, every, words = 300f, tools = 150f)
+        // Tabs 450, counts 90 (the chosen one 50), least gap 16, tools 150
+        assertEquals(CloudTabsFit(badges = true, counts = true, words = true), fit(1106f))
+        assertEquals(CloudTabsFit(badges = false, counts = true, words = true), fit(1105f))
+        assertEquals(CloudTabsFit(badges = false, counts = false, words = true), fit(1005f))
+        assertEquals(CloudTabsFit(badges = false, counts = false, words = false), fit(965f))
+        assertEquals("a compact stage counts only the chosen one", CloudTabsFit(badges = false, counts = false, words = true), fit(2000f, badges = null, every = false))
+    }
+
+    /** L1, L2, L11 and L13 with the focus' extent, on every shape and at every interface size (a larger one is a smaller stage, never under 1080 × 720). */
+    @Test fun everyGapKeepsItsRulesMinimum() {
+        for ((name, base) in shapes) for (scale in listOf(1f, 1.2f, 1.3f)) for (recent in listOf(true, false)) {
+            val stage = base.copy(stageWidth = max(base.stageWidth / scale, 1080f), stageHeight = max(base.stageHeight / scale, 720f))
+            val at = "$name at $scale"
+            val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+            val layout = XboxCloudLayout(stage, recent)
+            assertEquals("$at: the covers are gone 56 above the hints", stage.stageHeight - ScreenInsets.footerContent(ScreenFooter.HINT_BAR, 0f) - 56f, layout.bottom, .01f)
+            assertTrue("$at: some covers show at the start", layout.bottom - layout.gridY + layout.opening >= 59f)
+            assertEquals("$at: 64 under the status bar", area.top, layout.top, 0f)
+            val cover = XboxCloudLayout.COVER.reach(layout.coverHeight)
+            assertTrue("$at: tabs to the focused row", layout.gridY - cover >= layout.tabsY + XboxCloudLayout.TABS_HEIGHT + FocusSpacing.AIR - .01f)
+            val tool = XboxCloudLayout.TOOL.reach(XboxCloudLayout.TABS_HEIGHT)
+            // Between the blocks' visible edges, with the focus of a card or a tool in between
+            val block = if (stage.shape == StageShape.COMPACT || layout.flat) 44f else 52f
+            val pill = layout.tabsY + XboxCloudLayout.TAB_INSET - layout.top
+            assertEquals("$at: the player to what follows", block, (if (recent) layout.rowY + layout.titleInset else pill) - layout.stripHeight, .01f)
+            if (recent) assertEquals("$at: the cards to the tabs", block, pill - layout.rowY - layout.rowHeight, .01f)
+            if (recent) assertTrue("$at: a focused tool to the cards and a focused card to the tabs", block - maxOf(tool, XboxCloudLayout.CARD.reach(layout.cardHeight)) >= FocusSpacing.AIR)
+            assertTrue("$at: a focused tool to the covers", layout.gridY - layout.tabsY - XboxCloudLayout.TABS_HEIGHT - tool >= FocusSpacing.AIR - .01f)
+            if (recent) {
+                val high = XboxCloudLayout.CARD.reach(layout.cardHeight)
+                assertTrue("$at: the title to the focused card", layout.cardY - high >= layout.titleHeight + FocusSpacing.AIR - .01f)
+                assertTrue("$at: a focused card to its neighbour", layout.cardGap >= XboxCloudLayout.CARD.minGap(layout.cardWidth) - .5f)
+            }
+            val found = XboxCloudLayout(stage, false, searching = true)
+            val field = FIELD_LOOK.reach(FIELD_HEIGHT)
+            assertTrue("$at: the field's focus under the status bar", found.fieldY - field >= area.top - .01f)
+            assertTrue("$at: the field to the results", found.gridY - maxOf(field, XboxCloudLayout.COVER.reach(found.coverHeight)) >= found.fieldY + FIELD_HEIGHT + FocusSpacing.AIR - .01f)
+        }
+    }
+
+    @Test fun aShortListNeverLeavesThePageHalfFolded() {
+        for ((name, stage) in shapes) for (count in 1..8) {
+            val layout = XboxCloudLayout(stage, true)
+            val y = layout.rest(0, 0f, count)
+            assertTrue("$name with $count games rests at $y", y == layout.opening || y == layout.fold)
+            assertEquals("$name: and can scroll there", max(y, layout.end(count)), layout.end(count), 0f)
+        }
+    }
+
+    /** The focused card says its game: with the app's own font, in the size the text has on the stage. */
+    @Test fun aCardShowsItsNameOrTwelveLettersOfIt() {
+        val file = listOf("src/main/res/font/figtree.ttf", "app/src/main/res/font/figtree.ttf", "../app/src/main/res/font/figtree.ttf").map(::File).first { it.exists() }
+        val font = Font.createFont(Font.TRUETYPE_FONT, file)
+        val context = FontRenderContext(null, true, true)
+        val names = listOf("Lucerna pod ledem", "Harbour of Paper Kings", "Hollow Crown Tactics", "Nightglass", "Blue Meridian", "WARHAMMER 40,000", "Поклик лісової", "Wuchang Memory")
+        for ((name, base) in shapes) for (scale in listOf(1f, 1.2f, 1.3f)) for (least in listOf(0f, StagePlanner.MAX_MIN_TEXT)) {
+            val stage = base.copy(stageWidth = max(base.stageWidth / scale, 1080f), stageHeight = max(base.stageHeight / scale, 720f), minTextDp = least)
+            val layout = XboxCloudLayout(stage, true)
+            // The variable font's file is its light cut: the semibold one runs up to a twelfth wider
+            val letters = font.deriveFont(stage.textPx(XboxCloudLayout.CARD_NAME) * 1.08f)
+            fun wide(text: String) = letters.getStringBounds(text, context).width
+            for (game in names) assertTrue("$name at $scale, text $least: $game on ${layout.cardWidth}",
+                minOf(wide(game), wide(game.take(12) + "…")) <= layout.cardWidth - 2 * FocusSpacing.AIR)
+            assertTrue("$name at $scale: at least 16:9", layout.cardWidth >= layout.cardHeight * 16f / 9f - 1f)
+        }
+    }
+
+    @Test fun everyOfferedNumberFillsItsRowWithCoversNotWithGaps() {
+        val offered = LinkedHashMap<String, IntRange>()
+        for ((name, base) in shapes) for (scale in listOf(1f, 1.2f, 1.3f)) {
+            val stage = base.copy(stageWidth = max(base.stageWidth / scale, 1080f), stageHeight = max(base.stageHeight / scale, 720f))
+            val usual = XboxCloudLayout(stage, true)
+            for (n in usual.choices) {
+                val layout = XboxCloudLayout(stage, true, n)
+                assertEquals(n, layout.columns)
+                assertTrue("$name at $scale, $n a row: ${layout.gapX} against ${usual.gapX}", layout.gapX <= XboxCloudLayout.WIDEST_GAP * usual.gapX + .01f)
+            }
+            for (kept in XboxCloudLayout.COLUMNS) assertEquals("$name at $scale: a kept $kept that is no longer offered", kept.coerceIn(usual.choices), XboxCloudLayout(stage, true, kept).columns)
+            if (scale == 1f) offered[name] = usual.choices
+        }
+        assertEquals("16:9 has no three", 4..6, offered["16:9"])
     }
 }

@@ -30,6 +30,7 @@
     <string name="xbox_plan_unknown">Předplatné zatím není ověřené</string>
     <string name="xbox_plan_unknown_note">Po ověření tu uvidíš, jestli můžeš hrát z cloudu.</string>
     <string name="xbox_time">%1$d h %2$d min</string>
+    <string name="xbox_time_minutes">%1$d min</string>
     <string name="xbox_sign_in_title">Přihlas se účtem Microsoft</string>
     <string name="xbox_sign_in_note_console">Podle účtu najde DELOS tvoje konzole. Internet je potřeba, i když hraješ doma.</string>
     <string name="xbox_sign_in_note_cloud">Podle účtu DELOS pozná předplatné a načte hry z cloudu.</string>
@@ -44,7 +45,7 @@
     <string name="xbox_code_scan">Naskenuj kód, nebo otevři %1$s</string>
     <string name="xbox_code_enter">Zadej tento kód</string>
     <string name="xbox_code_waiting">Čekám na potvrzení</string>
-    <string name="xbox_code_asking">Vyžaduji kód…</string>
+    <string name="xbox_code_asking">Žádám o kód…</string>
     <string name="xbox_code_valid">Platí ještě %1$s</string>
     <string name="xbox_code_new">Nový kód</string>
     <string name="xbox_code_new_toast">Tady je nový kód</string>
@@ -108,7 +109,11 @@
     <string name="xbox_settings_resolution_auto">Automaticky</string>
     <string name="xbox_settings_bitrate_help">Kolik dat za sekundu smí konzole nejvýš posílat. Vyšší hodnota znamená ostřejší obraz, nižší se hodí pro slabou síť. Konzole může posílat i méně, než povolíš.</string>
     <string name="xbox_settings_bitrate_note">V cloudu může mít tvoje předplatné nižší strop.</string>
-    <string name="xbox_settings_metered_bitrate_help">Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mb/s je asi 2,3 GB za hodinu.</string>
+    <string name="xbox_settings_resolution_plan">V Cloud gamingu ti předplatné dovolí nejvýš %1$dp, 1440p je jen s Ultimate. Na tvoji vlastní konzoli předplatné nemá vliv.</string>
+    <string name="xbox_settings_resolution_best_plan">V Cloud gamingu ti předplatné dovolí až %1$dp. Na tvoji vlastní konzoli nemá vliv.</string>
+    <string name="xbox_settings_resolution_any_plan">V Cloud gamingu záleží nejlepší obraz na předplatném, 1440p je jen s Ultimate. Na tvoji vlastní konzoli předplatné nemá vliv.</string>
+    <string name="xbox_settings_bitrate_plan">V Cloud gamingu ti předplatné dovolí nejvýš asi %1$d Mbps. Na tvoji vlastní konzoli nemá vliv.</string>
+    <string name="xbox_settings_metered_bitrate_help">Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
     <string name="xbox_settings_gyro_aim_help">Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při LT: jen když držíš LT.</string>
     <string name="xbox_settings_gyro_aim_lt">Při LT</string>
     <string name="xbox_settings_format">Formát obrazu</string>
@@ -158,4 +163,5 @@
         <item>Prosím mraky, ať se rozestoupí</item>
         <item>Posílám tvůj ovladač leteckou poštou</item>
     </string-array>
+    <string name="xbox_open_refused">Konzole hru neotevřela. Můžeš ji spustit přímo na ní.</string>
 </resources>

@@ -23,6 +23,8 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import com.limelight.shell.side.PlatformSide;
+import com.limelight.shell.side.PlatformSideKt;
 import com.limelight.utils.DelosToast;
 
 import androidx.annotation.NonNull;
@@ -130,7 +132,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        com.limelight.shell.DelosToastOverlay.attach(this);
+        com.limelight.shell.DelosToastOverlay.attach(this, streamSide());
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -358,6 +360,13 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         return DelosStreamActivity.instance != null;
     }
 
+    /** The platform of the stream this screen controls: the running one's, before it starts the one this screen launches. */
+    private PlatformSide streamSide() {
+        Intent stream = isGameInstanceAvailable() ? DelosStreamActivity.instance.getIntent()
+                : IntentCompat.getParcelableExtra(getIntent(), EXTRA_LAUNCH_INTENT, Intent.class);
+        return PlatformSideKt.streamSide(stream != null ? stream : getIntent());
+    }
+
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         if (DelosStreamActivity.instance != null) {
@@ -454,7 +463,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
     }
 
     private void initFullKeyboard(PreferenceConfiguration prefConfig) {
-        keyBoardLayoutController = new KeyBoardLayoutController(rootLayout, this, prefConfig);
+        keyBoardLayoutController = new KeyBoardLayoutController(rootLayout, this, streamSide(), prefConfig);
         keyBoardLayoutController.setViewCallbacks(this);
         keyBoardLayoutController.refreshLayout();
         keyBoardLayoutController.show();

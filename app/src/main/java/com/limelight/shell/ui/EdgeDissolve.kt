@@ -191,6 +191,13 @@ fun LazyListState.edgeShows(zone: Float = EdgeFadeShow.ZONE): EdgeShows {
     )
 }
 
+/** [EdgeShows] of what a page scrolls by its own count: raw px [back] to its start and [forward] to its end, over [zone] stage px. */
+@Composable
+fun edgeShows(back: () -> Float, forward: () -> Float, zone: Float = EdgeFadeShow.ZONE): EdgeShows {
+    val zonePx = zone * stageUnit()
+    return EdgeShows(rememberEdgeShow { EdgeFadeShow.strength(back(), zonePx) }, rememberEdgeShow { EdgeFadeShow.strength(forward(), zonePx) })
+}
+
 /**
  * One edge's strength following [target] (read from the scroll state): frame by frame while the scroll moves, so it is in step with the
  * glide; a jump ([EdgeFadeShow.jumps]: a programmatic jump, a wrap round the row) eases there over [EdgeFadeShow.JUMP_SPEC] instead,

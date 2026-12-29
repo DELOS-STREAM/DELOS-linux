@@ -465,6 +465,7 @@ class LinuxShell(
         feedback.holdOutput(false)
         InputDevice.removeListener(padListener)
         volumeHud.dismiss()
+        if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxCloudPictures.release()
     }
 
     /** ShellActivity.onDestroy: the window closes. */

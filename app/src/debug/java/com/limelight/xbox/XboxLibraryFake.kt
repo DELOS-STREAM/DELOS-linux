@@ -28,7 +28,7 @@ import java.time.LocalDate
  * - `no_plan`, `not_here`: the account may not play; `none`: it may, but has no game.
  * - `hours_low`, `hours_none`, `unlimited`, `no_hours`: the time left. `no_shelves`: the service gave no shelf and nothing was played.
  * - `ahead`, `ahead_paused`: covers of the catalogue on their way, or waiting for a network that is not metered; missing covers come after a moment.
- * - `wait_short`, `wait_long`: 4 and 12 minutes of wait for every game. `other_game`: another game of the account still runs; `other_unknown`: the
+ * - `wait_short`, `wait_long`: 4 and 12 minutes of wait for every game. `other_game`: another game of the account still runs; `other_several`: two of them; `same_game`: the first game itself, on another device; `signed_out`: the sign-in has expired; `other_unknown`: the
  *   same, and the service does not say which.
  * Ratings, time to beat and time played: every sixth game has no sure match, others only one value; the first eight of "recent" were played. `bare`: none.
  * - `no_pictures`: no picture ever comes. `bare`: full records with the name alone.
@@ -40,6 +40,7 @@ internal class XboxLibraryFake(context: Context, private val name: String?) : Xb
     private val drawn = HashSet<String>()
 
     override fun shown() = Unit
+    override fun glance() = Unit
     override fun refresh() { if (name == "failed" || name == "offline") state.update { it.copy(failure = null, checking = true) } }
     override fun visible(ids: List<String>) = Unit
 
@@ -66,6 +67,7 @@ internal class XboxLibraryFake(context: Context, private val name: String?) : Xb
             "covers" -> opening(CloudStep.COVERS, 41, 69)
             "opening" -> CloudLibrary(opening = CloudOpening(CloudStep.TITLES))
             "failed" -> CloudLibrary(failure = XboxFailure.NO_NETWORK)
+            "signed_out" -> CloudLibrary(failure = XboxFailure.SIGNED_OUT)
             "offline" -> full.copy(failure = XboxFailure.NO_NETWORK)
             "checking" -> full.copy(checking = true)
             "no_plan" -> CloudLibrary(CloudAccess.NO_PLAN)
@@ -113,7 +115,8 @@ internal class XboxLibraryFake(context: Context, private val name: String?) : Xb
     }
 
     override suspend fun facts(id: String): CloudFacts? {
-        delay(400)
+        // As in life: some time after the page is there
+        delay(1_500)
         val n = games.indexOfFirst { it.id == id }.takeIf { it >= 0 && name != "bare" && name != "offline" } ?: return null
         // As in life: some have no match, some only one of the three
         return when (n % 6) {
@@ -135,10 +138,11 @@ internal class XboxLibraryFake(context: Context, private val name: String?) : Xb
         return when (name) { "wait_short" -> 4; "wait_long" -> 12; "offline" -> null; else -> 0 }
     }
 
-    private var other = name == "other_game" || name == "other_unknown"
+    private var other = name == "other_game" || name == "other_unknown" || name == "other_several" || name == "same_game"
     override suspend fun running(): CloudRunning? {
         delay(300)
-        return if (other) CloudRunning(games[7].takeIf { name == "other_game" }) else null
+        if (name == "offline") return null
+        return if (other) CloudRunning(if (name == "other_game") games[7] else if (name == "same_game") games[0] else null, if (name == "other_several") 2 else 1) else CloudRunning(null, 0)
     }
     override suspend fun endRunning(): Boolean {
         delay(600)
@@ -181,7 +185,8 @@ internal class XboxLibraryFake(context: Context, private val name: String?) : Xb
             val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = if (light > .9f) Color.BLACK else Color.WHITE; textSize = 40f; typeface = Typeface.DEFAULT_BOLD }
             val name = NAMES.let { "${it[n % it.size]}${if (n >= it.size) " ${n / it.size + 1}" else ""}" }
             val block = StaticLayout.Builder.obtain(name, 0, name.length, text, width - 48).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
-            canvas.translate(24f, height * .62f)
+            // Clear of the "Game info" chip, as real artwork mostly is not: the chip has its own plate
+            canvas.translate(24f, height * .74f - block.height)
             block.draw(canvas)
         }
         file.parentFile?.mkdirs()

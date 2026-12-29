@@ -30,6 +30,7 @@
     <string name="xbox_plan_unknown">Підписку ще не перевірено</string>
     <string name="xbox_plan_unknown_note">Після перевірки тут буде видно, чи можна грати з хмари.</string>
     <string name="xbox_time">%1$d год %2$d хв</string>
+    <string name="xbox_time_minutes">%1$d хв</string>
     <string name="xbox_sign_in_title">Увійди через обліковий запис Microsoft</string>
     <string name="xbox_sign_in_note_console">За обліковим записом DELOS знаходить твої консолі. Інтернет потрібен, навіть якщо граєш удома.</string>
     <string name="xbox_sign_in_note_cloud">За обліковим записом DELOS розпізнає підписку й завантажує ігри з хмари.</string>
@@ -108,6 +109,10 @@
     <string name="xbox_settings_resolution_auto">Автоматично</string>
     <string name="xbox_settings_bitrate_help">Скільки даних за секунду консоль може надсилати щонайбільше. Більше значення дає чіткіше зображення, менше підходить для слабкої мережі. Консоль може надсилати менше, ніж дозволено.</string>
     <string name="xbox_settings_bitrate_note">У хмарі твоя підписка може мати нижчу межу.</string>
+    <string name="xbox_settings_resolution_plan">У Cloud gaming твоя підписка дає щонайбільше %1$dp, 1440p є лише з Ultimate. На твою власну консоль підписка не впливає.</string>
+    <string name="xbox_settings_resolution_best_plan">У Cloud gaming твоя підписка дає до %1$dp. На твою власну консоль вона не впливає.</string>
+    <string name="xbox_settings_resolution_any_plan">У Cloud gaming найкраще зображення залежить від підписки, 1440p є лише з Ultimate. На твою власну консоль вона не впливає.</string>
+    <string name="xbox_settings_bitrate_plan">У Cloud gaming твоя підписка дає щонайбільше приблизно %1$d Mbps. На твою власну консоль вона не впливає.</string>
     <string name="xbox_settings_metered_bitrate_help">Скільки щонайбільше використовує стрим з XBOX у лімітованій мережі (мобільні дані, точка доступу). Менші значення витрачають менше даних. 5 Мбіт/с — це близько 2,3 ГБ за годину.</string>
     <string name="xbox_settings_gyro_aim_help">Поворот пристрою рухає правий стік для прицілювання в будь-якій грі. З LT: лише поки тримаєте LT.</string>
     <string name="xbox_settings_gyro_aim_lt">З LT</string>
@@ -158,4 +163,5 @@
         <item>Прошу хмари розступитися</item>
         <item>Надсилаю твій контролер авіапоштою</item>
     </string-array>
+    <string name="xbox_open_refused">Консоль не відкрила гру. Її можна запустити на самій консолі.</string>
 </resources>

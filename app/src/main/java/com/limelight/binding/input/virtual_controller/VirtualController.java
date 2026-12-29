@@ -15,6 +15,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import com.limelight.shell.side.PlatformSide;
 import com.limelight.utils.DelosToast;
 
 import com.limelight.LimeLog;
@@ -89,16 +90,12 @@ public class VirtualController implements OnScreenControls {
 
     private final VibrationEffect defaultVibrationEffect;
 
-    public VirtualController(final ControllerHandler controllerHandler, FrameLayout layout, final Context context) {
-        this(controllerHandler, layout, context, false);
-    }
-
-    /** [playStation]: a PlayStation stream's controls (the DualSense's names and glyphs, the PS button and a real touchpad). */
-    public VirtualController(final ControllerHandler controllerHandler, FrameLayout layout, final Context context, boolean playStation) {
+    /** {@code side}: the stream's platform, whose main colour a pressed control takes; a PlayStation stream's controls differ (the DualSense's names and glyphs, the PS button and a real touchpad). */
+    public VirtualController(final ControllerHandler controllerHandler, FrameLayout layout, final Context context, PlatformSide side) {
         this.controllerHandler = controllerHandler;
         this.frame_layout = layout;
         this.context = context;
-        this.playStation = playStation;
+        this.playStation = side == PlatformSide.PLAYSTATION;
         this.handler = new Handler(Looper.getMainLooper());
         DisplayMetrics screen = context.getResources().getDisplayMetrics();
         this.panelWidth = screen.widthPixels;
@@ -111,8 +108,7 @@ public class VirtualController implements OnScreenControls {
                 handler.post(relayoutRunnable);
             }
         });
-        // Delos: the profile's main color for pressed controls
-        OscStyle.refresh(context);
+        OscStyle.refresh(context, side);
 
         this.vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -16,6 +16,7 @@ import android.widget.FrameLayout;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.limelight.shell.side.PlatformSide;
 import com.limelight.R;
 import com.limelight.shadows.ShadowMoonBridge;
 import com.limelight.shell.settings.ProfileLayouts;
@@ -58,7 +59,7 @@ public class VirtualControllerFrameTest {
         assertEquals(METRICS_WIDTH, context.getResources().getDisplayMetrics().widthPixels);
         // The preview builds the controls before its frame is laid out, the stream may too: the frame's size takes over
         FrameLayout frame = new FrameLayout(context);
-        VirtualController controller = new VirtualController(null, frame, context);
+        VirtualController controller = new VirtualController(null, frame, context, PlatformSide.PC);
         controller.refreshLayout();
         layOut(frame, ODIN_WIDTH, ODIN_HEIGHT);
 
@@ -74,7 +75,7 @@ public class VirtualControllerFrameTest {
     @Test
     public void frameThatLeavesOutTheNavigationBarCentresOnWhatIsLeft() {
         FrameLayout frame = new FrameLayout(context);
-        VirtualController controller = new VirtualController(null, frame, context);
+        VirtualController controller = new VirtualController(null, frame, context, PlatformSide.PC);
         controller.refreshLayout();
         layOut(frame, METRICS_WIDTH, ODIN_HEIGHT);
 
@@ -87,7 +88,7 @@ public class VirtualControllerFrameTest {
         int inset = 111;
         FrameLayout frame = new FrameLayout(context);
         frame.setPadding(inset, 0, 0, 0);
-        VirtualController controller = new VirtualController(null, frame, context);
+        VirtualController controller = new VirtualController(null, frame, context, PlatformSide.PC);
         controller.refreshLayout();
         layOut(frame, ODIN_WIDTH, ODIN_HEIGHT);
 
@@ -210,7 +211,7 @@ public class VirtualControllerFrameTest {
         assertEquals(ODIN_HEIGHT - 55, root.getHeight());
 
         assertEquals(ODIN_WIDTH, root.getWidth());
-        VirtualController controller = new VirtualController(null, root, activity);
+        VirtualController controller = new VirtualController(null, root, activity, PlatformSide.PC);
         controller.refreshLayout();
         controller.show();
         shadowOf(Looper.getMainLooper()).idle();
@@ -234,7 +235,7 @@ public class VirtualControllerFrameTest {
     public void removedControlsLeaveTheStreamAndDoNotComeBackWithANewSize() {
         FrameLayout frame = new FrameLayout(context);
         layOut(frame, ODIN_WIDTH, ODIN_HEIGHT);
-        VirtualController controller = new VirtualController(null, frame, context);
+        VirtualController controller = new VirtualController(null, frame, context, PlatformSide.PC);
         controller.refreshLayout();
         controller.show();
         assertTrue(frame.getChildCount() > 0);
@@ -253,7 +254,7 @@ public class VirtualControllerFrameTest {
     private VirtualController laidOutController(int width, int height) {
         FrameLayout frame = new FrameLayout(context);
         layOut(frame, width, height);
-        VirtualController controller = new VirtualController(null, frame, context);
+        VirtualController controller = new VirtualController(null, frame, context, PlatformSide.PC);
         controller.refreshLayout();
         return controller;
     }

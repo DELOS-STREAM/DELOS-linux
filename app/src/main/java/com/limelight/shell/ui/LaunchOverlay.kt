@@ -6,10 +6,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -52,6 +54,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -101,14 +104,23 @@ object LaunchHandoff {
     @Volatile var travel: Float = 0f
     @Volatile var speedProgress: Float = 0f
 
+    /** Where the tunnel stepped back behind the information last; the stream window goes on from there. */
+    @Volatile internal var text: TunnelText? = null
+
     /** The tunnel of this start, chosen once by whoever shows it first; the stream window goes on in the same one. */
     @Volatile var tunnel: LaunchTunnel? = null
+
+    /** This start shows the calm scene in the tunnel's place: the device cannot hold one. */
+    @Volatile var calm: Boolean = false
+
+    /** How many starts in a row before this one had to give up their tunnel; below 0 until a tunnel's scene asked. */
+    @Volatile internal var slowStarts: Int = -1
 
     /** The tunnel of the start under way, drawn now if there is none yet. */
     @Synchronized fun tunnel(context: com.limelight.shell.platform.Context): LaunchTunnel = tunnel ?: LaunchTunnels.take(context).also { tunnel = it }
 
     /** A new start begins: it gets a tunnel of its own. */
-    @Synchronized fun drawTunnel(context: com.limelight.shell.platform.Context): LaunchTunnel { tunnel = null; return tunnel(context) }
+    @Synchronized fun drawTunnel(context: com.limelight.shell.platform.Context): LaunchTunnel { tunnel = null; calm = false; slowStarts = -1; return tunnel(context) }
 
     /** A console's start begins: the stream window shows its loader alone, so nothing of a launch before it (one cancelled halfway) may be left. */
     fun startAlone(context: com.limelight.shell.platform.Context) {
@@ -142,7 +154,10 @@ object LaunchHandoff {
         progress = 0f
         travel = 0f
         speedProgress = 0f
+        text = null
         tunnel = null
+        calm = false
+        slowStarts = -1
         startedAt = 0L
         line = null
         lineAt = 0L
@@ -174,6 +189,9 @@ data class LaunchCard(
     val side: PlatformSide = PlatformSide.PC,
 )
 
+/** Of the opening, where the stream's picture is first seen: a tunnel ends in the dark before it; every other scene gives way from the start. */
+internal fun launchPictureFrom(tunnel: Boolean): Float = if (tunnel && !LaunchHandoff.calm && supportsHyperspaceTunnel()) HyperspaceConfig.OPENS_AT else 0f
+
 /** One information layout above either the native tunnel, reduced-motion scene, or legacy renderer. */
 @Composable
 fun LaunchScene(
@@ -196,6 +214,8 @@ fun LaunchScene(
     }
     // The scene is the blur source of the Cancel pill's glass
     val scene = remember { HazeState() }
+    // Where the information stands; read by the tunnel's frames, so nothing recomposes for it
+    val place = remember(card.id) { arrayOfNulls<TunnelText>(1) }
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(scene)) {
             when {
@@ -206,12 +226,12 @@ fun LaunchScene(
                 supportsHyperspaceTunnel() -> {
                     val context = com.limelight.shell.platform.LocalContext.current
                     val which = remember(card.id) { LaunchHandoff.tunnel(context) }
-                    LaunchTunnelScene(which, progress, opening, clock, tunnel, calm, Modifier.fillMaxSize())
+                    LaunchTunnelScene(which, progress, opening, clock, tunnel, calm, Modifier.fillMaxSize(), ink = colors.text2, text = { place[0] })
                 }
                 else -> LegacyLaunchScene(card, tunnel, progress, opening, clock)
             }
         }
-        LaunchInformation(card, stage, progress, opening, Modifier.align(Alignment.BottomCenter))
+        LaunchInformation(card, stage, progress, opening, Modifier.align(Alignment.BottomCenter)) { block, scene -> place[0] = TunnelText.of(block, scene.width.toFloat(), scene.height.toFloat()) }
         if (onCancel != null) {
             // A persistent pill while a finger, a mouse or a keyboard is the input (a controller has B), not a tap-to-reveal one: the
             // loader lasts seconds on a LAN, so revealing Cancel with a first tap would need two taps and the loader would be gone. Same
@@ -266,14 +286,16 @@ fun Modifier.consumeAllTouches(): Modifier = pointerInput(Unit) {
 }
 
 @Composable
-private fun LaunchInformation(card: LaunchCard, stage: String?, progress: () -> Float, opening: () -> Float, modifier: Modifier) {
+private fun LaunchInformation(card: LaunchCard, stage: String?, progress: () -> Float, opening: () -> Float, modifier: Modifier, onPlaced: (Rect, IntSize) -> Unit) {
     val colors = LocalDelosColors.current
-    val track = remember(colors) { Brush.horizontalGradient(listOf(colors.accent2, colors.accent)) }
+    val track = remember(colors) { Brush.horizontalGradient(listOf(colors.gradientEnd, colors.accent)) }
     // Clear of the cutouts and, on a compact stage, of the edges by Compact.MARGIN (docs/DESIGN_SYSTEM.md L2)
     val metrics = LocalStage.current
     val side = maxOf(metrics.safe.left, metrics.safe.right) + if (metrics.compact) Compact.MARGIN else 0f
     Column(
-        modifier.width(minOf(1000f, metrics.stageWidth - 2f * side).px).padding(bottom = (100f + metrics.safe.bottom).px)
+        // As wide as its widest line: the tunnel steps back behind that, not behind the room it could take
+        modifier.widthIn(max = minOf(1000f, metrics.stageWidth - 2f * side).px).padding(bottom = (100f + metrics.safe.bottom).px)
+            .onGloballyPositioned { block -> block.parentLayoutCoordinates?.let { onPlaced(it.localBoundingBoxOf(block), it.size) } }
             .graphicsLayer { alpha = HyperspaceTimeline.infoAlpha(opening()) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

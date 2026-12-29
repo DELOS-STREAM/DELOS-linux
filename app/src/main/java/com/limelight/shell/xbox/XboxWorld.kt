@@ -16,18 +16,25 @@ import com.limelight.xbox.SystemXboxClock
 import com.limelight.xbox.XboxAccount
 import com.limelight.xbox.XboxAccountState
 import com.limelight.xbox.XboxConsole
+import com.limelight.xbox.XboxConsoleGames
 import com.limelight.xbox.XboxConsoleStore
+import com.limelight.xbox.XboxFailure
 import com.limelight.xbox.XboxKept
+import com.limelight.xbox.XboxLeftSessions
 import com.limelight.xbox.XboxLibrary
 import com.limelight.xbox.XboxService
+import com.limelight.xbox.XboxServers
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** The cloud's hours of this month, in minutes. */
 @Immutable
@@ -49,7 +56,15 @@ internal data class XboxPlayer(
     /** False only after the service answered that the account has no Game Pass; null: not known (still asked, no connection, a failed query). */
     val subscribed: Boolean? = null,
     val playtime: XboxPlaytime? = null,
+    /** His real name, where he gave one. */
+    val name: String? = null,
 ) {
+    /** What he is called first: his name, or the gamertag alone. */
+    val title: String? get() = name ?: gamertag
+
+    /** The gamertag under his name; null where it already stands first. */
+    val tag: String? get() = gamertag.takeIf { name != null }
+
     val pass: XboxPass get() = when (subscribed) {
         true -> XboxPass.ACTIVE
         false -> XboxPass.NONE
@@ -65,7 +80,7 @@ internal enum class XboxPass(val title: Int, val note: Int) {
 }
 
 /** The account's player; the plan and the hours come with the cloud's calls, until then the subscription is not known. */
-internal fun XboxAccountState.player() = XboxPlayer(profile?.gamertag, profile?.picture, profile?.gamerscore)
+internal fun XboxAccountState.player() = XboxPlayer(profile?.gamertag, profile?.picture, profile?.gamerscore, name = profile?.name)
 
 /** This player with what the cloud's library knows of his plan; what it does not know stays as it is. */
 internal fun XboxPlayer.with(library: CloudLibrary) = copy(
@@ -90,6 +105,8 @@ internal interface XboxSource {
     fun refresh(all: Boolean = true)
     /** The side is on the screen: the time to ask for what only it shows. */
     fun shown() = Unit
+    /** A start did not reach the console [id]: it is not on after all. */
+    fun unreached(id: String) = Unit
     /** Signs out; the returned function takes it back. */
     fun signOut(): () -> Unit
     fun add(console: XboxConsole)
@@ -102,11 +119,16 @@ private class LiveXbox(context: Context) : XboxSource {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val service = XboxService.get(context)
     private val store = XboxConsoleStore(context)
-    private val owner = XboxAccount(scope, service.http, SystemXboxClock, service.store, store, service.profiles, service.profileStore, service.log, forgetMore = { service.library.forget() }, makeTokens = { service.tokens }).also { it.open() }
+    private val owner = XboxAccount(scope, service.http, SystemXboxClock, service.store, store, service.profiles, service.profileStore, service.log, forgetMore = { service.library.forget(); service.consoleGames.forget(); service.servers.leave() }, makeTokens = { service.tokens }).also { it.open() }
 
     init {
         // What the last run of the app did not finish fetching for the cloud goes on
-        if (XBOX_CLOUD_SUPPORTED) service.library.resume()
+        if (XBOX_CLOUD_SUPPORTED) {
+            service.library.resume()
+            scope.launch {
+                service.library.state.distinctUntilChangedBy { it.games }.collect { XboxCloudState.prepare(context, service.library, Locale.getDefault()) }
+            }
+        }
     }
 
     override val account get() = owner.state
@@ -119,7 +141,11 @@ private class LiveXbox(context: Context) : XboxSource {
     override fun signIn() = owner.signIn()
     override fun cancelSignIn() = owner.cancelSignIn()
     override fun refresh(all: Boolean) = owner.refresh(all)
-    override fun shown() = owner.sideShown()
+    override fun shown() {
+        owner.sideShown()
+        XboxLeftSessions.endAtStart(service)
+    }
+    override fun unreached(id: String) = owner.startFailed(id, XboxFailure.CONSOLE_OFFLINE)
     override fun signOut() = owner.signOut()
     override fun add(console: XboxConsole) = store.add(console)
     override fun remove(id: String) = store.remove(id)
@@ -137,6 +163,18 @@ internal object XboxWorld {
     /** The account's cloud library; null where this app has none. */
     fun library(context: Context): XboxLibrary? =
         if (preview != null) previewLibrary ?: XboxDebug.demoLibrary?.invoke(context.applicationContext)?.also { previewLibrary = it } else if (XBOX_CLOUD_SUPPORTED) XboxService.get(context).library else null
+
+    /** Debug builds: what the invented consoles have installed. */
+    var previewGames: XboxConsoleGames? by mutableStateOf(null)
+
+    /** What is installed on the account's consoles; null where this app does not know. */
+    fun consoleGames(context: Context): XboxConsoleGames? = if (preview != null) previewGames else if (XBOX_SUPPORTED) XboxService.get(context).consoleGames else null
+
+    /** Debug builds: the invented servers of the screen previews and the demo. */
+    var previewServers: XboxServers? by mutableStateOf(null)
+
+    /** The cloud's servers to choose from; null where this app has none. */
+    fun servers(context: Context): XboxServers? = if (!XBOX_CLOUD_SUPPORTED) null else if (preview != null) previewServers else XboxService.get(context).servers
 
     fun source(context: Context): XboxSource = preview ?: live ?: LiveXbox(context.applicationContext).also { live = it }
 }

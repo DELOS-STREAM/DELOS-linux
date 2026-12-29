@@ -18,6 +18,11 @@ class PlaytimeTracker(private val clock: () -> Long, private val sink: Sink) {
     private var suspended = false
     private var mark = 0L
 
+    private var written = 0L
+
+    /** All the time since [begin], what is not flushed yet included; it stays after [end]. */
+    @get:Synchronized val total: Long get() = written + if (running) (clock() - mark).coerceAtLeast(0) else 0
+
     /** Whether time is counting now. */
     @get:Synchronized val running: Boolean get() = key != null && connected && !suspended
 
@@ -25,6 +30,7 @@ class PlaytimeTracker(private val clock: () -> Long, private val sink: Sink) {
     @Synchronized fun begin(key: PlaytimeKey) {
         end()
         this.key = key
+        written = 0
         connected = false
         suspended = false
     }
@@ -42,6 +48,7 @@ class PlaytimeTracker(private val clock: () -> Long, private val sink: Sink) {
         val now = clock()
         val delta = (now - mark).coerceAtLeast(0)
         mark = now
+        written += delta
         if (delta > 0) sink.add(current, delta)
     }
 

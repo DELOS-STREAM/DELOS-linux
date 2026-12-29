@@ -75,6 +75,6 @@ internal fun PublishCompanionOverlays(
 
 /** A start that failed is a problem (its text is the failure's), every other result is a stream that ended. */
 private fun flowResult(result: StreamResult, onRetry: () -> Unit, onBack: () -> Unit): CompanionPage {
-    val data = FlowResult(result.kind, result.title, result.sentence, result.details, side = result.side)
+    val data = FlowResult(result.kind, result.title, result.sentence, result.details, side = result.side, cloud = result.product != null)
     return if (result.kind == StreamResultKind.FAILED_TO_START) ProblemPage(data, onRetry, onBack) else ResultPage(data, onRetry, onBack)
 }

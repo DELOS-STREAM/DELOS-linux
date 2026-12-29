@@ -33,6 +33,8 @@ public class AndroidAudioRenderer implements AudioRenderer {
     private AudioTrack track;
     private final VolumeController volume;
     private volatile float lastGain = Float.NaN;
+    /** Delos: silent behind a start's loader, rising with its opening ({@link LaunchSound}); on the samples, so for every output alike. */
+    private final LaunchFade launchFade = new LaunchFade();
 
     private final boolean lowLatencyAudio;
     private long aaudio;
@@ -362,6 +364,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
             AudioBackendChoice.Step step = AudioBackendChoice.aaudioWrite(forceAudioTrack, pendingAudioMs.getAsInt(), () -> {
                 int lowest = takeLowestAAudio(aaudio);
                 short[] played = catchUp.play(audioData, lowest * 1000f / aaudioRate, lowest == 0, SystemClock.uptimeMillis());
+                launchFade.apply(played, aaudioConfiguration.channelCount, aaudioRate, System.nanoTime());
                 return writeAAudio(aaudio, played, volume.getGain());
             });
             if (step != AudioBackendChoice.Step.FALL_BACK) return;
@@ -379,6 +382,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
             int underruns = track.getUnderrunCount();
             short[] played = catchUp.play(audioData, pending, underruns != trackUnderruns, SystemClock.uptimeMillis());
             trackUnderruns = underruns;
+            launchFade.apply(played, track.getChannelCount(), trackSampleRate, System.nanoTime());
             float gain = volume.getGain();
             if (gain != lastGain) {
                 track.setVolume(Math.min(1f, gain));

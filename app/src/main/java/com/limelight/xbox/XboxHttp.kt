@@ -55,23 +55,27 @@ internal class OkXboxHttp(private val client: OkHttpClient = xboxClient) : XboxH
         val call = Request.Builder().url(request.url).method(request.method, body).apply { request.headers.forEach { (k, v) -> header(k, v) } }.build()
         val limited = if (request.limitMs == client.callTimeoutMillis.toLong()) client
             else client.newBuilder().callTimeout(request.limitMs, TimeUnit.MILLISECONDS).readTimeout(request.limitMs, TimeUnit.MILLISECONDS).build()
-        val answer = CompletableFuture<HttpsAnswer>()
-        val running = limited.newCall(call)
-        running.enqueue(object : Callback {
-            override fun onResponse(call: Call, response: Response) {
-                try { answer.complete(response.use { HttpsAnswer(it.code, it.body.string()) }) } catch (e: IOException) { answer.completeExceptionally(e) }
-            }
-            override fun onFailure(call: Call, e: IOException) { answer.completeExceptionally(e) }
-        })
-        try {
-            return answer.get()
-        } catch (_: InterruptedException) {
-            running.cancel()
-            Thread.currentThread().interrupt()
-            throw InterruptedIOException("interrupted")
-        } catch (e: ExecutionException) {
-            throw e.cause as? IOException ?: IOException(e)
+        return limited.newCall(call).answer { HttpsAnswer(it.code, it.body.string()) }
+    }
+}
+
+/** Runs this call and [read]s its answer. Blocking; an interrupt ends it at once. [IOException] without an answer, or what [read] throws. */
+internal fun <T> Call.answer(read: (Response) -> T): T {
+    val answer = CompletableFuture<T>()
+    enqueue(object : Callback {
+        override fun onResponse(call: Call, response: Response) {
+            try { answer.complete(response.use(read)) } catch (e: Exception) { answer.completeExceptionally(e) }
         }
+        override fun onFailure(call: Call, e: IOException) { answer.completeExceptionally(e) }
+    })
+    try {
+        return answer.get()
+    } catch (_: InterruptedException) {
+        cancel()
+        Thread.currentThread().interrupt()
+        throw InterruptedIOException("interrupted")
+    } catch (e: ExecutionException) {
+        throw e.cause as? IOException ?: IOException(e)
     }
 }
 

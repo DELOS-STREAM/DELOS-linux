@@ -30,14 +30,18 @@ import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.limelight.BuildConfig
+import com.limelight.shell.ui.EffectPace
 import com.limelight.shell.ui.THEME_FADE
 import com.limelight.shell.ui.hsl
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -74,14 +78,13 @@ fun PlayStationBackground(dark: Boolean, reducedMotion: Boolean, modifier: Modif
     val moves = !still && (dark || !reducedMotion)
     if (moves) LaunchedEffect(Unit) {
         var last = 0L
-        var drawn = 0L
         while (true) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0.0 else min((now - last) / 1e9, .1)
                 last = now
                 clock[0] += dt * speed
                 // 30 Hz is enough for the slow dust and halves its cost (owner, 2026-11-24: PC <-> PS still jerked a little)
-                if (now - drawn >= 31_000_000L) { drawn = now; tick++ }
+                if (EffectPace.slow.draws(now, last)) tick++
             }
         }
     }
@@ -178,9 +181,11 @@ private val NAVY_TOP = lit(hsl(222f, 82f, 7f))
 private val NAVY_BOTTOM = lit(hsl(226f, 88f, 3f))
 private val GLOW_BLUE = lit(hsl(214f, 100f, 50f), .24f)
 private val GLOW_CYAN = lit(hsl(192f, 90f, 55f), .16f)
-// The lines' colour as the prototype shows them (the line over its own glow, toned): a light teal blue, the second greener
-private val RIBBON_LINE = arrayOf(lit(hsl(196f, 85f, 64f), .62f), lit(hsl(186f, 80f, 60f), .62f))
-private val RIBBON_GLOW = arrayOf(lit(hsl(196f, 85f, 60f), .1f), lit(hsl(186f, 80f, 58f), .1f))
+// The first line's colour as the prototype shows it (the line over its own glow, toned): a light teal blue
+private val RIBBON_LINE = lit(hsl(196f, 85f, 64f), .62f)
+// The second line is gold (prototype `ps-zlata-1`): it covers what is under it, for gold added to the blue turns white
+private val RIBBON_GOLD = Color(.97f, .77f, .38f, .85f)
+private val RIBBON_GLOW = arrayOf(lit(hsl(196f, 85f, 60f), .1f), lit(Color(1f, .68f, .3f), .12f))
 
 /** Adds one frame's drawing time to [cost] (sum, worst, frames, last log; ns) and logs the minute's figures when it is over. */
 private fun logCost(cost: LongArray, dust: PsDust, began: Long, ended: Long) {
@@ -203,7 +208,10 @@ private fun DrawScope.drawGlow(w: Float, h: Float, t: Float) {
     drawRect(Brush.radialGradient(0f to GLOW_CYAN, 1f to GLOW_CYAN.copy(alpha = 0f), center = b, radius = w * .42f), size = Size(w, h), blendMode = BlendMode.Plus)
 }
 
-/** Two thin lines of light that sweep across the screen in long waves (owner, 2026-11-23: the lines only, no wide blue band). */
+/** The height of line [i] at [x]. */
+private fun ribbon(x: Float, y0: Float, sp: Float, t: Float, i: Int) = y0 + sin(x * .0052f + t * sp + i * 2.1f) * 52f + sin(x * .011f - t * sp * 1.4f) * 16f
+
+/** Two thin lines of light that sweep across the screen in long waves (owner, 2026-11-23: no wide blue band), a blue one and a gold one over a wide soft light. */
 private fun DrawScope.drawRibbons(w: Float, h: Float, t: Float, path: Path) {
     for (i in 0 until 2) {
         val y0 = h * (.58f + i * .16f)
@@ -212,14 +220,53 @@ private fun DrawScope.drawRibbons(w: Float, h: Float, t: Float, path: Path) {
         var x = -40f
         path.moveTo(x, y0)
         while (x <= w + 40f) {
-            path.lineTo(x, y0 + sin(x * .0052f + t * sp + i * 2.1f) * 52f + sin(x * .011f - t * sp * 1.4f) * 16f)
+            path.lineTo(x, ribbon(x, y0, sp, t, i))
             x += 16f
         }
         val glow = RIBBON_GLOW[i]
         drawPath(path, Brush.horizontalGradient(0f to glow.copy(alpha = 0f), .5f to glow, 1f to glow.copy(alpha = 0f), startX = 0f, endX = w),
             style = Stroke(7f), blendMode = BlendMode.Plus)
-        val line = RIBBON_LINE[i]
-        drawPath(path, Brush.horizontalGradient(0f to line.copy(alpha = 0f), .5f to line, 1f to line.copy(alpha = 0f), startX = 0f, endX = w),
+        if (i == 0) drawPath(path, Brush.horizontalGradient(0f to RIBBON_LINE.copy(alpha = 0f), .5f to RIBBON_LINE, 1f to RIBBON_LINE.copy(alpha = 0f), startX = 0f, endX = w),
             style = Stroke(1.4f), blendMode = BlendMode.Plus)
+        else {
+            drawPath(path, Brush.horizontalGradient(0f to RIBBON_GOLD.copy(alpha = 0f), .435f to RIBBON_GOLD, .565f to RIBBON_GOLD, 1f to RIBBON_GOLD.copy(alpha = 0f), startX = 0f, endX = w),
+                style = Stroke(1.6f))
+            drawIntoCanvas { PsGoldLight.draw(it, w) { x -> ribbon(x, y0, sp, t, i) } }
+        }
+    }
+}
+
+/**
+ * The wide soft gold light along the second line (prototype `ps-zlata-1`): one texture of its fall across the line, drawn as sheared strips
+ * in one vertex draw, stronger towards the middle of the screen.
+ */
+private object PsGoldLight {
+    /** How far it reaches over and under the line, and a strip's width, units: narrow enough that two neighbours differ by one step of colour at most. */
+    private const val UP = 24f
+    private const val DOWN = 300f
+    private const val STEP = 8f
+    private const val STRENGTH = .34f
+    private const val TEXTURE = 512
+    private val COLOUR = lit(Color(.97f, .7f, .3f))
+    private val renderer = PsDustRenderer(1f, 1f)
+    private val fall = ByteArray(TEXTURE * TEXTURE) { at ->
+        val s = (at / TEXTURE + .5f) / TEXTURE * (UP + DOWN) - UP
+        // To exactly nothing at the lower edge
+        val light = if (s > 0f) exp(-s / 70f) - exp(-DOWN / 70f) * s / DOWN else exp(-s * s / 60f)
+        (light.coerceIn(0f, 1f) * 255f).roundToInt().toByte()
+    }.let { psDustSprite(TEXTURE, it) }
+
+    inline fun draw(canvas: androidx.compose.ui.graphics.Canvas, w: Float, line: (Float) -> Float) {
+        var x = 0f
+        var y = line(0f)
+        while (x < w) {
+            val next = x + STEP
+            val nextY = line(next)
+            val light = STRENGTH * (1f - abs((x + next) / w - 1f)).coerceAtLeast(0f)
+            renderer.band(fall, x, y, next, nextY, UP, DOWN, Color(COLOUR.red * light, COLOUR.green * light, COLOUR.blue * light).toArgb())
+            x = next
+            y = nextY
+        }
+        renderer.finish(canvas, add = true)
     }
 }

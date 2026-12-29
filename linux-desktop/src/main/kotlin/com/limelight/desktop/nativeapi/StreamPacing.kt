@@ -18,6 +18,10 @@ import kotlin.concurrent.withLock
 internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     private val lock = ReentrantLock()
     private val arrived = lock.newCondition()
+    /** The rate a console's pictures really arrive at ([com.limelight.binding.video.ConsoleRate]), null: the configured one. */
+    @Volatile var arrivalFps: (() -> Int?)? = null
+    private var pacedFps = 0
+    private var displayHz = 0
     private var refreshPacing: RefreshFramePacing? = null
     private var nanoPacing: NanoFramePacing? = null
     @Volatile private var phaseLock: LinuxPhaseLock? = null
@@ -33,6 +37,8 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     /** The mode the stream runs with, before its first picture; [slots] pictures can be held at once (two are being drawn or shown). */
     fun configure(mode: WindowPacingMode, refreshHz: Int, fps: Int, slots: Int) = lock.withLock {
         if (mode == WindowPacingMode.LATENCY) return@withLock
+        pacedFps = fps
+        displayHz = refreshHz
         val now = System.nanoTime()
         val period = 1_000_000_000L / refreshHz
         when (mode) {
@@ -43,6 +49,15 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
             }
         }
         queue = PacedFrameQueue(slots - 2)
+    }
+
+    /** Balanced's cadence and Fast V-Sync's clock follow the arriving rate (MediaCodecDecoderRenderer.java: streamRate). */
+    private fun followArrival() {
+        val fps = arrivalFps?.invoke() ?: return
+        if (fps == pacedFps || fps <= 0) return
+        pacedFps = fps
+        refreshPacing?.frameIntervalNs = 1_000_000_000L / fps
+        if (nanoPacing != null) nanoPacing = NanoFramePacing(fps, displayHz)
     }
 
     /** A paced mode: pictures wait in a queue for their refresh, and the decoder writes only into slots none of them holds. */
@@ -67,6 +82,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
         if (queue != null && slot != null) {
             val phase = phaseLock
             phase?.onDecoded(now)
+            followArrival()
             val target = when {
                 phase != null -> 0L
                 refreshPacing != null -> checkNotNull(refreshPacing).target(now)

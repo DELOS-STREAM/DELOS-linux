@@ -116,7 +116,8 @@ sealed interface RowValue {
         val zones: List<SliderZone> = emptyList(),
         val onChange: (Int) -> Unit) : RowValue
 
-    data class Text(val text: String, val onClick: () -> Unit) : RowValue
+    /** [reading]: a number that may still be measured, after the text. */
+    data class Text(val text: String, val reading: Reading? = null, val onClick: () -> Unit) : RowValue
 
     /** Opens something (a screen, a dialog). */
     data class Action(val onClick: () -> Unit) : RowValue
@@ -837,6 +838,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
         is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, { if (calm) arrowColor.value else staticArrows })
         is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
             MarqueeText(value.text.ifEmpty { stringResource(R.string.row_not_set) }, style = text, active = focused, modifier = Modifier.widthIn(max = (if (tight) 180 else 220).px))
+            value.reading?.let { ReadingView(it, text) }
             Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, { if (calm) arrowColor.value else staticArrows })
         }
         is RowValue.Info -> if (value.progress == null) BasicText(value.text, style = text) else {

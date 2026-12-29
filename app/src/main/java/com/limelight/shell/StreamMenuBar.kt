@@ -254,6 +254,8 @@ internal fun StreamMenuDock(
     modifier: Modifier = Modifier,
     /** The tile the stream menu's tour explains now ([StreamMenuTour]): lifted above its hint's scrim. */
     hintItem: BarItem? = null,
+    /** The cloud's hours left over the name ([StreamMenuHost.cloudHours]). */
+    hours: com.limelight.xbox.XboxHours? = null,
 ) {
     val k = stageScale()
     val g = LocalDockGeometry.current
@@ -263,7 +265,7 @@ internal fun StreamMenuDock(
             .graphicsLayer { translationY = dockShift() * k },
     ) {
         DockHead(
-            title, enter, exit, Modifier.offset(g.tilesLeft.px, 0.px), maxTitleWidth = minOf(L.TITLE_MAX_WIDTH, g.width - 2f * g.tilesLeft),
+            title, hours, enter, exit, Modifier.offset(g.tilesLeft.px, 0.px), maxTitleWidth = minOf(L.TITLE_MAX_WIDTH, g.width - 2f * g.tilesLeft),
             hidden = headHidden, onWidth = onHeadWidth,
         )
         val tiles: @Composable () -> Unit = {
@@ -365,10 +367,10 @@ private fun DockScroller(scroll: ScrollState, edge: Int, onOutsideTap: () -> Uni
  * picture they had nothing dark behind them. An oval in the gradient's colour, even under the text and gone well outside it; over a dark
  * picture it is not seen. A plain gradient: no blur, so a TV draws it too.
  */
-private fun DrawScope.drawHeadShade(k: Float) {
-    val rx = size.width / 2f + L.HEAD_SHADE_X * k
-    val ry = size.height / 2f + L.HEAD_SHADE_Y * k
-    scale(rx / ry, 1f, center) { drawCircle(Brush.radialGradient(*HeadShade, center = center, radius = ry), ry, center) }
+internal fun DrawScope.drawHeadShade(k: Float, beside: Float = L.HEAD_SHADE_X, above: Float = L.HEAD_SHADE_Y, strength: Float = 1f) {
+    val rx = size.width / 2f + beside * k
+    val ry = size.height / 2f + above * k
+    scale(rx / ry, 1f, center) { drawCircle(Brush.radialGradient(*HeadShade, center = center, radius = ry), ry, center, alpha = strength) }
 }
 
 /** A bell curve, so the shade has no edge to see. */
@@ -383,7 +385,7 @@ private val HeadShade = Array(13) { i ->
  * [hidden] fades them out; [onWidth] reports their width in stage pixels.
  */
 @Composable
-private fun DockHead(title: String, enter: () -> Float, exit: () -> Float, modifier: Modifier, maxTitleWidth: Float, hidden: Boolean, onWidth: (Float) -> Unit) {
+private fun DockHead(title: String, hours: com.limelight.xbox.XboxHours?, enter: () -> Float, exit: () -> Float, modifier: Modifier, maxTitleWidth: Float, hidden: Boolean, onWidth: (Float) -> Unit) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
     val k = stageScale()
@@ -405,14 +407,17 @@ private fun DockHead(title: String, enter: () -> Float, exit: () -> Float, modif
             .drawBehind { drawHeadShade(k) },
         verticalArrangement = Arrangement.spacedBy(L.HEAD_GAP.px),
     ) {
-        MarqueeText(
-            title,
-            style = TextStyle(
-                color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.TITLE_SIZE.fixedTpx,
-                lineHeight = L.TITLE_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, letterSpacing = (-.005f).em, shadow = shadow,
-            ),
-            modifier = Modifier.widthIn(max = maxTitleWidth.px),
-        )
+        Column {
+            if (com.limelight.shell.xbox.XBOX_BUILT && hours != null) com.limelight.shell.xbox.StreamHours(hours, shadow)
+            MarqueeText(
+                title,
+                style = TextStyle(
+                    color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.TITLE_SIZE.fixedTpx,
+                    lineHeight = L.TITLE_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, letterSpacing = (-.005f).em, shadow = shadow,
+                ),
+                modifier = Modifier.widthIn(max = maxTitleWidth.px),
+            )
+        }
         // Written for a controller, shown for the input in use (a finger: only Select with the tap symbol)
         val select = stringResource(R.string.stream_menu_hint_select)
         val back = stringResource(R.string.stream_menu_hint_back)

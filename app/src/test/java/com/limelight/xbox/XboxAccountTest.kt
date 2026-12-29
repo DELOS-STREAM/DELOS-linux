@@ -208,6 +208,53 @@ class XboxAccountTest {
         assertTrue(kept.consoles.value.isEmpty())
     }
 
+    @Test fun theConsolesOfTheAccountBeforeGoAlsoWhenTheFirstListFails() {
+        val account = signedIn()
+        kept.add(status(account).listed!!.single())
+        fun live(xid: String) = FakeService.ok(json("Token" to Secrets.XSTS, "DisplayClaims" to json("xui" to listOf(json("uhs" to Secrets.HASH, "gtg" to Secrets.GAMERTAG, "xid" to xid)))))
+        service.override = { r, _ -> if (r.step in setOf("user token", "web token", "streaming token")) live(Secrets.USER_ID) else null }
+        account.signIn()
+        service.override = { r, _ -> if (r.step in setOf("user token", "web token", "streaming token")) live("2533274899999999") else if (r.step == "console list") throw java.io.IOException("offline") else null }
+        account.signIn()
+        assertEquals("the list did fail", XboxFailure.NO_NETWORK, account.state.value.failure)
+        assertTrue(kept.consoles.value.isEmpty())
+    }
+
+    /** Microsoft ends the sign-in in the cloud library or a stream, with the same tokens: the start side must not go on as signed in. */
+    @Test fun aSignInThatEndedElsewhereEndsHereWhenTheSideShows() {
+        store.refreshToken = Secrets.REFRESH
+        val tokens = XboxTokens(service, clock, store, XboxLog {})
+        val account = XboxAccount(scope, service, clock, store, kept, profiles(service), profileStore, XboxLog { lines += it }, Dispatchers.Unconfined, { wall }) { tokens }.also { it.open() }
+        service.override = { r, _ -> if (r.step == "token renewal") FakeService.error(400, "invalid_grant") else null }
+        clock.sleep(5 * 60 * 60_000L)
+        org.junit.Assert.assertThrows(XboxException::class.java) { tokens.web() }
+        assertEquals("nobody told it yet", true, account.state.value.signedIn)
+        account.sideShown()
+        assertEquals(false to XboxFailure.SIGNED_OUT, account.state.value.run { signedIn to failure })
+        assertNull(account.state.value.profile)
+    }
+
+    /** The app may be closed right after: nothing of the sign-in stays while a login still waits, and its late answer brings nothing back. */
+    @Test fun aSignOutDuringALoginIsDoneAtOnce() {
+        store.refreshToken = Secrets.REFRESH
+        val tokens = XboxTokens(service, clock, store, XboxLog {})
+        var during: String? = "not asked"
+        service.override = { r, _ ->
+            if (r.step == "token renewal") {
+                val out = kotlin.concurrent.thread { tokens.signOut() }
+                val until = System.nanoTime() + 5_000_000_000
+                while (store.refreshToken != null && System.nanoTime() < until) Thread.sleep(2)
+                during = store.refreshToken
+                assertTrue("the rest waits for the login", out.isAlive)
+            }
+            null
+        }
+        assertEquals(XboxFailure.SIGNED_OUT, org.junit.Assert.assertThrows(XboxException::class.java) { tokens.web() }.failure)
+        assertNull(during)
+        assertNull(store.refreshToken)
+        assertFalse(tokens.signedIn)
+    }
+
     @Test fun aSignInWithoutARefreshTokenDoesNotGoOnAsTheAccountBefore() {
         store.refreshToken = "of the account before"
         val tokens = XboxTokens(service, clock, store, XboxLog {})
@@ -345,6 +392,34 @@ class XboxAccountTest {
         assertNull(profileStore.kept?.picture)
         assertEquals(48250, status(account).profile?.gamerscore)
         assertTrue(pictures.isEmpty())
+    }
+
+    @Test fun theRealNameStandsBesideTheGamertagOnlyWhereItIsAnotherOne() {
+        fun nameOf(display: String?, own: () -> HttpsAnswer = { FakeService.ownName(null) }): String? {
+            profileStore.kept = null
+            service.requests.clear()
+            service.override = { r, _ -> if (r.step == "profile") FakeService.profile(name = display) else if (r.step == "profile name") own() else null }
+            return signedIn().also { it.sideShown() }.let { status(it).profile!! }.also { assertEquals(Secrets.GAMERTAG to 48250, it.gamertag to it.gamerscore) }.name
+        }
+        assertEquals(Secrets.REAL_NAME, nameOf(Secrets.REAL_NAME))
+        assertEquals("nothing more is asked for", 0, service.count("profile name"))
+        assertNull(nameOf(null))
+        assertNull("the gamertag again is no name", nameOf(" ${Secrets.GAMERTAG.lowercase()} "))
+        assertEquals("his privacy shows others the gamertag, his own name comes alone", Secrets.REAL_NAME, nameOf(Secrets.GAMERTAG) { FakeService.ownName(Secrets.REAL_NAME) })
+        assertNull(nameOf(Secrets.GAMERTAG) { FakeService.ownName(Secrets.GAMERTAG) })
+        for (refused in listOf<() -> HttpsAnswer>({ HttpsAnswer(400, "") }, { HttpsAnswer(403, "") }, { HttpsAnswer(200, "?") }, { throw IOException("offline") }))
+            assertNull("a refusal costs nothing else", nameOf(Secrets.GAMERTAG, refused))
+        for (name in listOf("Žofie Říhová", "山田 花子", "Олена Шевченко", "김민지")) assertEquals(name, nameOf(name))
+        assertEquals("one line", "Quiet Owner", nameOf(" Quiet\n\u200EOwner\t"))
+        assertEquals(XboxProfiles.LONGEST_NAME, nameOf("Long ".repeat(400))!!.length.let { if (it == XboxProfiles.LONGEST_NAME - 1) it + 1 else it })
+    }
+
+    @Test fun aNameThatIsNotAnsweredStaysWithItsGamertag() {
+        service.override = { r, _ -> if (r.step == "profile") FakeService.profile(name = null) else if (r.step == "profile name") HttpsAnswer(500, "") else null }
+        for ((gamertag, name) in listOf(Secrets.GAMERTAG to Secrets.REAL_NAME, "Somebody else" to null)) {
+            profileStore.kept = XboxKeptProfile(gamertag, 1, 0, null, name = Secrets.REAL_NAME)
+            assertEquals(name, signedIn().also { it.sideShown() }.let { status(it).profile!!.name })
+        }
     }
 
     @Test fun withoutAnAnswerTheOldProfileStaysAndIsAskedForAgain() {

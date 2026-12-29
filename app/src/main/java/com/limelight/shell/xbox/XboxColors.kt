@@ -6,9 +6,9 @@ import com.limelight.shell.ui.TunnelColours
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.legible
 
-/** The launch tunnel in the greens of the side's wave ([XboxWave]) and its white lines (owner, 2026-12-28; prototype `build/loader-proto`). */
+/** The launch tunnel in the greens of the side's wave ([XboxWave]) and its white lines (owner, 2026-12-28; prototype `build/tunely-1`). */
 internal val XBOX_TUNNEL = TunnelColours(
-    ground = Color(0xFF050805), deep = Color(0xFF4F9A12), body = Color(0xFF1C9A1C), accent = Color(0xFF8CC00A), line = Color.White, deepGain = .9f, lineGain = 1.5f,
+    ground = Color(0xFF050805), body = Color(0xFF1C9A1C), accent = Color(0xFF8CC00A), calm = Color(0xFF4F9A12), gain = 1.12f,
     shades = TunnelColours.Shades(deep = Color(0xFF0A4F0A), main = Color(0xFF1A9A1A), accent = Color(0xFFA6DC12), third = Color(0xFF5DB015), white = Color(.95f, 1f, .88f)),
 )
 

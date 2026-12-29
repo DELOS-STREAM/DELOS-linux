@@ -81,6 +81,8 @@ gradients, clips, big pictures and work done on every focus move are for the rev
 | 25 | A held direction steps every 150 ms (`HoldPace.STEP_MS`; owner, 2026-12-24), not at the system's 50 ms: twenty covers a second are more than anybody reads and more than a TV lays out. Single presses are never dropped; a held Left or Right on a slider keeps the system's pace, as does the cursor of a text field. | everywhere |
 | 26 | While a direction is held (`HoldPace.holding`), nothing is looked up, decoded, blurred or laid out for the games passed: Home shows quiet bars (`heldBlocks`) in place of the logo, the info row, the description and the ratings, and the released game enters. What waits for a rested focus asks `holding`, never a time: a wait shorter than the pace runs out at every step. | everywhere |
 | 27 | A settings list lays out its rows over several frames (`stagedRows`): down to the focused one first, one more a frame until the screen is full, the rest after the screen has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. | TV (facts: everywhere) |
+| 28 | What is soft, slow and as large as the screen shares one clock of about 30 frames a second while the interface rests (`EffectPace.slow`, `slowAtRest`): the PlayStation's dust, XBOX's wave, the change of the game over the wave, and on those two sides the charging battery. Each alone at 60 had the whole page and every glass on it drawn twice as often. The PC's side stays at 60: its own background draws at that. While the interface moves they take their own steps again: with shared ones the GPU's clock fell between them and a fast scroll lost frames. | everywhere |
+| 29 | A page with much on it composes its parts in a frame each at its first opening (`CloudDashboard`, `PARTS`), in the order in which they enter. | everywhere |
 
 Two rules apply everywhere: a blurred shadow is blurred once per shape, size and shadow and only tinted while drawing (`GlowMasks` in
 `ui/Focus.kt`; DELOS for Linux's shadow painter blurred the focused cover's glow again, in software, on every draw, a sixth of its UI
@@ -143,6 +145,9 @@ the list of every setting (7 ms a move on the Odin).
   <package>`. Uncompiled, a move's first frame composed for 25–28 ms; compiled, for 8–12 ms. A packaged baseline profile was tried
   and not kept: ProfileInstaller only writes it, the compilation waits for the same maintenance, and the profile did not match the
   shrunk code.
+- **`adb install` hides the compiled state**: it installs incrementally, onto a file system that keeps no compiled code. `cmd package compile` then
+  says "Success" and the app still runs uncompiled (`dumpsys package <package> | grep status=` says `run-from-apk`). Install with
+  `adb install --no-incremental`; the status is `verify` as after an update, and `speed-profile` once compiled from a used app's profile.
 - **Composition on screen**: `dumpsys SurfaceFlinger` shows the shell's layer composed by the display hardware (`DEVICE`), which
   scales 1920×1080 to the 4K panel; the GPU time in the frame stats is the app's own.
 - **Input**: drive scenarios with key events only. A tap switches the shell to pointer input, after which D-pad keys move nothing
@@ -194,6 +199,40 @@ the contour shader renders once at 1920×1080). Tried and not kept: hardware-bit
 | the released build's frame and Apple TV's margins: held / moves / fast presses | not measured | **1.3 %** / 4.4 % / 7.7 % |
 
 A key is held for real with `uinput` (a virtual remote): `input keyevent` never repeats.
+
+The cloud library on an AYN Odin (120 Hz, bench build, not compiled, the charging display held still; frame time by `gfxinfo`, 12 steps 0.12 s
+apart; edge dissolve on in "after" alone, one run each):
+
+| Scenario | Before | After |
+|---|---|---|
+| at rest, 10 s: frames, GPU work | 630, 135 MHz | **314, 81 MHz** |
+| at rest after the walk: GPU work | 78 MHz | **52 MHz** |
+| down fast, second pass: p95, over 17 / 33 ms | 21 ms, 45 / 0 | 20 ms, 39 / 0 |
+| up fast: p95, over 17 / 33 ms | 22 ms, 45 / 3 | **18 ms, 29 / 0** |
+| right in a row: p95, over 17 ms | 18 ms, 40 | 16 ms, 20 |
+| memory after the walk (PSS) | 468 MB | **306 MB** |
+
+Both ran uncompiled, below what a player has. The later page (head without boxes, covers a row as one zooming sheet) installed as an update
+installs it, used once and compiled (`speed-profile`), two runs each, p95 / frames over 33 ms:
+
+| Scenario | Edge dissolve on | off |
+|---|---|---|
+| down fast, first pass | 18, 18 ms / 2, 0 | 17, 16 ms / 0, 0 |
+| down fast, second pass | 17, 17 ms / 0, 0 | 15, 16 ms / 0, 0 |
+| up fast, four passes | 17 ms / 0 | 17 to 18 ms / 0 |
+| L2 / R2, 6 to 4 a row and back, at the top / deep | 16 / 17 ms, 0 | 15 / 15 ms, 0 |
+| opening | 19, 19 ms / 4, 5 | 24, 22 ms / 2, 3 |
+| game info, opening | 18, 17 ms / 5, 5 | 21, 18 ms / 3, 4 |
+
+With the library's own background (the start tab's wave and one small bitmap over it; dissolve on, compiled, two runs): down fast 17 ms / 0 in
+all four passes, up fast 16 ms / 0, L2 / R2 at the top 18 ms / 0 and deep 17, 18 ms / 3, 3, opening 29, 27 ms / 3, 2 (15 and 18 frames over 17 ms
+instead of 39 and 42), game info 17 ms / 1, 0. At rest it costs the GPU 43 MHz of work.
+
+With the background before that the page cost the GPU 49 MHz at rest, the start side 40. In the opening and in game info the late frames wait for the GPU, which draws two
+whole pages over each other while they fade; composing takes 13 ms at most.
+
+In the first table, the glass is most of what is left: without it the same scroll had p95 15 ms and no frame over 33 ms. Tried and not kept: the edge fade as two
+strips (slower than the mask), glass at half the resolution (a little faster, another look).
 
 ## Unverified
 

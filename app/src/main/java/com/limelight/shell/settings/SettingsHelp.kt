@@ -42,13 +42,15 @@ object SettingsHelp {
      * [decoderNote] ([SettingsCapabilities.decoderNote]) stands first and takes the notice's place: it says why and what a stream does. The upscaler,
      * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]).
      * DELOS Pearl's and DELOS Tide's benchmark result is not part of it: the help shows it as its own badge ([gpuFit]).
+     * [choiceText] is what a value's text says, where a console has its own.
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices,
-                budget: FrameBudgetHistory = FrameBudgetHistory.NONE, decoderNote: String? = null): String {
+                budget: FrameBudgetHistory = FrameBudgetHistory.NONE, decoderNote: String? = null,
+                choiceText: (value: String) -> String = { choice(res, spec.key, it) }): String {
         val value = values[spec.key] ?: spec.default
         val selected = choices.firstOrNull { it.value == value }
             ?: spec.choices.firstOrNull { it.value == value }?.let { it.copy(label = spec.storedLabel(value)) }
-        val explanation = selected?.let { choice(res, spec.key, it.value) }.orEmpty()
+        val explanation = selected?.let { choiceText(it.value) }.orEmpty()
         val head = if (selected != null && explanation.isNotBlank()) "${selected.label}\n$explanation" else spec.description
         return listOfNotNull(
             decoderNote,

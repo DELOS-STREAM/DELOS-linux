@@ -21,7 +21,6 @@ import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.delosColors
-import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.shell.ui.zoomed
 import androidx.compose.runtime.Composable
@@ -47,6 +46,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Frees the top edge for the compact statistics: [make] takes pixels of the stream's window ([StatsRoom]), 0 for none any more. */
+fun interface StatsRoomMaker { fun make(top: Float, least: Float, glide: Boolean) }
 
 /**
  * The statistics panel ([StreamStatsContent]) in the stream's performance overlay container, so showing and hiding it with the
@@ -97,6 +99,11 @@ class StreamStatsPanel internal constructor(
 
     /** The open menu lies over the controls, until it is about to close: what stays over it has its own place there. */
     private val menuCovers = mutableStateOf(false)
+
+    /** Who makes room for the compact form at the top edge, what that takes (pixels of [frame]) and what was asked for last. */
+    private var roomMaker: StatsRoomMaker? = null
+    private var room = StatsRoom.None
+    private var askedRoom = StatsRoom.None
     private var placingJob: Job? = null
     private var placedCompact = compact
 
@@ -114,6 +121,8 @@ class StreamStatsPanel internal constructor(
         rollScope.launch {
             snapshotFlow { wanted() }.collect { show -> present(show) }
         }
+        // The controls go back once the compact form has gone, not under it
+        rollScope.launch { snapshotFlow { content.presence.visible }.collect { askForRoom() } }
     }
 
     private fun wanted(): Boolean =
@@ -129,6 +138,24 @@ class StreamStatsPanel internal constructor(
         controls.value = places
     }
 
+    /** [maker] makes room for the compact form at the top edge from now on (DELOS Geranos; design system, L19). */
+    fun setRoomMaker(maker: StatsRoomMaker) {
+        roomMaker = maker
+        askedRoom = StatsRoom.None
+        askForRoom()
+    }
+
+    /**
+     * Asks for the compact form's room while it shows or is about to: also under the open menu, so nothing moves behind it. The controls
+     * answer with their places at once ([setControls]), before anything is drawn.
+     */
+    private fun askForRoom() {
+        val wanted = if (content.compactState.value && (enabled.value || content.presence.visible)) room else StatsRoom.None
+        if (wanted == askedRoom) return
+        askedRoom = wanted
+        roomMaker?.make(wanted.want, wanted.least, glide = !appearance.reducedMotion)
+    }
+
     /** The panel goes to [place] with its animation; at once where nobody sees it go, and where its form was switched ([present] replays then). */
     private fun place(place: StatsPlace?, compact: Boolean) {
         val switched = compact != placedCompact
@@ -139,6 +166,7 @@ class StreamStatsPanel internal constructor(
 
     fun setEnabled(visible: Boolean) {
         enabled.value = visible
+        askForRoom()
     }
 
     /** The stream's picture is on screen: the launch arrival has handed over to the video (StreamLoader). The overlay fades in. */
@@ -292,6 +320,7 @@ class StreamStatsPanel internal constructor(
     fun setCompact(compact: Boolean) {
         val became = compact && !content.compactState.value
         content.setCompact(compact)
+        askForRoom()
         applyGravity()
         if (became && content.presence.shown) present(true, replay = true)
     }
@@ -335,6 +364,11 @@ class StreamStatsPanel internal constructor(
                 val target = rememberStatsPlace(content.stats.value, compact, position,
                     remember(taken, px) { taken.map { StageBox(it.left / px, it.top / px, it.right / px, it.bottom / px) } }, whole, scale)
                 LaunchedEffect(target, compact) { place(target, compact) }
+                val wantedRoom = rememberCompactRoom(whole, scale) * px
+                SideEffect {
+                    room = wantedRoom
+                    askForRoom()
+                }
             }
             // Composed while it shows and while it goes (StatsPresence)
             val visible by remember { derivedStateOf { content.presence.visible } }

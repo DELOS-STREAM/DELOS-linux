@@ -11,11 +11,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,11 +51,13 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +70,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -94,11 +102,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.limelight.R
 import com.limelight.shell.drawBoxShadow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.limelight.shell.ui.PickerLayout as P
 
@@ -121,9 +133,19 @@ sealed interface RowPopup {
         val count get() = options.size + if (onReset != null) 1 else 0
     }
 
+    /**
+     * A list whose entries change while it is open. [entries]: they, in their order now; the focused one stays under the thumb when the order changes. [most]:
+     * how many there may be, for the card's height. [selected]: the id of the current one. [whileOpen] runs as long as the list is on the screen.
+     */
+    class Live(override val title: String, val most: Int, val selected: String, val entries: @Composable () -> List<LiveEntry>, val onPick: (String) -> Unit, val whileOpen: suspend () -> Unit) : RowPopup
+
     /** The popup of [slider]: its value is changed through [RowValue.Slider.onChange]. */
     data class Value(override val title: String, val slider: RowValue.Slider) : RowPopup
 }
+
+/** An entry of [RowPopup.Live]: its [label], what goes with it ([detail], quieter) and a measured value. [enabled] false: it is only shown. */
+@Immutable
+data class LiveEntry(val id: String, val label: String, val detail: String? = null, val reading: Reading? = null, val enabled: Boolean = true)
 
 /** A [popup] and the bounds of the row it belongs to (root pixels; null: no row to point at). */
 @Immutable
@@ -177,6 +199,7 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val side = P.SIDE_MARGIN + stage.frame.left
     val place = when (popup) {
         is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom, side)
+        is RowPopup.Live -> P.options(anchor, popup.most, 0, stage.stageWidth, stage.stageHeight, top, bottom, side, P.LIVE_WIDTH)
         is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom, side)
     }
     val hook = remember { CloseHook() }
@@ -210,6 +233,7 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
                 Box(Modifier.padding(start = (if (caretLeft) d else 0f).px, end = (if (caretRight) d else 0f).px).fillMaxSize()) {
                     when (popup) {
                         is RowPopup.Options -> OptionsCard(popup, place.list, active, onClose)
+                        is RowPopup.Live -> LiveCard(popup, place.list, active, onClose)
                         is RowPopup.Value -> ValueCard(popup, active, hook, onClose)
                     }
                 }
@@ -230,7 +254,9 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
     val colors = LocalDelosColors.current
     val left = if (place.hasCaret && !place.caretRight) caret else 0f
     val shape = remember(place, caret, k) {
-        object : Shape {
+        object : CaretShape {
+            override fun body(size: Size) = CaretBody(left * k, left * k + size.width - caret * k, P.CORNER * k)
+
             override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
                 Outline.Generic(
                     cardCaretPath(
@@ -269,6 +295,22 @@ private fun CardTitle(text: String) {
     }
 }
 
+/**
+ * The scrolling list of a card: its entries fade and dissolve at an edge while more follow behind it (the glass under them stays as it is), and the focused
+ * one comes into view clear of the fade, ring and all.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PickerList(height: Float, scroll: ScrollState, entries: @Composable ColumnScope.() -> Unit) {
+    val k = stageUnit()
+    val clear = (P.LIST_FADE + P.OPTION_RING.width) * k
+    val intoView = rememberMarginBringIntoView(scroll, before = clear, after = clear, stagePx = k, toEnds = true)
+    CompositionLocalProvider(LocalBringIntoViewSpec provides intoView) {
+        Column(Modifier.fillMaxWidth().height(height.px).fadeEdges(LocalStage.current, scroll, P.LIST_FADE, P.LIST_FADE).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = P.LIST_SIDE.px, vertical = P.LIST_ROOM.px),
+            verticalArrangement = Arrangement.spacedBy(P.OPTIONS.gap.px), content = entries)
+    }
+}
+
 /** The options of a choice, the current one checked and focused; a long list scrolls. A tap picks, which also closes the card. */
 @Composable
 private fun OptionsCard(popup: RowPopup.Options, list: Float, active: Boolean, onClose: () -> Unit) {
@@ -283,7 +325,7 @@ private fun OptionsCard(popup: RowPopup.Options, list: Float, active: Boolean, o
     }
     Column(Modifier.fillMaxSize().focusTrap(active).padding(vertical = P.PAD.px), verticalArrangement = Arrangement.spacedBy(P.GAP.px)) {
         CardTitle(popup.title)
-        Column(Modifier.fillMaxWidth().height(list.px).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = P.LIST_SIDE.px, vertical = P.LIST_ROOM.px), verticalArrangement = Arrangement.spacedBy(P.OPTIONS.gap.px)) {
+        PickerList(list, scroll) {
             popup.options.forEachIndexed { i, label ->
                 OptionRow(label, current = i == popup.selected, requester = if (i == popup.selected.coerceAtLeast(0)) first else null) {
                     popup.onPick(i)
@@ -300,9 +342,136 @@ private fun OptionsCard(popup: RowPopup.Options, list: Float, active: Boolean, o
     }
 }
 
+/**
+ * How a row of a [LiveCard] takes its new place, [from] px off it. The [steady] ones glide there. One that is out of their order would cross them: it fades
+ * out where it stands before anything moves, and comes in at its new place once the others have all but arrived.
+ */
+internal class RowMove(val from: Float, val steady: Boolean) {
+    /** [ms] since the change; [lead]: when the glide begins. */
+    fun offset(ms: Float, lead: Int): Float =
+        if (steady) from * (1f - Motion.TitleEase.transform(((ms - lead) / GLIDE_MS).coerceIn(0f, 1f))) else if (ms < lead) from else 0f
+
+    fun alpha(ms: Float, lead: Int): Float = when {
+        steady -> 1f
+        ms < lead -> 1f - Motion.Ease.transform((ms / lead).coerceIn(0f, 1f))
+        else -> Motion.Ease.transform(((ms - lead - CLEAR_MS) / (GLIDE_MS - CLEAR_MS)).coerceIn(0f, 1f))
+    }
+
+    companion object {
+        const val GLIDE_MS = 560
+        /** From here on in the glide the rows are less than the gap between two of them from their places. */
+        const val CLEAR_MS = 400
+        fun lead(moves: Collection<RowMove>) = if (moves.all { it.steady }) 0 else Motion.INFO_OUT
+    }
+}
+
+/**
+ * The rows whose order among themselves is right already: the longest rising run of [was] (each new place's old one) that has the row at the new place
+ * [focused] in it, so that none glides across the one that stands still; negative: any.
+ */
+internal fun steadyRows(was: List<Int>, focused: Int = -1): Set<Int> {
+    if (focused >= 0) return steadyRows(was.filterIndexed { i, old -> i == focused || (old < was[focused]) == (i < focused) })
+    val best = IntArray(was.size) { 1 }
+    val before = IntArray(was.size) { -1 }
+    var end = 0
+    for (i in was.indices) {
+        for (j in 0 until i) if (was[j] < was[i] && best[j] >= best[i]) { best[i] = best[j] + 1; before[i] = j }
+        if (best[i] > best[end]) end = i
+    }
+    return generateSequence(end.takeIf { was.isNotEmpty() }) { before[it].takeIf { b -> b >= 0 } }.mapTo(HashSet()) { was[it] }
+}
+
+/**
+ * The entries of a list that changes while it is open, in the options' look. Another order comes once, and the focused row stays where it is on the
+ * screen: the list scrolls by as much. The rows glide there; in the light look and with reduced motion what moves fades out and in.
+ */
+@Composable
+private fun LiveCard(popup: RowPopup.Live, list: Float, active: Boolean, onClose: () -> Unit) {
+    val k = stageUnit()
+    val pitch = (P.OPTION + P.OPTIONS.gap) * k
+    val calm = LocalReducedMotion.current || TvLook.on
+    val scroll = rememberScrollState()
+    val first = remember { FocusRequester() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    if (active) LaunchedEffect(popup, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { popup.whileOpen() } }
+    val entries = popup.entries()
+    val begins = remember { popup.selected.takeIf { id -> entries.any { it.id == id && it.enabled } } ?: entries.firstOrNull { it.enabled }?.id }
+    InitialFocus(first)
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        scroll.scrollTo((entries.indexOfFirst { it.id == begins }.coerceAtLeast(0) * pitch).roundToInt())
+    }
+    var focused by remember { mutableStateOf(begins) }
+    val wanted = entries.map { it.id }
+    var order by remember { mutableStateOf(wanted) }
+    val same = order.size == wanted.size && order.toSet() == wanted.toSet()
+    val shown = if (same) order else wanted
+    val drawn = remember { arrayOf(shown) }
+    var moves by remember { mutableStateOf(emptyMap<String, RowMove>()) }
+    /** Of the glide, in ms; or how much is seen, of the fade out and in again. */
+    val progress = remember { mutableFloatStateOf(1f) }
+    val lead = remember(moves) { RowMove.lead(moves.values) }
+    fun scrolled(to: List<String>): Float = (scroll.value + (to.indexOf(focused) - drawn[0].indexOf(focused)) * pitch).coerceIn(0f, scroll.maxValue.toFloat())
+    SideEffect {
+        val was = drawn[0]
+        if (was == shown) return@SideEffect
+        val y = scroll.value
+        val to = if (focused in was && focused in shown) scrolled(shown) else y.toFloat()
+        drawn[0] = shown
+        scroll.dispatchRawDelta(to - y)
+        if (!same || calm) return@SideEffect
+        val places = shown.map(was::indexOf)
+        val steady = steadyRows(places, shown.indexOf(focused))
+        moves = shown.withIndex().associate { (i, id) -> id to RowMove((places[i] - i) * pitch + to - y, places[i] in steady) }
+        progress.floatValue = 0f
+    }
+    LaunchedEffect(wanted) {
+        if (wanted == order) return@LaunchedEffect
+        val glides = same
+        try {
+            if (glides && calm) {
+                val by = scrolled(wanted) - scroll.value
+                moves = wanted.filter { abs((wanted.indexOf(it) - order.indexOf(it)) * pitch - by) > .5f }.associateWith { RowMove(0f, false) }
+                animate(1f, 0f, animationSpec = tween(Motion.INFO_OUT, easing = Motion.Ease)) { value, _ -> progress.floatValue = value }
+            }
+            order = wanted
+            withFrameNanos { }
+            if (glides && calm) animate(0f, 1f, animationSpec = tween(Motion.FADE, easing = Motion.Ease)) { value, _ -> progress.floatValue = value }
+            else if (glides) (RowMove.lead(moves.values) + RowMove.GLIDE_MS).let { all -> animate(0f, all.toFloat(), animationSpec = tween(all, easing = LinearEasing)) { value, _ -> progress.floatValue = value } }
+        } finally {
+            order = wanted
+            moves = emptyMap()
+            progress.floatValue = 1f
+        }
+    }
+    val byId = entries.associateBy { it.id }
+    Column(Modifier.fillMaxSize().focusTrap(active).padding(vertical = P.PAD.px), verticalArrangement = Arrangement.spacedBy(P.GAP.px)) {
+        CardTitle(popup.title)
+        PickerList(list, scroll) {
+            for (id in shown) key(id) {
+                val entry = byId.getValue(id)
+                Box(Modifier.graphicsLayer {
+                    val move = moves[id] ?: return@graphicsLayer
+                    val now = progress.floatValue
+                    if (calm) alpha = now
+                    else {
+                        translationY = move.offset(now, lead)
+                        alpha = move.alpha(now, lead)
+                    }
+                }) {
+                    OptionRow(entry.label, current = id == popup.selected, requester = if (id == begins) first else null, live = entry, onFocused = { focused = id }) {
+                        popup.onPick(id)
+                        onClose()
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** An option (`.menu-item` of the prototype): the focused one on a tint of the main color with a 3 px ring, the current one with a check. */
 @Composable
-private fun OptionRow(label: String, current: Boolean, requester: FocusRequester?, icon: String? = null, onClick: () -> Unit) {
+private fun OptionRow(label: String, current: Boolean, requester: FocusRequester?, icon: String? = null, live: LiveEntry? = null, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
     val fill by animateColorAsState(if (focused) colors.accent.copy(alpha = .17f) else Color.Transparent, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "optionFill")
@@ -310,9 +479,10 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
         Modifier
             .fillMaxWidth()
             .height(P.OPTION.px)
+            .then(if (live?.enabled == false) Modifier.alpha(.45f).focusProperties { canFocus = false } else Modifier)
             .focusEffects(
-                onClick = onClick, corner = 28f, focusScale = P.OPTION_LOOK.scale, ring = P.OPTION_RING, glow = null, clickCue = Cue.SELECT,
-                onFocusChange = { focused = it }, focusRequester = requester,
+                onClick = { if (live?.enabled != false) onClick() }, corner = 28f, focusScale = P.OPTION_LOOK.scale, ring = P.OPTION_RING, glow = null, clickCue = Cue.SELECT,
+                onFocusChange = { focused = it; if (it) onFocused() }, focusRequester = requester,
             )
             .clip(RoundedCornerShape(28.px))
             .background(fill)
@@ -325,7 +495,11 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
             label, active = focused, modifier = Modifier.weight(1f),
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),
         )
-        if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accentText else colors.text2)
+        if (live?.detail != null) BasicText(live.detail, maxLines = 1, softWrap = false, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 23.tpx))
+        if (live?.reading != null) ReadingView(live.reading, TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 24.tpx))
+        // In a list with numbers the check keeps its room, so they stand under each other
+        if (live != null) Box(Modifier.width(30.px)) { if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accentText else colors.text2) }
+        else if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accentText else colors.text2)
     }
 }
 

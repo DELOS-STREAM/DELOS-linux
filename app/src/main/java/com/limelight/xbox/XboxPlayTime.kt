@@ -10,7 +10,7 @@ internal fun interface XboxBytes {
 }
 
 /** The hours of the account's plan in the cloud (parts/catalog.md 3.6): a protocol buffer, asked for with a Store token. Blocking. */
-internal class XboxPlayTime(private val tokens: XboxTokens, private val log: XboxLog, private val http: XboxBytes = OkBytes) {
+internal class XboxPlayTime(private val tokens: XboxTokens, private val log: XboxLog, private val wall: () -> Long = System::currentTimeMillis, private val http: XboxBytes = OkBytes) {
     /** The answers for [market], the last one being the good one if any is; a country the service does not know is refused with 400, then the USA's. */
     fun answers(market: String): List<Pair<Int, ByteArray>> {
         val headers = mapOf("Authorization" to tokens.store().authorization, "Accept" to "application/x-protobuf", "Calling-App-Name" to "Play Xbox",
@@ -36,7 +36,9 @@ internal class XboxPlayTime(private val tokens: XboxTokens, private val log: Xbo
         val time = times.firstOrNull { it.kind == PLAN }?.fields ?: return null
         val left = time.number(2) ?: return null
         val most = time.number(4)
-        return if (left < 0) CloudTime(0, null, unlimited = true) else CloudTime((left / 60).toInt(), most?.takeIf { it > 0 }?.let { (it / 60).toInt() }, resets = RESETS[time.number(5)])
+        val counted = time.number(3)?.takeIf { it > 0 }
+        log.line("$STEP: $left s left of ${most ?: "?"} s, counted ${counted?.let { "${wall() / 1000 - it} s ago" } ?: "at no said time"}")
+        return if (left < 0) CloudTime(0, null, unlimited = true) else CloudTime((left / 60).toInt(), most?.takeIf { it > 0 }?.let { (it / 60).toInt() }, resets = RESETS[time.number(5)], leftSeconds = left.toInt(), countedAt = counted)
     }
 
     /** One time of the answer: its [kind] ([PLAN], [BOUGHT] or [ADVERTISEMENTS]) and its [fields]. */
@@ -97,5 +99,5 @@ internal class XboxPlayTime(private val tokens: XboxTokens, private val log: Xbo
 
 private object OkBytes : XboxBytes {
     override fun get(url: String, headers: Map<String, String>): Pair<Int, ByteArray> =
-        xboxClient.newCall(Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()).execute().use { it.code to it.body.bytes() }
+        xboxClient.newCall(Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()).answer { it.code to it.body.bytes() }
 }

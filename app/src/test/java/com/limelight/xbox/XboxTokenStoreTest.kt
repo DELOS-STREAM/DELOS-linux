@@ -44,10 +44,10 @@ class XboxTokenStoreTest {
         val picture = java.io.File(context.cacheDir, "xbox/player")
         val prefs = context.getSharedPreferences("xbox", Context.MODE_PRIVATE)
         val cache = XboxProfileCache(context, XboxLog { }, { seal })
-        cache.write(XboxKeptProfile(Secrets.GAMERTAG, 48250, 7, byteArrayOf(1, 2), Secrets.PICTURE, "v1"))
+        cache.write(XboxKeptProfile(Secrets.GAMERTAG, 48250, 7, byteArrayOf(1, 2), Secrets.PICTURE, "v1", Secrets.REAL_NAME))
         fun read() = XboxProfileCache(context, XboxLog { }, { seal }).read()
-        assertEquals(listOf(Secrets.GAMERTAG, 48250, 7L, 2, Secrets.PICTURE, "v1"), read()!!.let { listOf(it.gamertag, it.gamerscore, it.at, it.picture?.size, it.address, it.version) })
-        assertFalse(prefs.all.values.any { Secrets.GAMERTAG in it.toString() || Secrets.PICTURE in it.toString() })
+        assertEquals(listOf(Secrets.GAMERTAG, 48250, 7L, 2, Secrets.PICTURE, "v1", Secrets.REAL_NAME), read()!!.let { listOf(it.gamertag, it.gamerscore, it.at, it.picture?.size, it.address, it.version, it.name) })
+        assertFalse(prefs.all.values.any { Secrets.GAMERTAG in it.toString() || Secrets.REAL_NAME in it.toString() || Secrets.PICTURE in it.toString() })
         // The system emptied the cache: the rest stays and is no longer fresh
         picture.delete()
         assertEquals(0L, read()!!.at)

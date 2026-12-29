@@ -14,6 +14,7 @@ import com.limelight.shell.xbox.XboxWorld
 import com.limelight.xbox.XboxTransports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,6 +24,7 @@ class XboxShellTest : ShellSceneTest() {
     @Before fun install() = XboxStreams.install(app)
 
     override fun close() {
+        XboxDebug.showDemo(false)
         XboxDebug.on = false
         XboxDebug.demo = null
         XboxDebug.demoLibrary = null
@@ -32,9 +34,11 @@ class XboxShellTest : ShellSceneTest() {
         super.close()
     }
 
-    /** ScreenPreviews.from: a normal start of a debug build has the tab, with the demo until an account is signed in. */
+    /** ScreenPreviews.from: a normal start of a debug build has the tab, with the account, signed in or not; the demo when a tester asks. */
     @Test fun aDebugBuildStartsWithTheXboxSideAndItsTransport() {
         assertEquals(PlatformSide.XBOX, PlatformSide.shown.last())
+        assertNull(XboxWorld.preview)
+        XboxDebug.showDemo(true)
         assertNotNull(XboxWorld.preview)
         assertNotNull(XboxTransports.factory)
         assertNotNull(XboxDesktopStreams.launch)
@@ -42,6 +46,7 @@ class XboxShellTest : ShellSceneTest() {
 
     @Test fun theStartSideAndItsSettingsFollowTheTheme() {
         // The waves are a shader over the whole window, slow in software: the Deck's shape only for a review
+        XboxDebug.showDemo(true)
         val shapes = listOfNotNull("16x9" to WIDE, ("deck" to DECK).takeIf { PICTURES != null })
         for (theme in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) for ((shape, size) in shapes) {
             val name = "${theme.name.lowercase()}-$shape"
@@ -76,6 +81,7 @@ class XboxShellTest : ShellSceneTest() {
 
     /** The cloud's library with invented games. */
     @Test fun theCloudsLibraryFollowsTheTheme() {
+        XboxDebug.showDemo(true)
         for (theme in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) {
             val window = shellAt(Screen.XboxCloud, WIDE, theme, PlatformSide.XBOX)
             try {

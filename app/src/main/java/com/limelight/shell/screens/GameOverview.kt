@@ -1352,12 +1352,12 @@ internal fun OverviewButton(
                 .then(if (round) Modifier.width(OverviewSize.ROUND_SETTINGS.px).semantics { contentDescription = label } else Modifier)
                 .then(if (primary) Modifier else Modifier.glassHalo(CircleShape))
                 .clip(CircleShape)
-                .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape))
+                .then(if (primary) Modifier.background(colors.fill) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape))
                 .then(if (primary) Modifier else Modifier.border(1.px, colors.line, CircleShape))
                 .then(if (round) Modifier else Modifier.padding(horizontal = 54.px)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px, Alignment.CenterHorizontally),
         ) {
-            val ink = if (primary) colors.onAccent else colors.text
+            val ink = if (primary) colors.onFill else colors.text
             Symbol(icon, 32.tpx, ink, filled = focused)
             if (!round) BasicText(label, maxLines = 1, style = TextStyle(color = ink, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx))
         }
@@ -1929,13 +1929,13 @@ private fun StreamingSection(
                 BasicText(completionText(res, hltbSeconds), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = bigStyle.copy(fontSize = 40.tpx))
                 val share = OverviewModel.hltbShare(playtime.totalMillis, hltbSeconds) ?: 0
                 val accent = colors.accent
-                val accent2 = colors.accent2
+                val end = colors.gradientEnd
                 Box(
                     Modifier.padding(top = 18.px).fillMaxWidth().height(10.px).clip(RoundedCornerShape(5.px)).background(Color.White.copy(alpha = .1f))
                         .drawBehind {
                             val w = size.width * share / 100f * progress()
                             if (w > 0f) drawRoundRect(
-                                Brush.horizontalGradient(listOf(accent, accent2), endX = size.width),
+                                Brush.horizontalGradient(listOf(accent, end), endX = size.width),
                                 size = size.copy(width = w), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f * k),
                             )
                         },

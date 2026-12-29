@@ -31,6 +31,8 @@ import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.ToastCovers
 import com.limelight.shell.ui.ToastHost
 import com.limelight.shell.ui.ToastStage
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.utils.DelosToast
@@ -47,9 +49,9 @@ class ToastCover internal constructor(val view: View, val release: () -> Unit)
 object DelosToastOverlay {
     private val sessions = WeakHashMap<Activity, ToastSession>()
 
-    /** Call immediately after super.onCreate, before initialization can report a toast. */
+    /** The toasts over [activity], in the colours of the stream's [side]. Call immediately after super.onCreate, before initialization can report a toast. */
     @JvmStatic
-    fun attach(activity: ComponentActivity) {
+    fun attach(activity: ComponentActivity, side: PlatformSide) {
         val session = ToastSession(ShellState(Screen.Start))
         sessions[activity] = session
         var root: FrameLayout? = null
@@ -60,7 +62,7 @@ object DelosToastOverlay {
             onStart = {
                 // Wait for onStart: setContentView and the intended window geometry are now ready.
                 val appearance = AppearanceStore { ProfileStore.currentSettings(activity) }.appearance.value
-                val colors = overVideoColors(appearance, systemAccentHue(activity))
+                val colors = overVideoColors(appearance, systemAccentHue(activity), side)
                 val (overlay, view) = overlayView(activity) {
                     ToastOverlayContent(session, appearance, colors, window = null)
                 }
@@ -104,7 +106,7 @@ object DelosToastOverlay {
      */
     fun coverView(activity: Activity, context: Context, appearance: Appearance): ToastCover? {
         val session = sessions[activity] ?: return null
-        val colors = overVideoColors(appearance, systemAccentHue(activity))
+        val colors = overVideoColors(appearance, systemAccentHue(activity), activity.intent.streamSide())
         val token = Any()
         val (overlay, _) = overlayView(context) {
             // The window shows the toast from its first drawn frame on, so the stream window's host can stop in the same frame

@@ -9,7 +9,6 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.HintBox
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,26 +17,14 @@ import org.junit.Test
 /** A stream without a picture (the hosts' Remote Input): what it leaves out and where its message stands. */
 class InputOnlyTest {
     @Test
-    fun theLoaderOfAnInputOnlyStreamNeverLooksForAPicture() = runBlocking {
-        awaitFirstPicture(inputOnly = true, boundMs = Long.MAX_VALUE, finishing = { false }, shown = { throw AssertionError("waited for a picture") })
-    }
-
-    @Test
-    fun anyOtherLoaderWaitsForThePictureTheEndOfTheStreamOrItsBound() = runBlocking {
-        var asked = 0
-        awaitFirstPicture(false, Long.MAX_VALUE, finishing = { false }, shown = { ++asked == 3 })
-        assertEquals(3, asked)
-        awaitFirstPicture(false, Long.MAX_VALUE, finishing = { true }, shown = { false })
-        awaitFirstPicture(false, 1, finishing = { false }, shown = { false })
-    }
-
-    @Test
     fun theOnePictureOfTheHostIsDroppedWithoutAskingForAKeyFrame() {
         val renderer = NoPictureRenderer()
         assertEquals(0, renderer.setup(MoonBridge.VIDEO_FORMAT_H265, 1920, 1080, 60))
         assertEquals(MoonBridge.DR_OK, renderer.submitDecodeUnit(ByteArray(4), 4, MoonBridge.BUFFER_TYPE_PICDATA, 1, MoonBridge.FRAME_TYPE_IDR, 0.toChar(), 0, 0))
         // Nothing the host may do to its picture changes that
         renderer.setFrameTimesAreNanoTime()
+        renderer.followArrivalRate()
+        renderer.askedSize(1920, 1080)
         renderer.changeSize(2560, 1440)
         assertEquals(MoonBridge.DR_OK, renderer.submitDecodeUnit(ByteArray(4), 4, MoonBridge.BUFFER_TYPE_PICDATA, 2, MoonBridge.FRAME_TYPE_PFRAME, 0.toChar(), 0, 0))
     }

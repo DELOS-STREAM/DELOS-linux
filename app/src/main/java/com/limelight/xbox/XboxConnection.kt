@@ -41,6 +41,10 @@ internal class XboxConnection(
     private val idleNotice: () -> String,
     /** The service did not confirm the end of the session ([XboxLeftSessions.endLater]). */
     private val sessionLeft: () -> Unit = {},
+    /** What the player reads when the server he chose refused and the service's own plays. */
+    private val serverNotice: (String) -> String = { "" },
+    /** What the player reads when the console did not take the game it was to open. */
+    private val openNotice: () -> String = { "" },
     /** How many pictures the decoder gave back and how many were shown since the start. */
     private val decodedAndShown: Supplier<IntArray>,
     /** The decoder's average time per picture, in ms. */
@@ -82,7 +86,7 @@ internal class XboxConnection(
             listener.stageStarting(stage)
             val factory = transports ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
             val rumbles = XboxRumblePlayer(clock, ::play)
-            val pictures = XboxVideo(videoRenderer, ::framesPerSecond, log, ::refused) { _, _ -> pictureStarted() }.also { video = it }
+            val pictures = XboxVideo(videoRenderer, ::framesPerSecond, log, ::refused, { wanted }) { _, _ -> pictureStarted() }.also { video = it }
             if (lowered) pictures.most = most()
             val sounds = XboxSound(audioRenderer, settings, log, internet = target.cloud).also { sound = it }
             val media = object : XboxMedia {
@@ -100,13 +104,13 @@ internal class XboxConnection(
                 override fun audio(packet: ByteArray, sequence: Int) = sounds.offer(packet, sequence)
             }
             val progress = object : XboxRun.Listener {
-                override fun stage(stage: XboxStage) {}
+                override fun stage(stage: XboxStage) { if (stage == XboxStage.STREAMING) openGame() }
                 override fun second(second: XboxSecond) = everySecond(second)
                 override fun rumble(rumble: XboxRumble) = rumbles.rumble(rumble)
                 override fun idle() = listener.displayMessage(idleNotice())
             }
             val api = XboxApi(http, tokens(), streamSettings.identity, log, target.offering)
-            XboxSession(api, tokens(), store, clock, log, sessionLeft, ::queued).use { session ->
+            XboxSession(api, tokens(), store, clock, log, sessionLeft, { listener.displayMessage(serverNotice(it)) }, ::queued).use { session ->
                 try {
                     // The region that knows the console is the one that starts it. Starting a session wakes a sleeping console, which takes a while
                     val asleep = !target.cloud && api.consoles().any { it.id == target.id && XboxStatus.of(it.power) == XboxStatus.ASLEEP }
@@ -114,6 +118,7 @@ internal class XboxConnection(
                         next(STAGE_WAKE)
                     }
                     session.start(target, Locale.getDefault().toLanguageTag(), TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000, asleep)
+                    api.region?.let { log.line("server: ${it.name}${if (it.default) ", Microsoft's choice" else ", the player's"}") }
                     next(if (target.cloud) STAGE_CLOUD_CONNECTION else STAGE_CONNECTION)
                     val stream = XboxRun(session, streamSettings, factory, media, store, clock, log, { UUID.randomUUID().toString() }, report, progress)
                     run = stream
@@ -233,9 +238,7 @@ internal class XboxConnection(
     private var quiet = 0
     /** Seconds since the connection stands without a first picture. */
     @Volatile private var waited = 0
-    /** Seconds in which whole pictures came and the decoder gave none back. */
-    private var stuck = 0
-    private var decodedBefore = 0
+    private val still = XboxStandstill()
 
     private fun everySecond(second: XboxSecond) {
         val before = last?.let { it.packetsTotal + it.audioPacketsTotal }
@@ -249,12 +252,10 @@ internal class XboxConnection(
             // Sound alone is no stream, and the cloud's hours run
             if (++waited >= FIRST_PICTURE_SECONDS) throw XboxException(XboxFailure.TIMED_OUT, "first picture")
         } else {
-            stuck = if (decoded > decodedBefore) 0 else if (second.frames > 0) stuck + 1 else stuck
-            decodedBefore = decoded
-            if (stuck >= STUCK_SECONDS) {
+            still.second(second.frames, video?.given ?: 0, video?.busy == true, decoded)?.let { failure ->
                 // The picture's thread may still wait for the decoder, and the transport for that thread
                 video?.giveUp()
-                throw XboxException(XboxFailure.DECODER, XboxVideo.STAGE, code = "stands_still")
+                throw XboxException(failure, XboxVideo.STAGE, code = "stands_still")
             }
         }
         if (started && quiet >= POOR_SECONDS != poor) {
@@ -266,6 +267,29 @@ internal class XboxConnection(
     private fun play(pad: Int, left: Int, right: Int, leftTrigger: Int, rightTrigger: Int) {
         listener.rumble(pad.toShort(), left.toShort(), right.toShort())
         listener.rumbleTriggers(pad.toShort(), leftTrigger.toShort(), rightTrigger.toShort())
+    }
+
+    /** The command to open the game went out, or may have. */
+    @Volatile private var opened = false
+
+    /** After a stream that ran the game is there, and what the command does to a running one is not known: Try again only connects. */
+    override val again: String? get() = if (opened || started) target.copy(open = null).text else null
+
+    /**
+     * Has the console open the game it was started for: now that the connection stands, and before its first picture. The stream's own start has woken
+     * the console by then, the loader still covers the change, and a start that failed or was cancelled before has sent nothing. The stream goes on whatever
+     * comes of it.
+     */
+    private fun openGame() {
+        val product = target.open ?: return
+        thread(name = "xbox-open", isDaemon = true) {
+            try {
+                XboxCommands(http, tokens(), log) { UUID.randomUUID().toString() }.open(target.id, product) { running.also { if (it) opened = true } }
+            } catch (e: XboxException) {
+                log.line("the game was not opened: ${e.message}")
+                if (running && e.failure != XboxFailure.CANCELLED) listener.displayMessage(openNotice())
+            }
+        }
     }
 
     /** Set from the command to sleep until its refusal: a stream that ends meanwhile ends because of it. */
@@ -301,12 +325,18 @@ internal class XboxConnection(
     }
 
     override val problem: String?
-        get() = failure?.let { problemOf(it, started) }?.takeUnless { if (target.cloud) it == XboxProblem.UNREACHABLE else it.cloud }?.name
+        get() = failure?.let { e ->
+            val page = problemOf(e, started)
+            // A cloud game that did not start has no console to look at, whatever the reason; only the decoder's is this device's
+            if (!target.cloud) page?.takeUnless { it.cloud }
+            else page?.takeUnless { it == XboxProblem.UNREACHABLE } ?: XboxProblem.CLOUD.takeUnless { started || e.failure == XboxFailure.DECODER || e.failure == XboxFailure.CANCELLED }
+        }?.name
 
     override fun describeFailure(res: ShellText, stage: String, errorCode: Int, name: String, decoderFailed: Boolean): ResultText =
-        withReason(describeConsoleStreamFailure(res, stage, errorCode, decoderFailed))
+        withReason(describeConsoleStreamFailure(res, stage, errorCode, decoderFailed).run { if (target.cloud && !decoderFailed) copy(sentence = res.getString(R.string.xbox_problem_cloud)) else this })
 
-    override fun describeEnd(res: ShellText, errorCode: Int): ResultText = withReason(describeConsoleStreamFailure(res, null, errorCode))
+    override fun describeEnd(res: ShellText, errorCode: Int): ResultText =
+        withReason(describeConsoleStreamFailure(res, null, errorCode).run { if (target.cloud) copy(sentence = res.getString(R.string.xbox_cloud_ended)) else this })
 
     private fun withReason(text: ResultText) = failure?.let { text.copy(details = "${text.details}\n${it.message}") } ?: text
 
@@ -398,8 +428,6 @@ internal class XboxConnection(
         private const val POOR_SECONDS = 3
         /** Protocol, 10. */
         private const val FIRST_PICTURE_SECONDS = 15
-        /** Longer than any keyframe was waited for on a connection that still plays. */
-        private const val STUCK_SECONDS = 10
         private const val STOP_LIMIT_MS = XboxLeftSessions.LIMIT_MS + 2_000
 
         /** The stream activity's connection to [target] ([XboxTarget.text]) with the signed-in account. */
@@ -410,7 +438,7 @@ internal class XboxConnection(
                 XboxTransports.factory,
                 if (PsRoutes.metered?.invoke(context) == true) { kbps -> context.getString(R.string.ps_metered_notice, kbps / 1000,
                     String.format(Locale.getDefault(), "%.1f", PsPrefs.gigabytesPerHour(kbps))) } else null,
-                { minutes -> context.getString(R.string.xbox_cloud_wait, minutes) }, { context.getString(R.string.xbox_idle_warning) }, { XboxLeftSessions.endLater(service) }, decodedAndShown, decodeTime)
+                { minutes -> context.getString(R.string.xbox_cloud_wait, minutes) }, { context.getString(R.string.xbox_idle_warning) }, { XboxLeftSessions.endLater(service) }, { name -> context.getString(R.string.xbox_server_refused, com.limelight.shell.xbox.serverName(context.resources::getString, Locale.getDefault(), name)) }, { context.getString(R.string.xbox_open_refused) }, decodedAndShown, decodeTime)
         }
 
         /** The page of the XBOX side that explains [e]; null: the general one of a stream that failed. */
@@ -418,6 +446,7 @@ internal class XboxConnection(
             XboxFailure.SIGNED_OUT -> XboxProblem.SIGN_IN
             XboxFailure.CONSOLE_OFFLINE, XboxFailure.REMOTE_FEATURES_OFF, XboxFailure.CONSOLE_BUSY -> XboxProblem.UNREACHABLE
             XboxFailure.NO_NETWORK, XboxFailure.SERVICE_DOWN -> if (started) null else XboxProblem.SERVICE
+            XboxFailure.REFUSED, XboxFailure.CANNOT_START -> if (started) null else if (e.code == "other_session") XboxProblem.RUNNING else XboxProblem.CLOUD
             XboxFailure.ENDED_BY_SERVICE -> when (e.code) {
                 "KickByNewSession" -> XboxProblem.OTHER_DEVICE
                 "KickForBeingIdle" -> XboxProblem.IDLE

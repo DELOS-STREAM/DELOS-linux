@@ -154,6 +154,9 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** The console stream behind this session (DelosStreamActivity's conn as a ConsoleConnection); null for a PC stream. */
     open val console: com.limelight.console.ConsoleConnection? get() = null
 
+    /** The plan's hours while a game of XBOX's cloud is played (DelosStreamActivity.cloudHours); null for everything else. */
+    internal open val cloudHours: com.limelight.xbox.XboxHours? get() = null
+
     /** The same as a PlayStation stream; null for every other. */
     val playStation: com.limelight.ps.PsConnection? get() = console as? com.limelight.ps.PsConnection
 
@@ -253,6 +256,9 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
 interface StreamSurface {
     /** A first decoded frame has been presented. */
     val isLaunchFrameReady: Boolean
+
+    /** What the loader waits for before it opens (LaunchFlow). A presenter that only knows its first frame keeps the default. */
+    val launchVideo: com.limelight.binding.video.LaunchVideo get() = com.limelight.binding.video.LaunchVideo(isLaunchFrameReady)
 
     /** The arrival effect is prepared, and done; [launchArrivalError] says why it cannot run (then the loader opens without it). */
     val isLaunchArrivalReady: Boolean

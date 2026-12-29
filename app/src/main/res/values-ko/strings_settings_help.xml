@@ -50,13 +50,13 @@
     <string name="help_checkbox_gamepad_touchpad_as_mouse">컨트롤러 터치패드를 항상 PC 마우스 움직임으로 변환해요. PC와 게임이 지원할 때 기본 터치패드 입력을 보내려면 끄세요.</string>
     <string name="help_checkbox_gamepad_motion_sensors">외부 게임패드의 자이로스코프와 가속도계 값을 PC로 보내요. 시스템이 읽을 수 있는 컨트롤러 센서가 필요해요. 게임에서 모션 입력을 사용하지 않는다면 불필요한 센서 트래픽을 막기 위해 끄세요.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 XBOX 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요.</string>
-    <string name="help_checkbox_gamepad_motion_fallback">연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 PC에 모션 입력을 보내며, PC에서는 PlayStation 컨트롤러로 인식될 수 있어요.</string>
+    <string name="help_checkbox_gamepad_motion_fallback">연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 모션 입력을 보내며, 게임에서는 PlayStation 컨트롤러로 인식될 수 있어요.</string>
     <string name="help_checkbox_force_device_motion">외부 게임패드에 작동하는 센서가 있어도 항상 이 기기에서 모션 입력을 받아요. 기기 내장 자이로스코프도 켜세요. 컨트롤러 대신 휴대용 기기를 움직여 조준하고 싶을 때 사용하세요.</string>
     <string name="help_seekbar_gyro_smoothing">작은 센서 떨림을 걸러 자이로 조준을 안정시켜요. 0으로 설정하면 스무딩이 꺼져요. 값이 높을수록 느린 움직임은 더 안정되지만 약간의 지연이 생기며, 빠른 플릭은 그대로 반응해요. 설정은 다음 스트림부터 적용되고, 스트림 메뉴의 더 보기에서는 바로 변경돼요.</string>
     <string name="help_checkbox_enable_joyconfix">버튼이 없거나 잘못 매핑된 Joy-Con에 호환성 수정을 적용해요. Joy-Con이 이미 올바른 조작을 보고한다면 꺼 두세요.</string>
     <string name="help_checkbox_gamepad_enable_battery_report">연결된 게임패드의 배터리 잔량을 PC에 알려요. 일부 기기는 잔량을 읽는 동안 터치나 마우스 입력이 잠시 끊겨요. 주기적으로 입력이 끊긴다면 끄세요.</string>
     <string name="help_checkbox_enable_rumble">게임이 요청한 럼블을 호환 컨트롤러로 전달해요. 사용할 수 있는 효과는 컨트롤러, 연결 방식, 드라이버에 따라 달라요. DELOS 메뉴를 탐색할 때의 진동과는 별개예요.</string>
-    <string name="help_list_rumble_feel">메뉴 탐색 진동이 아니라 PC 게임 럼블이 재생되는 방식을 바꿔요. 여기서 선택한 내용은 다음 스트림부터 적용되며, 스트림 메뉴에서는 프리셋을 바로 비교할 수 있어요.</string>
+    <string name="help_list_rumble_feel">메뉴 탐색 진동이 아니라 게임 럼블이 재생되는 방식을 바꿔요. 여기서 선택한 내용은 다음 스트림부터 적용되며, 스트림 메뉴에서는 프리셋을 바로 비교할 수 있어요.</string>
     <string name="help_checkbox_vibrate_fallback">연결된 게임패드가 럼블을 지원하지 않으면 이 기기의 진동 모터로 게임 럼블을 재생해요. 내장 진동 모터가 필요하며, 컨트롤러에 럼블 하드웨어를 추가하지는 않아요.</string>
     <string name="help_checkbox_enable_device_rumble">연결된 컨트롤러가 럼블을 지원해도 이 기기의 진동 모터로 게임 럼블을 재생해요. 이 옵션은 USB 게임패드 드라이버에서는 사용되지 않아요.</string>
     <string name="help_seekbar_vibrate_fallback_strength">인터페이스 터치 피드백이 아니라 이 기기에서 재생되는 게임 럼블의 세기를 조절해요. 진폭 제어를 지원하는 진동 모터가 필요하며, 지원하지 않는 기기는 세기 차이를 재현할 수 없어요.</string>
@@ -86,7 +86,7 @@
     <string name="help_checkbox_enable_sticky_modifier_key_virtual_keyboard">Shift, Ctrl, Alt 같은 화면 보조 키를 탭한 뒤에도 활성 상태로 유지해요. 여러 가상 키를 함께 누르지 않고 단축키를 한 키씩 입력할 수 있어요.</string>
     <string name="help_checkbox_disable_warnings">스트림 위에 표시되는 연결 품질 경고 메시지를 숨겨요. 네트워크 문제를 해결하거나 통계 패널을 숨기지는 않아요. 문제를 해결하는 동안에는 경고를 표시해 두세요.</string>
     <string name="help_checkbox_remember_zoom_pan">다음 세션에서도 스트림 확대와 화면 위치를 복원해요. 끄면 현재 스트림이 끝날 때 확대 및 이동 조정이 사라져요.</string>
-    <string name="help_checkbox_enable_pip">다른 Android 앱을 사용하는 동안 스트림을 작은 PIP 창에 계속 표시해요. 작은 창은 보기 전용이에요. PC를 조작하려면 전체 스트림으로 돌아가세요.</string>
+    <string name="help_checkbox_enable_pip">다른 Android 앱을 사용하는 동안 스트림을 작은 PIP 창에 계속 표시해요. 작은 창은 보기 전용이에요. 조작하려면 전체 스트림으로 돌아가세요.</string>
     <string name="help_checkbox_window_fullscreen">DELOS를 창 대신 전체 화면으로 열어요. F11로 언제든 전체 화면과 창을 전환할 수 있어요.</string>
     <string name="help_checkbox_show_onscreen_controls">터치 플레이를 위해 영상 위에 가상 게임패드를 표시해요. 플레이 중에 스트림 메뉴에서도 이 컨트롤을 표시하거나 숨길 수 있어요.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">실제 컨트롤러가 연결된 동안 가상 게임패드를 자동으로 숨겨요. 컨트롤러 연결이 끊기면 터치 컨트롤이 다시 나타나요.</string>
@@ -112,7 +112,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">멀티 터치 게임 입력의 세로 감도를 설정해요. 값이 높을수록 같은 손가락 움직임으로 더 많이 세로 이동하거나 회전하고, 낮을수록 더 세밀하게 조작할 수 있어요.</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 가로 포인터 속도를 설정해요. 높이면 짧은 스와이프로 데스크톱을 가로지르고, 낮추면 더 정확하게 위치를 잡을 수 있어요.</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 세로 포인터 속도를 설정해요. 높이면 위아래로 더 빠르게 움직이고, 낮추면 더 정확하게 위치를 잡을 수 있어요.</string>
-    <string name="help_checkbox_enable_perf_overlay">FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴의 오버레이 페이지에서 켜고 끄기, 전체와 간단 전환, 크기 조절을 할 수 있어요.</string>
+    <string name="help_checkbox_enable_perf_overlay">FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, 전송 전 처리 시간(알 수 있는 경우), 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴의 오버레이 페이지에서 켜고 끄기, 전체와 간단 전환, 크기 조절을 할 수 있어요.</string>
     <string name="help_checkbox_enable_perf_overlay_lite">전체 패널 대신 상단 중앙에 간단한 통계 한 줄을 사용해요. 게임 화면을 더 많이 보고 싶을 때 선택하세요. 스트림 메뉴의 오버레이 페이지에서 전체 통계와 간단한 통계를 전환해요.</string>
     <string name="help_seekbar_stats_size">전체 통계 패널과 간단 통계 줄을 80~120 %% 범위에서 작게 또는 크게 표시해요. 크게 하면 읽기 쉽고, 작게 하면 게임 화면이 더 많이 보여요. 스트림 중에는 스트림 메뉴의 오버레이 페이지에서 바꿀 수 있어요.</string>
     <string name="help_video_format">PC가 영상을 압축할 때 사용할 코덱을 선택해요. PC 인코더와 이 기기의 디코더가 모두 지원해야 해요. 최신 코덱은 대역폭을 덜 쓸 수 있지만 호환성과 디코딩 부담은 기기마다 달라요.</string>
@@ -158,7 +158,7 @@
     <string name="help_list_audio_config_51">PC에 오디오 채널 6개를 요청해요. 완전한 5.1 재생 환경에서 선택하세요. 채널이 빠지면 스테레오를 사용하세요.</string>
     <string name="help_list_audio_config_71">PC에 오디오 채널 8개를 요청해요. 완전한 7.1 재생 환경에서 선택하세요. 채널이 빠지면 스테레오를 사용하세요.</string>
     <string name="help_list_audio_config_auto">스트림을 시작할 때 채널을 골라요. 기기의 출력이나 공간 음향이 재생할 수 있으면 7.1 또는 5.1(HDMI, USB, 리시버, 헤드폰이나 스피커의 공간 음향), 아니면 스테레오예요.</string>
-    <string name="help_list_rumble_feel_original">게임 럼블을 PC가 보낸 그대로 재생해요.</string>
+    <string name="help_list_rumble_feel_original">게임 럼블을 게임이 보낸 그대로 재생해요.</string>
     <string name="help_list_rumble_feel_gentle">게임 럼블을 부드럽고 약하게 해요.</string>
     <string name="help_list_rumble_feel_kick_only">럼블마다 짧고 강하게 시작한 뒤 보통 세기로 진동해요.</string>
     <string name="help_list_rumble_feel_pulse_25">게임 럼블을 느린 펄스로 바꿔 묵직하게 해요.</string>
@@ -214,7 +214,7 @@
     <string name="stream_help_overlay_mode">전체: 모서리에 패널을 표시해요. 간단: 상단 가운데에 한 줄로 표시해요. 바로 적용되고 저장돼요.</string>
     <string name="stream_help_overlay_size">통계를 80~120 %% 범위에서 작게 또는 크게 표시해요. 바로 적용되고 저장돼요.</string>
     <string name="stream_help_brightness">이번 스트림 동안 이 기기의 밝기를 조절해요. 끝나면 시스템 설정으로 돌아가요.</string>
-    <string name="stream_help_screen_brightness">이 기기의 화면 밝기를 바로 바꿔요. 끝나면 시스템 설정으로 돌아가요. PC나 모니터에는 적용되지 않아요.</string>
+    <string name="stream_help_screen_brightness">이 기기의 화면 밝기를 바로 바꿔요. 끝나면 시스템 설정으로 돌아가요. 모니터에는 적용되지 않아요.</string>
     <string name="stream_help_bitrate">다시 연결하지 않고 새 비디오 비트레이트를 요청해요. Vibepollo가 필요하며 호스트가 상한을 둘 수 있어요. 이번 스트림 동안 유지돼요.</string>
     <string name="stream_help_apply_bitrate">요청한 비트레이트를 PC로 보내요. 적용되는 값은 더 낮을 수 있어요. 저장된 기본값은 바뀌지 않아요.</string>
     <string name="stream_help_delos_pearl">DELOS 팀이 직접 만든 업스케일러. 낮은 해상도의 스트림을 업스케일하거나 기본 해상도를 슈퍼샘플링해요. 바로 적용되고 저장돼요.</string>

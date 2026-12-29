@@ -24,6 +24,7 @@ import com.limelight.DelosStreamActivity
 import com.limelight.shell.data.qrCode
 import com.limelight.shell.xbox.XBOX_CONSOLE_EXTRA
 import com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA
+import com.limelight.shell.xbox.launchXboxStream
 import com.limelight.diag.DiagLog
 import java.util.Locale
 import java.util.TimeZone
@@ -185,6 +186,7 @@ class XboxFirstLightActivity : Activity() {
         show(if (consoles.isEmpty()) "No console found. Turn it on and allow remote features in its settings." else "Turn the console on, then tap it.")
         for (console in consoles) button("${console.name}\n${power(console.power)}") { run(console, XboxTest.WITH_INPUT) }
         button(qualityLabel()) { quality(::showConsoles) }
+        for (console in consoles) button("Probe \"Play from the console\": ${console.name}") { probePage(console) }
         button("Cloud gaming") { cloud() }
         button("Look again") { startOver() }
         button("Sign out") { signOut() }
@@ -249,6 +251,128 @@ class XboxFirstLightActivity : Activity() {
         button("Back to the consoles") { startOver() }
     }
 
+    // ---- "Play from the console": what the console allows (decisions 55 to 57). Every request is one press, and nothing is repeated ----
+
+    private var installed: List<XboxConsoleProbe.Installed>? = null
+    /** The answer to the same question without a console. */
+    private var anywhere: List<XboxConsoleProbe.Installed>? = null
+    private var installedOn: String? = null
+    /** What each press brought, for the owner to read; the log has the codes alone. */
+    private var probed = emptyList<String>()
+
+    private fun probe() = XboxConsoleProbe(http, tokens, log) { UUID.randomUUID().toString() }
+    private fun library() = service.library.state.value.games
+
+    private fun probePage(console: XboxConsole, note: String? = null) {
+        if (installedOn != console.id) { installed = null; anywhere = null; probed = emptyList(); installedOn = console.id }
+        show(note ?: "What can DELOS do on ${console.name}?")
+        text("Nothing happens by itself: every button sends one question or one command. State when last looked: ${power(console.power)}", 16f)
+        probed.forEach { text(it, 16f) }
+        button("1. What is installed?") { readInstalled(console, console.id) }
+        button("1b. The same question without naming the console") { readInstalled(console, null) }
+        installed?.let { button("The names of all entries") { namesPage(console, it) } }
+        anywhere?.let { button("The names of all entries of 1b") { namesPage(console, it) } }
+        if (installed != null || anywhere != null) {
+            val list = (installed.orEmpty() + anywhere.orEmpty()).filter { it.product != null }.distinctBy { it.product }
+            val there = list.mapTo(HashSet()) { it.product!! }
+            val known = library().mapTo(HashSet()) { it.id }
+            button("2. Start something that is installed") {
+                probeList(console, "Start what on the console?", list.sortedWith(compareByDescending<XboxConsoleProbe.Installed> { it.product in known }.thenByDescending { it.bytes }).map { it.product!! to it.name }, installed = true)
+            }
+            button("3. Open a Game Pass game that is NOT in the list") {
+                probeList(console, "Which game that is not on the console?", library().filter { it.playable && it.id !in there }.sortedBy { it.name.lowercase() }.map { it.id to it.name }, installed = false)
+            }
+        }
+        button("Any game of our library, by its name") {
+            probeList(console, "Which game? It may be installed or not.", library().sortedBy { it.name.lowercase() }.map { it.id to it.name }, installed = null)
+        }
+        button("4. Open the console's stream, to see where it stands") { launchXboxStream(this, console.id, console.name, null) }
+        button("Back to the consoles") { startOver() }
+    }
+
+    private fun readInstalled(console: XboxConsole, id: String?) {
+        show("Asking the console.")
+        start {
+            val from = System.nanoTime()
+            val catalogue = library().mapTo(HashSet()) { it.id }
+            val found = probe().installed(id, catalogue)
+            val took = (System.nanoTime() - from) / 1_000_000
+            ui {
+                if (id == null) anywhere = found else installed = found
+                probed = probed + "${if (id == null) "1b, without the console" else "1, on the console"}, answered in $took ms:" + XboxConsoleProbe.counts(found, catalogue)
+                probePage(console, "That is the answer.")
+            }
+        }
+    }
+
+    private fun namesPage(console: XboxConsole, list: List<XboxConsoleProbe.Installed>) {
+        val known = library().mapTo(HashSet()) { it.id }
+        show("All ${list.size} entries (+ is in our library)")
+        text(list.sortedByDescending { it.bytes }.joinToString("\n") { "${if (it.product in known) "+" else "–"} ${it.name.ifEmpty { "(no name)" }}: ${it.facts}" }, 16f).gravity = Gravity.START
+        button("Back") { probePage(console) }
+    }
+
+    private fun probeList(console: XboxConsole, heading: String, games: List<Pair<String, String>>, installed: Boolean?, part: String = "") {
+        show(if (games.isEmpty()) "There is none to choose from. Open the library once in DELOS, then look again." else heading)
+        val field = EditText(this).apply {
+            setTextColor(Color.WHITE)
+            isSingleLine = true
+            setText(part)
+        }
+        column.addView(field, LinearLayout.LayoutParams(minOf(dp(480), resources.displayMetrics.widthPixels - dp(48)), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        button("Show only names with this") { probeList(console, heading, games, installed, field.text.toString().trim()) }
+        val found = games.filter { it.second.contains(part, ignoreCase = true) }
+        for ((product, name) in found.take(MOST_ROWS)) button(name.ifEmpty { "(no name)" }) { openPage(console, product, name, installed) }
+        if (found.size > MOST_ROWS) text("${found.size - MOST_ROWS} more: write a part of the name.", 16f)
+        button("Back") { probePage(console) }
+    }
+
+    private fun kind(installed: Boolean?) = when (installed) { true -> "installed"; false -> "not listed"; null -> "any library" }
+
+    /** The last look before the command: a second press sends it. */
+    private fun openPage(console: XboxConsole, product: String, name: String, installed: Boolean?) {
+        show(name)
+        text(when (installed) {
+            true -> "This starts it on ${console.name}, now. A game that runs there may be closed."
+            false -> "This game is not in the console's list. The same command is sent: the console may open its Store page, ask to install it, or refuse. Watch its picture."
+            null -> "If it is on ${console.name}, it may start now and close a game that runs there; if not, the console may open its Store page. Watch its picture."
+        }, 18f)
+        button(if (installed == true) "Start it on the console" else "Send it to the console") {
+            show("Sending it.")
+            start {
+                val operation = try {
+                    probe().open(console.id, product)
+                } catch (e: XboxException) {
+                    if (e.failure == XboxFailure.CANCELLED) throw e
+                    log.line("probe: ${kind(installed)} game refused")
+                    ui { probed = probed + "$name: refused, ${e.message}"; probePage(console, "The console refused.") }
+                    return@start
+                }
+                log.line("probe: ${kind(installed)} game sent")
+                ui { probed = probed + "$name: the service took the command"; sentPage(console, name, operation) }
+            }
+        }
+        button("Back") { probePage(console) }
+    }
+
+    private fun sentPage(console: XboxConsole, name: String, operation: String?, answers: List<String> = emptyList()) {
+        show("Sent: $name. What does the console show?")
+        answers.forEach { text(it, 16f) }
+        if (operation != null) button("Ask how it went") {
+            show("Asking.")
+            start {
+                val now = probe().status(console.id, operation).ifEmpty { listOf("The service says nothing of it.") }
+                ui { probed = probed + now.map { "$name: $it" }; sentPage(console, name, operation, answers + now) }
+            }
+        } else text("The answer named no operation to ask about.", 16f)
+        for (seen in listOf("The game started", "Its Store page opened", "It asked to install", "Nothing happened", "Something else")) button("I saw: $seen") {
+            log.line("probe: seen on the console: $seen")
+            probed = probed + "$name, seen: $seen"
+            probePage(console, "Noted.")
+        }
+        button("Back") { probePage(console) }
+    }
+
     // ---- Cloud gaming, first light: nothing here starts a title but the button that says so ----
 
     private var logins: List<XboxCloudLogin> = emptyList()
@@ -283,7 +407,7 @@ class XboxFirstLightActivity : Activity() {
         if (allowed.isNotEmpty()) {
             button("1. Load the titles") { loadTitles() }
             button("2. Measure the way to the regions") { measure() }
-            button("3. Choose the region (now: ${XboxRegions.chosen ?: "the service's default"})") { regions() }
+            button("3. Choose the region (now: ${service.store.server ?: "the service's default"})") { regions() }
         }
         if (allowed.isNotEmpty()) button("4. The play time that is left") { playTime() }
         if (allowed.isNotEmpty()) button("5. ${qualityLabel()}") { quality(::cloudPage) }
@@ -320,12 +444,12 @@ class XboxFirstLightActivity : Activity() {
         }
     }
 
-    /** For this run of the app: whether the service lets another region than its default play shows only a real start. */
+    /** The setting of the XBOX settings. */
     private fun regions() {
         show("Where should the games run?")
-        text("Your login does not say that a region may be chosen, so this is a test. If the region refuses, the service's default plays. The last cloud stream tells which one it was.", 16f)
-        button("The service's default") { XboxRegions.chosen = null; cloudPage() }
-        for (region in allRegions().sortedBy { it.name }) button(region.name + if (region.default) " (default)" else "") { XboxRegions.chosen = region.name; cloudPage() }
+        text("The same choice as in the XBOX settings. If the region refuses, the service's default plays. The last cloud stream tells which one it was.", 16f)
+        button("The service's default") { service.servers.choose(null); cloudPage() }
+        for (region in allRegions().sortedBy { it.name }) button(region.name + if (region.default) " (default)" else "") { service.servers.choose(region.name); cloudPage() }
         button("Back") { cloudPage() }
     }
 

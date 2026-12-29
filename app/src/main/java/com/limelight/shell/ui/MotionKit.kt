@@ -1,18 +1,16 @@
 package com.limelight.shell.ui
 
-import com.limelight.shell.platform.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -26,6 +24,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -37,8 +36,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -56,9 +56,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,13 +71,14 @@ import androidx.compose.ui.modifier.modifierLocalOf
 import androidx.compose.ui.modifier.modifierLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.offset
+import com.limelight.shell.platform.SystemClock
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /*
  * The building blocks of the motion language (docs/GUI.md, "Motion"): modifiers, state holders, a switch, the gliding
@@ -142,6 +144,87 @@ private fun directionalFadeThrough(travel: Int, stagePx: Float): ContentTransfor
     if (slide == 0) return fade
     return (fade.targetContentEnter + slideInHorizontally(tween(Motion.TITLE_IN, easing = Motion.TitleEase)) { slide }) togetherWith
         (fade.initialContentExit + slideOutHorizontally(tween(Motion.INFO_OUT, easing = Motion.TitleEase)) { -slide })
+}
+
+/**
+ * How one sheet gives way to the next ([SheetThrough]). [travel]: the side the next one comes from, as in [FadeThrough]; [zoom]: its tiles' size
+ * against the leaving one's, scaled round [leaves] in the old sheet and [comes] in the new one (raw px). Reduced motion and a TV: neither.
+ */
+class SheetMove(val travel: Int = 0, val zoom: Float = 1f, val leaves: Offset = Offset.Zero, val comes: Offset = Offset.Zero)
+
+/** One sheet on its way, with its own motion: what interrupts it goes on from here. */
+internal class Sheet<T>(var value: T, alpha: Float) {
+    val alpha = Animatable(alpha)
+    val scale = Animatable(1f)
+    val slide = Animatable(0f)
+    var pivot = Offset.Zero
+    var scaleTo = 1f
+    var slideTo = 0f
+}
+
+internal class SheetTurn<T>(first: T) {
+    var now by mutableStateOf(Sheet(first, 1f))
+    var leaving by mutableStateOf<Sheet<T>?>(null)
+    private var scaleFrom = 1f
+    private var slideFrom = 0f
+
+    /** Before anything is read of it in this composition: the next sheet is there in the frame its [target] is. */
+    fun show(target: T, key: (T) -> Any?, move: (T, T) -> SheetMove, slidePx: Float) {
+        if (key(target) == key(now.value)) { now.value = target; return }
+        // Only one more is ever composed: the one that is seen more goes on leaving, the other was never really there
+        val old = leaving.let { if (it != null && it.alpha.value > now.alpha.value) it else now }
+        val to = move(old.value, target)
+        if (old === now) {
+            old.pivot = to.leaves
+            old.scaleTo = old.scale.value * Motion.zoomScale(to.zoom)
+            old.slideTo = -slidePx * to.travel
+            leaving = old
+        }
+        now = Sheet(target, 0f).also { it.pivot = to.comes }
+        slideFrom = slidePx * to.travel
+        scaleFrom = 1f / Motion.zoomScale(to.zoom)
+    }
+
+    suspend fun run() = coroutineScope {
+        val old = leaving
+        val new = now
+        if (old != null) launch {
+            launch { old.scale.animateTo(old.scaleTo, tween(Motion.INFO_OUT, easing = Motion.Ease)) }
+            launch { old.slide.animateTo(old.slideTo, tween(Motion.INFO_OUT, easing = Motion.TitleEase)) }
+            old.alpha.animateTo(0f, tween(Motion.INFO_OUT, easing = Motion.Ease))
+            leaving = null
+        }
+        if (new.alpha.value < 1f) {
+            new.scale.snapTo(scaleFrom)
+            new.slide.snapTo(slideFrom)
+            launch { new.slide.animateTo(0f, tween(Motion.TITLE_IN, easing = Motion.TitleEase)) }
+            launch { new.scale.animateTo(1f, tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) }
+            launch { new.alpha.animateTo(1f, tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) }
+        }
+    }
+}
+
+/**
+ * [FadeThrough] for a large sheet that is costly to compose (a grid of covers; docs/DESIGN_SYSTEM.md, Patterns, "Sheet zoom"): on its numbers, and with
+ * [SheetMove.zoom] the old sheet scales towards the new tiles' size as it fades while the new one arrives from the other side of that scale. Nothing
+ * in a sheet travels by itself. A change during a change goes on from what is seen, and never more than one leaving sheet is composed.
+ */
+@Composable
+fun <T> SheetThrough(target: T, modifier: Modifier = Modifier, contentKey: (T) -> Any?, move: (from: T, to: T) -> SheetMove, content: @Composable (T) -> Unit) {
+    val turn = remember { SheetTurn(target) }
+    turn.show(target, contentKey, move, Motion.INFO_SLIDE * stageUnit())
+    LaunchedEffect(turn.now) { turn.run() }
+    Box(modifier) {
+        for (sheet in listOfNotNull(turn.leaving, turn.now)) key(sheet) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = sheet.alpha.value
+                scaleX = sheet.scale.value
+                scaleY = sheet.scale.value
+                translationX = sheet.slide.value
+                if (size.width > 0f && size.height > 0f) transformOrigin = TransformOrigin(sheet.pivot.x / size.width, sheet.pivot.y / size.height)
+            }) { content(sheet.value) }
+        }
+    }
 }
 
 // ---- Entrance ----
@@ -514,7 +597,7 @@ fun MotionSwitch(on: Boolean, width: Float, height: Float, offTrack: Color, modi
             .drawBehind {
                 // Off: a light veil. On: the accent fading into the second accent, like the slider's fill
                 drawRoundRect(offTrack.fade(1f - lit), cornerRadius = CornerRadius(size.height / 2f))
-                if (lit > 0f) drawRoundRect(Brush.horizontalGradient(listOf(colors.fill.copy(alpha = lit), colors.accent2.copy(alpha = lit))), cornerRadius = CornerRadius(size.height / 2f))
+                if (lit > 0f) drawRoundRect(Brush.horizontalGradient(listOf(colors.fill.copy(alpha = lit), colors.gradientEnd.copy(alpha = lit))), cornerRadius = CornerRadius(size.height / 2f))
                 if (lit < 1f && colors.offEdge.alpha > 0f) {
                     val edge = 2f * k
                     drawRoundRect(

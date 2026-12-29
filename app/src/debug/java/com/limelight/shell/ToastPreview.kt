@@ -35,7 +35,14 @@ internal object ToastPreview {
         val kind = intent.getStringExtra("preview_kind") ?: "info"
         val double = intent.getIntExtra("preview_double", 0) == 1
         val long = intent.getIntExtra("preview_long", 0) == 1
-        return { ToastPreviewScreen(shell, kind, double, long) }
+        // `--ez preview_ps true`: over a PlayStation stream
+        val side = if (intent.getBooleanExtra("preview_ps", false)) com.limelight.shell.side.PlatformSide.PLAYSTATION else null
+        return {
+            if (side == null) ToastPreviewScreen(shell, kind, double, long)
+            else androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides com.limelight.shell.ui.overVideoColors(PreviewFixtures.look, null, side)) {
+                ToastPreviewScreen(shell, kind, double, long)
+            }
+        }
     }
 }
 

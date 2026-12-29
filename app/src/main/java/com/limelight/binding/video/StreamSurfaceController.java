@@ -334,6 +334,11 @@ public final class StreamSurfaceController implements StreamSurfaceHost {
         return decoder != null && decoder.hasPresentedFrame();
     }
 
+    /** What the loader waits for before it opens ({@link LaunchFlow}). */
+    public LaunchVideo getLaunchVideo() {
+        return decoder != null ? decoder.getLaunchVideo() : new LaunchVideo(false);
+    }
+
     public void setLaunchArrivalProgress(float progress) {
         if (decoder != null) decoder.setLaunchArrivalProgress(progress);
     }

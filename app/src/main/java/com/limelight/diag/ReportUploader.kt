@@ -1,6 +1,7 @@
 package com.limelight.diag
 
 import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 import com.limelight.BuildConfig
 import com.limelight.shell.data.MetadataProxy
 import okhttp3.HttpUrl
@@ -48,7 +49,8 @@ sealed interface ReportUpload {
  *
  * Blocking: callers run it off the main thread. The text is sent gzip-compressed as `text/plain; charset=utf-8`. Redirects are
  * not followed, the address must be HTTPS (loopback addresses are accepted for tests), and the link in the answer is used only
- * when it is `<service address>/r/<22 characters of an id>`. Neither the text nor the link is logged.
+ * when it is `<service address>/r/<22 characters of an id>`. The service may name the page of the DELOS site that shows the report
+ * ([PUBLIC_LINK]); that is then the link people get. Neither the text nor the link is logged.
  */
 class ReportUploader(baseUrl: String = BuildConfig.DELOS_REPORTS_URL, http: OkHttpClient = DEFAULT_CLIENT) {
     private val endpoint: HttpUrl? = MetadataProxy.url(baseUrl, "v1/reports")
@@ -101,6 +103,9 @@ class ReportUploader(baseUrl: String = BuildConfig.DELOS_REPORTS_URL, http: OkHt
         /** How long the service keeps a report (`TTL_SECONDS` of the Worker), for the texts that say so. */
         const val KEPT_DAYS = 30
 
+        /** The page of the DELOS site that shows a report, in front of its id; the only address but the service's own that is accepted. */
+        private const val PUBLIC_LINK = "https://delos-stream.com/log/"
+
         private val ID = Regex("[A-Za-z0-9_-]{22}")
 
         private val DEFAULT_CLIENT: OkHttpClient by lazy {
@@ -123,14 +128,14 @@ class ReportUploader(baseUrl: String = BuildConfig.DELOS_REPORTS_URL, http: OkHt
 
         private fun errorCode(body: String): String? = runCatching { JsonParser.parseString(body).asJsonObject.get("error").asString }.getOrNull()
 
-        /** The upload an answer of status 201 stands for, or null when the body is not `{id, url, expires[, rescrubbed]}` with a link of [endpoint]'s service. */
+        /** The upload an answer of status 201 stands for, or null when the body is not `{id, url[, link], expires[, rescrubbed]}` with a link of [endpoint]'s service. */
         internal fun parse(endpoint: HttpUrl, body: String): ReportUpload.Uploaded? = try {
             val json = JsonParser.parseString(body).asJsonObject
             val id = json.get("id").asString
             val link = json.get("url").asString
             val expected = endpoint.newBuilder().encodedPath("/r/$id").query(null).fragment(null).build().toString()
             if (!ID.matches(id) || link.toHttpUrlOrNull()?.toString() != expected) null
-            else ReportUpload.Uploaded(expected, json.get("expires").asString, json.get("rescrubbed")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0)
+            else ReportUpload.Uploaded((PUBLIC_LINK + id).takeIf { (json.get("link") as? JsonPrimitive)?.asString == it } ?: expected, json.get("expires").asString, json.get("rescrubbed")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0)
         } catch (_: RuntimeException) {
             // Not JSON, not an object, a field missing or of another type: the answer is not the service's.
             null

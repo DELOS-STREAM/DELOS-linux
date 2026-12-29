@@ -16,6 +16,7 @@ import java.net.InetAddress
 
 /** Discovery, account id, sign-in redirect, registration answers and the PlayStation settings file. */
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(shadows = [com.limelight.shadows.ShadowMoonBridge::class])
 class PsSmallPartsTest {
     private val address = InetAddress.getByName("192.168.0.20")
 
@@ -168,6 +169,32 @@ class PsSmallPartsTest {
         assertEquals(PreferenceConfiguration.FRAME_PACING_BALANCED, streamed("balanced"))
         // A debug A/B override is not stored: the stream itself replaces it
         assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, PsPrefs.framePacing(PreferenceConfiguration.FRAME_PACING_PHASE_LOCK))
+        assertEquals(PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS, PsPrefs.framePacing(PreferenceConfiguration.FRAME_PACING_CAP_FPS))
+    }
+
+    /** What 1.7 offered on a console and only a PC can do: the file of either model gets the mode the stream always ran as. */
+    @Test fun aStoredPcPacingBecomesTheOneTheStreamRanAs() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pc = context.getSharedPreferences("a_pc_profile", Context.MODE_PRIVATE)
+        for (ps5 in listOf(true, false)) for ((stored, now) in mapOf("warp" to "latency", "warp2" to "latency", "cap-fps" to "smoothness",
+            "latency" to "latency", "balanced" to "balanced", "smoothness" to "smoothness", "fast-vsync" to "fast-vsync")) {
+            pc.edit().putString("frame_pacing", stored).commit()
+            PsPrefs.prefs(context, ps5).edit().putString("frame_pacing", stored).commit()
+            repeat(2) { assertEquals("$stored, PS5 $ps5", now, PsPrefs.prefs(context, ps5).getString("frame_pacing", null)) }
+            assertEquals("nothing is asked of a PC", 0, PreferenceConfiguration.readPreferences(context, PsPrefs.prefs(context, ps5)).framePacingWarpFactor)
+            assertEquals("a PC keeps its own", stored, pc.getString("frame_pacing", null))
+        }
+        // A mode the player chooses after that stays
+        PsPrefs.prefs(context).edit().putString("frame_pacing", "balanced").commit()
+        assertEquals("balanced", PsPrefs.prefs(context).getString("frame_pacing", null))
+    }
+
+    /** The first PS4 file is a copy of the PS5's, which may still hold an old mode. */
+    @Test fun thePs4sFirstFileTakesTheReplacedPacing() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PsPrefs.prefs(context).edit().putString("frame_pacing", "cap-fps").commit()
+        context.getSharedPreferences(PsPrefs.FILE_PS4, Context.MODE_PRIVATE).edit().clear().commit()
+        assertEquals("smoothness", PsPrefs.prefs(context, ps5 = false).getString("frame_pacing", null))
     }
 
     @Test fun bitrateCeilingsGrowWithTheSize() {

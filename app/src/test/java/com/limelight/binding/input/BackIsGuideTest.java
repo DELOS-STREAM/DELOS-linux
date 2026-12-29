@@ -30,6 +30,8 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.shadows.ShadowGameManager;
 import com.limelight.shadows.ShadowMoonBridge;
+import com.limelight.shell.data.ProfileStore;
+import com.limelight.shell.settings.StreamMenuSettings;
 import com.limelight.ui.GameGestures;
 
 import org.junit.After;
@@ -44,6 +46,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /** Back as the stream's own button: on a console the PS or XBOX button from the press to the release, on a PC Guide (a tap) and Task View (a
  * hold). Select + Start opens the stream menu before these keys get here (ButtonShortcutTest). */
@@ -233,5 +236,53 @@ public class BackIsGuideTest {
         idle(10);
         assertEquals(4, keys.size());
         assertEquals(List.of(), sent);
+    }
+
+    private void usbPad() {
+        AbstractController pad = mock(AbstractController.class);
+        when(pad.getControllerId()).thenReturn(7);
+        when(pad.getType()).thenReturn(MoonBridge.LI_CTYPE_XBOX);
+        handler.deviceAdded(pad);
+    }
+
+    /** The B that closes a first-use hint is the hint's: the game hears neither its press nor its release; the next B is the game's again. */
+    @Test
+    public void aUsbControllersBForAHintIsNotTheGames() throws Exception {
+        pc(true);
+        usbPad();
+        final int a = ControllerPacket.A_FLAG, b = ControllerPacket.B_FLAG;
+        when(gestures.isStreamHintOpen()).thenReturn(true);
+        handler.reportControllerState(7, b, 0, 0, 0, 0, 0, 0);
+        when(gestures.isStreamHintOpen()).thenReturn(false);
+        for (int flags : new int[] {b | a, 0, b}) handler.reportControllerState(7, flags, 0, 0, 0, 0, 0, 0);
+        assertEquals(List.of(0, a, 0, b), sent);
+    }
+
+    /** The player's own buttons, a trigger among them, reach the menu; the one that completes them is kept from the game. */
+    @Test
+    public void aUsbControllersOwnMenuButtonsReachTheMenu() throws Exception {
+        StreamMenuSettings.INSTANCE.setButtons(ProfileStore.Companion.currentSettings(ApplicationProvider.getApplicationContext()),
+                Set.of(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_L2));
+        pc(true);
+        usbPad();
+        List<Integer> keys = new ArrayList<>();
+        when(gestures.streamMenuKey(any())).thenAnswer(call -> keys.add(((KeyEvent) call.getArgument(0)).getKeyCode()));
+        List<Byte> pulls = new ArrayList<>();
+        doAnswer(call -> pulls.add(call.getArgument(3))).when(conn)
+                .sendControllerInput(anyShort(), anyShort(), anyInt(), anyByte(), anyByte(), anyShort(), anyShort(), anyShort(), anyShort());
+        handler.reportControllerState(7, ControllerPacket.LS_CLK_FLAG, 0, 0, 0, 0, 0, 0);
+        handler.reportControllerState(7, ControllerPacket.LS_CLK_FLAG, 0, 0, 0, 0, 1, 0);
+        handler.reportControllerState(7, 0, 0, 0, 0, 0, 0, 0);
+        handler.reportControllerState(7, 0, 0, 0, 0, 0, 1, 0);
+        idle(10);
+        assertEquals("the trigger alone is the game's", List.of((byte) 0, (byte) 0, (byte) 0, (byte) 0xFF), pulls);
+        assertEquals(List.of(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_L2), keys.subList(0, 2));
+    }
+
+    /** Some controllers send Menu for Start: Select + Start must open the menu with them too. */
+    @Test
+    public void aControllersMenuIsItsStart() {
+        assertEquals(KeyEvent.KEYCODE_BUTTON_START, handler.button(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU, 0, 0, 0, 0)));
+        assertEquals(KeyEvent.KEYCODE_BUTTON_A, handler.button(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A, 0, 0, 0, 0)));
     }
 }

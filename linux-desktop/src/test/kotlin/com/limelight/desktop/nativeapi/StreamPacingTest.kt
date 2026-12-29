@@ -16,9 +16,10 @@ class StreamPacingTest {
         fun uneven(refreshes: Int) = steps.count { it != refreshes }
     }
 
-    private fun run(mode: WindowPacingMode, fps: Int, hz: Int, jitterMs: Double, frames: Int = 900): Shown {
+    private fun run(mode: WindowPacingMode, fps: Int, hz: Int, jitterMs: Double, frames: Int = 900, setting: Int = fps, arriving: Int? = null): Shown {
         val pacing = StreamPacing<Long> { it }
-        pacing.configure(mode, hz, fps, 4)
+        pacing.arrivalFps = { arriving }
+        pacing.configure(mode, hz, setting, 4)
         val period = 1_000_000_000L / hz
         val frame = 1_000_000_000L / fps
         val grid = System.nanoTime()
@@ -86,5 +87,13 @@ class StreamPacingTest {
         val (mode, fps) = WindowPacingMode.select(PreferenceConfiguration.FRAME_PACING_CAP_FPS, 60f, 120)
         assertEquals(WindowPacingMode.ORDERED to 60f, mode to fps)
         assertEquals(0, run(mode, 60, 120, 4.0).dropped)
+    }
+
+    /** A console's 30 fps game under a setting of 60 has the slack of its own rate (Android: ArrivalRate). */
+    @Test fun aConsolesPacingFollowsTheRateThatArrives() {
+        val known = run(WindowPacingMode.BALANCED, 30, 60, 12.0, setting = 60, arriving = 30)
+        val asked = run(WindowPacingMode.BALANCED, 30, 60, 12.0, setting = 60)
+        assertTrue(known.uneven(2) < asked.uneven(2) / 4, "uneven ${known.uneven(2)}, with the setting alone ${asked.uneven(2)}")
+        assertEquals(0, known.dropped)
     }
 }

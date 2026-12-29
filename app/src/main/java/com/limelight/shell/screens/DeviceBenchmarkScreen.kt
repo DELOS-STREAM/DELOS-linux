@@ -378,7 +378,7 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeigh
                 drawCircle(colors.line, r, style = Stroke(2f * k))
                 val sweep = 360f * progress.coerceIn(0f, 1f)
                 if (sweep > 0f) drawArc(
-                    Brush.linearGradient(listOf(colors.accent, colors.accent2), start = Offset(0f, size.height), end = Offset(size.width, 0f)),
+                    Brush.linearGradient(listOf(colors.accent, colors.gradientEnd), start = Offset(0f, size.height), end = Offset(size.width, 0f)),
                     135f, sweep, false, topLeft = center - Offset(r, r), size = androidx.compose.ui.geometry.Size(2 * r, 2 * r),
                     style = Stroke(5f * k, cap = StrokeCap.Round),
                 )
@@ -398,7 +398,7 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeigh
         }
         Box(Modifier.padding(top = gaps[2].px).width(640.px).height(BenchmarkRunning.BAR.px).clip(RoundedCornerShape(3.px)).background(colors.surface3)) {
             Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(BenchmarkRunning.BAR.px).clip(RoundedCornerShape(3.px))
-                .background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
+                .background(Brush.horizontalGradient(listOf(colors.accent, colors.gradientEnd))))
         }
         Row(Modifier.padding(top = gaps[3].px).width(640.px), horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(res.getString(R.string.device_benchmark_percent, (progress * 100f).roundToInt()), style = meta)

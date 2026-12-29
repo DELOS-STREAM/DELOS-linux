@@ -12,6 +12,7 @@ class StartFocusTest {
         assertEquals(R.string.shell_hint_connect, StartFocus.aHint(null))
         assertEquals(R.string.shell_hint_pair, StartFocus.aHint(StartFocus.ADD))
         assertEquals(R.string.shell_hint_open, StartFocus.aHint(StartFocus.SETTINGS))
+        assertEquals("the XBOX account opens the cloud's games", R.string.shell_hint_open, StartFocus.aHint(StartFocus.CARD))
         assertEquals(R.string.shell_hint_open, StartFocus.aHint(StartFocus.PROFILE))
     }
 }

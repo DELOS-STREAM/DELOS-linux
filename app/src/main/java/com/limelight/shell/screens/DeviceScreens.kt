@@ -644,15 +644,13 @@ internal object StartFocus {
 
     /**
      * What A does on the focused element [key] of either side ([ShellState.startFocus]), for the hint bar: connect to a PC or console,
-     * pair a new one, open the settings or the profiles (Steam Deck, 2026-12-19: "Connect" showed on PC settings). Null: nothing yet, so
-     * no hint promises it (the XBOX account until its library exists).
+     * pair a new one, open the settings, the profiles or the cloud's games (Steam Deck, 2026-12-19: "Connect" showed on PC settings).
      */
-    fun aHint(key: String?): Int? = when (key) {
-        CARD -> null
+    fun aHint(key: String?): Int = when (key) {
         ADD -> R.string.shell_hint_pair
         XBOX_ADD -> R.string.xbox_hint_add
         ENTRY, ENTRY_CLOUD, HALF_CONSOLES, HALF_CLOUD -> R.string.shell_hint_select
-        SETTINGS, PROFILE -> R.string.shell_hint_open
+        CARD, SETTINGS, PROFILE -> R.string.shell_hint_open
         else -> R.string.shell_hint_connect
     }
 }

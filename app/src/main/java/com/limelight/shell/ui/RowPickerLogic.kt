@@ -113,6 +113,8 @@ internal object PickerLayout {
     /** The options' card and the slider popup's: the slider's is about twice as wide, its buttons and number are for a finger. */
     const val OPTIONS_WIDTH = 560f
     const val VALUE_WIDTH = 1040f
+    /** A list whose entries have a detail and a measured value. */
+    const val LIVE_WIDTH = 760f
     const val CORNER = StreamMenuLayout.POPOVER_RADIUS
     const val CARET_HEIGHT = StreamMenuLayout.CARET_HEIGHT
     const val CARET_WIDTH = StreamMenuLayout.CARET_WIDTH
@@ -146,6 +148,8 @@ internal object PickerLayout {
      */
     const val LIST_ROOM = 3f + FocusSpacing.AIR - PAD
     const val LIST_SIDE = 3f + FocusSpacing.AIR
+    /** Where a longer list goes on behind an edge, its entries fade over this. */
+    const val LIST_FADE = 36f
 
     /**
      * The slider popup for a finger (stage pixels; 72 is 56 dp): padding, title, the number's field and the row of ◀ track ▶, with a gap between them.
@@ -164,11 +168,11 @@ internal object PickerLayout {
     /** The card of an options list: [selected] lies over the row ([anchor], stage pixels; null: centred on the stage). */
     fun options(
         anchor: Rect?, count: Int, selected: Int, stageW: Float, stageH: Float,
-        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom, side: Float = SIDE_MARGIN,
+        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom, side: Float = SIDE_MARGIN, width: Float = OPTIONS_WIDTH,
     ): PickerPlacement {
         val room = (stageH - top - bottom - CHROME).coerceAtLeast(OPTION)
         val list = listHeight(count).coerceAtMost(room)
-        return card(anchor, CHROME + list, list, OPTIONS_WIDTH, stageW, stageH, top, bottom, side)
+        return card(anchor, CHROME + list, list, width, stageW, stageH, top, bottom, side)
     }
 
     /** The card of the slider popup, its middle over the row. */

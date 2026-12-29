@@ -38,6 +38,7 @@ class XboxCloudStateTest {
         override val state = MutableStateFlow(now)
         override val playedChanges = MutableStateFlow(0)
         override fun shown() = Unit
+        override fun glance() = Unit
         override fun refresh() = Unit
         override fun visible(ids: List<String>) = Unit
         override fun kept(address: String, kind: CloudPicture) = null
@@ -80,11 +81,62 @@ class XboxCloudStateTest {
         assertEquals(page, state.page.number)
     }
 
+    @Test fun theSameGamesInTheSamePlacesShowWhatIsNewAboutThem() = runBlocking {
+        val state = state(first.copy(recent = listOf(CloudPlayed("a", 9), CloudPlayed("b", 5))))
+        state.recent = 1
+        val page = state.page.number
+        val next = state.catalog.library.copy(games = first.games.map { it.copy(cover = "new") })
+        state.take(next) { true }
+        assertEquals(page, state.page.number)
+        assertEquals(listOf("new"), state.page.games.map { it.cover }.distinct())
+        state.take(next.copy(recent = listOf(CloudPlayed("c", 20)) + next.recent)) { true }
+        assertEquals("the box stays on its game", "b", state.catalog.recentGames[state.recent].id)
+    }
+
+    @Test fun anotherAccountStartsAnew() {
+        val library = Library(first)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val state = XboxCloudState.of(context, library, Locale.ENGLISH)
+        state.filter { it.copy(everything = true) }
+        assertTrue(state === XboxCloudState.of(context, library, Locale.ENGLISH))
+        library.state.value = CloudLibrary()
+        assertTrue("signed out", XboxCloudState.of(context, library, Locale.ENGLISH).filter.plain)
+    }
+
     @Test fun aChangeOfTheFilterBringsWhatWaited() = runBlocking {
         val state = state()
         state.take(first.copy(games = first.games + game("d", playable = false))) { false }
         state.filter { it.copy(everything = true) }
         assertEquals("abcd", state.shown())
+    }
+
+    @Test fun nothingSettlesUnderAnOpenInfo() = runBlocking {
+        val state = state()
+        val more = first.copy(games = first.games + game("d"))
+        state.info = state.page.games[0]
+        state.take(more) { true }
+        state.settle()
+        assertEquals("abc", state.shown())
+        state.info = null
+        state.settle()
+        assertEquals("abcd", state.shown())
+    }
+
+    @Test fun anotherShelfWithAWaitingChangeStillSlidesAndKeepsItsPlace() = runBlocking {
+        val state = state()
+        state.take(first.copy(games = first.games + game("d"))) { false }
+        state.filter(travel = 1, scroll = 40) { it.copy(shelf = CloudShelf.NEW) }
+        assertEquals("b", state.shown())
+        assertEquals(1 to 40, state.page.travel to state.page.grid.firstVisibleItemScrollOffset)
+    }
+
+    @Test fun aShelfWithoutAGameToPlayGivesWayToAllOfThem() {
+        val state = state(first.copy(games = first.games + game("d", playable = false), leaving = listOf("d")))
+        state.filter { it.copy(everything = true, shelf = CloudShelf.LEAVING) }
+        assertEquals("d", state.shown())
+        state.filter { it.copy(everything = false) }
+        assertEquals(CloudShelf.ALL, state.filter.shelf)
+        assertEquals("abc", state.shown())
     }
 
     @Test fun aShelfThatIsGoneGivesAllGames() = runBlocking {
@@ -115,6 +167,15 @@ class XboxCloudStateTest {
         assertEquals("abc", state.shown())
     }
 
+    @Test fun writingFindsTheSameAndAClosedSearchStaysClosed() = kotlinx.coroutines.runBlocking {
+        val state = state(first.copy(games = first.games + game("d", playable = false)))
+        state.look("game d")
+        assertEquals("nobody looks for anything", "abc", state.shown())
+        state.search("")
+        state.look("game d")
+        assertEquals("d", state.shown())
+    }
+
     @Test fun theLaterOfBothTimesIsWhenItWasPlayed() {
         val state = state(first.copy(recent = listOf(CloudPlayed("a", 50))))
         assertEquals(50L, state.lastPlayed("a", null))
@@ -130,17 +191,27 @@ class CloudStartTest {
 
     @Test fun theStrongestReasonIsTold() {
         val a = game("a")
-        val other = CloudRunning(game("b"))
-        val none = hours.copy(time = CloudTime(0, 900), failure = XboxFailure.NO_NETWORK)
-        assertEquals(CloudStart.OUTSIDE, CloudStart.of(a.copy(playable = false), none, other, 5))
-        assertEquals(CloudStart.NO_HOURS, CloudStart.of(a, none, other, 5))
-        assertEquals(CloudStart.OFFLINE, CloudStart.of(a, hours.copy(failure = XboxFailure.NO_NETWORK), other, 5))
-        assertEquals(CloudStart.OTHER, CloudStart.of(a, hours, other, 5))
-        assertEquals("a session whose game is not known is another one", CloudStart.OTHER, CloudStart.of(a, hours, CloudRunning(null), 0))
-        assertEquals("the same game goes on", CloudStart.NOW, CloudStart.of(a, hours, CloudRunning(a), 0))
-        assertEquals(CloudStart.WAIT, CloudStart.of(a, hours, null, 5))
-        assertEquals(CloudStart.UNKNOWN, CloudStart.of(a, hours, null, null))
-        assertEquals("unlimited hours never run out", CloudStart.NOW, CloudStart.of(a, hours.copy(time = CloudTime(0, null, unlimited = true)), null, 0))
+        val other = CloudAnswer(CloudRunning(game("b")), 5)
+        val free = CloudRunning(null, 0)
+        val none = hours.copy(time = CloudTime(0, 900))
+        assertEquals(CloudStart.OUTSIDE, CloudStart.of(a.copy(playable = false), none, other))
+        assertEquals(CloudStart.NO_HOURS, CloudStart.of(a, none, other))
+        assertEquals(CloudStart.OTHER, CloudStart.of(a, hours, other))
+        assertEquals("a session whose game is not known is in the way too", CloudStart.OTHER, CloudStart.of(a, hours, CloudAnswer(CloudRunning(null), 0)))
+        assertEquals("the same game on another device as well", CloudStart.OTHER, CloudStart.of(a, hours, CloudAnswer(CloudRunning(a), null, asking = true)))
+        assertEquals(CloudStart.WAIT, CloudStart.of(a, hours, CloudAnswer(free, 5)))
+        assertEquals(CloudStart.NOW, CloudStart.of(a, hours, CloudAnswer(free, 0)))
+        assertEquals("unlimited hours never run out", CloudStart.NOW, CloudStart.of(a, hours.copy(time = CloudTime(0, null, unlimited = true)), CloudAnswer(free, 0)))
+    }
+
+    @Test fun onlyTheAnswerOfNowSaysThatThereIsNoConnection() {
+        val a = game("a")
+        val before = hours.copy(failure = XboxFailure.NO_NETWORK)
+        assertEquals("an older check says nothing of now", CloudStart.NOW, CloudStart.of(a, before, CloudAnswer(CloudRunning(null, 0), 0)))
+        assertEquals("not asked yet", CloudStart.UNKNOWN, CloudStart.of(a, before, null))
+        assertEquals("the wait is still asked for", CloudStart.UNKNOWN, CloudStart.of(a, hours, CloudAnswer(null, null, asking = true)))
+        assertEquals(CloudStart.OFFLINE, CloudStart.of(a, hours, CloudAnswer(null, null)))
+        assertEquals("the wait alone is not needed", CloudStart.UNKNOWN, CloudStart.of(a, hours, CloudAnswer(CloudRunning(null, 0), null)))
     }
 
     @Test fun thePlayerKeepsWhatTheLibraryDoesNotKnow() {

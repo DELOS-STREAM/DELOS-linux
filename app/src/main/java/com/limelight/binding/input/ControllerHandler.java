@@ -123,6 +123,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Activity activityContext;
     private final double stickDeadzone;
     private final InputDeviceContext defaultContext = new InputDeviceContext();
+    /** Delos: the player's own buttons for the stream menu as a USB controller sends them ([menuFlags]); 0: none. */
+    private final int ownMenuButtons;
     private final GameGestures gestures;
     private final InputManager inputManager;
     private final Vibrator deviceVibrator;
@@ -164,6 +166,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         this.conn = conn;
         this.gestures = gestures;
         this.prefConfig = prefConfig;
+        this.ownMenuButtons = menuFlags(com.limelight.shell.settings.StreamMenuSettings.additionalButtons(activityContext));
 		
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             this.deviceVibratorManager = (VibratorManager) activityContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
@@ -1376,6 +1379,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // Otherwise create a new context
         context = createInputDeviceContextForDevice(event.getDevice());
+        if (event instanceof KeyEvent && isHandheldBack((KeyEvent) event) && !isGameControllerDevice(event.getDevice())) {
+            // Delos: a key of the handheld, no controller of its own: it plays as player 1 without an arrival, and never rumbles for him
+            context.controllerNumber = 0;
+            context.assignedControllerNumber = true;
+            context.vibratorManager = null;
+            context.vibrator = null;
+        }
         inputDeviceContexts.put(event.getDeviceId(), context);
 
         return context;
@@ -1768,6 +1778,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     public int button(KeyEvent event) {
         InputDeviceContext context = isGameControllerDevice(event.getDevice()) ? getContextForEvent(event) : null;
         int button = context == null ? REMAP_IGNORE : handleRemapping(context, event);
+        // A controller's Menu is its Start (handleButtonDown)
+        if (button == KeyEvent.KEYCODE_MENU) return KeyEvent.KEYCODE_BUTTON_START;
         return button < 0 ? event.getKeyCode() : button;
     }
 
@@ -3546,7 +3558,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         // open it on every stream, over the Full keyboard too
         final boolean menuOpen = gestures.isStreamMenuOpen();
         if (!menuOpen) {
-            buttonFlags = menuShortcut(context, buttonFlags);
+            final int triggers = (leftTrigger > TRIGGER_PULLED ? L2_PULLED : 0) | (rightTrigger > TRIGGER_PULLED ? R2_PULLED : 0);
+            final int all = buttonFlags | triggers & ownMenuButtons;
+            final int passed = menuShortcut(context, all);
+            if ((all & ~passed & L2_PULLED) != 0) leftTrigger = 0;
+            if ((all & ~passed & R2_PULLED) != 0) rightTrigger = 0;
+            buttonFlags = passed & ~(L2_PULLED | R2_PULLED);
             // Delos: the Full keyboard owns the physical controllers
             if (inputSuspended) {
                 return;
@@ -3615,12 +3632,17 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     /**
-     * Delos: a USB controller's buttons for the closed stream menu, which opens with Select + Start. Returns those the host gets: as with a
-     * controller Android drives, the one that completes the two is kept back until it is let go (ButtonShortcut), so the game opens no menu of its own.
+     * Delos: a USB controller's buttons for the closed stream menu, which opens with Select + Start and the player's own buttons. Returns those
+     * the host gets: as with a controller Android drives, the one that completes them is kept back until it is let go (ButtonShortcut), so the
+     * game opens no menu of its own; and so is the B that closes a first-use hint (StreamHints).
      */
     private int menuShortcut(UsbDeviceContext context, int flags) {
-        final int buttons = flags & ~ControllerPacket.SPECIAL_BUTTON_FLAG, both = ControllerPacket.PLAY_FLAG | ControllerPacket.BACK_FLAG;
-        if ((buttons & both) == both) context.menuKept |= both & ~context.menuFlags;
+        // Guide is the menu's only when the player chose it
+        final int buttons = flags & (~ControllerPacket.SPECIAL_BUTTON_FLAG | ownMenuButtons), pressed = buttons & ~context.menuFlags;
+        final int both = ControllerPacket.PLAY_FLAG | ControllerPacket.BACK_FLAG;
+        if ((buttons & both) == both) context.menuKept |= both & pressed;
+        if ((buttons & ownMenuButtons) == ownMenuButtons) context.menuKept |= ownMenuButtons & pressed;
+        if ((pressed & ControllerPacket.B_FLAG) != 0 && gestures.isStreamHintOpen()) context.menuKept |= ControllerPacket.B_FLAG;
         context.menuKept &= buttons;
         menuKeys(context, buttons);
         return flags & ~context.menuKept;
@@ -3636,6 +3658,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
     }
 
+    /** A USB controller's triggers beside its buttons: no flags of a packet. */
+    private static final int L2_PULLED = 1 << 30, R2_PULLED = 1 << 29;
+    /** How far a trigger moves (of 1) to be a press. */
+    private static final float TRIGGER_PULLED = 0.5f;
+
     /** A USB controller's buttons as the keys the stream menu reads. */
     private static final int[][] MENU_KEYS = {
             {ControllerPacket.UP_FLAG, KeyEvent.KEYCODE_DPAD_UP}, {ControllerPacket.DOWN_FLAG, KeyEvent.KEYCODE_DPAD_DOWN},
@@ -3645,7 +3672,18 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             {ControllerPacket.LB_FLAG, KeyEvent.KEYCODE_BUTTON_L1}, {ControllerPacket.RB_FLAG, KeyEvent.KEYCODE_BUTTON_R1},
             {ControllerPacket.LS_CLK_FLAG, KeyEvent.KEYCODE_BUTTON_THUMBL}, {ControllerPacket.RS_CLK_FLAG, KeyEvent.KEYCODE_BUTTON_THUMBR},
             {ControllerPacket.PLAY_FLAG, KeyEvent.KEYCODE_BUTTON_START}, {ControllerPacket.BACK_FLAG, KeyEvent.KEYCODE_BUTTON_SELECT},
+            {ControllerPacket.SPECIAL_BUTTON_FLAG, KeyEvent.KEYCODE_BUTTON_MODE},
+            {L2_PULLED, KeyEvent.KEYCODE_BUTTON_L2}, {R2_PULLED, KeyEvent.KEYCODE_BUTTON_R2},
     };
+
+    /** The player's own buttons for the stream menu ([keyCodes]) as a USB controller's flags; 0 when it cannot press them all. */
+    private static int menuFlags(java.util.Set<Integer> keyCodes) {
+        int flags = 0, found = 0;
+        for (int[] pair : MENU_KEYS) {
+            if (keyCodes.contains(pair[1])) { flags |= pair[0]; found++; }
+        }
+        return found == keyCodes.size() ? flags : 0;
+    }
     /** How far a stick moves (of 1) to be a menu direction. */
     private static final float MENU_STICK = 0.6f;
 
@@ -4139,8 +4177,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 // Override the detected controller type if we're emulating motion sensors on an Xbox controller
                 reportedType = MoonBridge.LI_CTYPE_UNKNOWN;
 
-                // Remember that we should enable the clickpad emulation combo (Select+LB) for this device
-                needsClickpadEmulation = true;
+                // Remember that we should enable the clickpad emulation combo (Select+LB) for this device; an XBOX has no clickpad
+                needsClickpadEmulation = !(conn instanceof ConsoleConnection) || ((ConsoleConnection) conn).getHasClickpad();
             }
             else {
                 // Report the true type to the host PC if we're not emulating motion sensors

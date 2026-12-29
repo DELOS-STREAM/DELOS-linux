@@ -90,18 +90,24 @@ Eight static libraries under `app/src/main/jni/moonlight-core/`, 48.4 MB togethe
 
 ## 1a. Prebuilt native libraries: the XBOX transport (debug builds only)
 
-Five static libraries under `app/src/main/jni/xbox-transport/prebuilt/arm64-v8a/`, 10.4 MB together, and libdatachannel's headers in
+Five static libraries for each ABI the app has, under `app/src/main/jni/xbox-transport/prebuilt/` (`arm64-v8a` 10.4 MB, `armeabi-v7a` 9.0 MB), and libdatachannel's headers in
 `prebuilt/include/rtc/`. `xbox-transport/Android.mk` links them with the shipped `libcrypto.a` of section 1 into `libxbox-transport.so`,
 a library of its own beside `libmoonlight-core.so`. Only the `debug` build type builds it (`DELOS_XBOX_TRANSPORT=1`,
-`app/build.gradle`) and only the debug screen `XboxFirstLightActivity` loads it; release and bench builds contain neither.
+`app/build.gradle`) and only `NativeXboxTransport` of the debug build loads it, for every XBOX stream and the test screen; release and bench builds
+contain neither. On a device it does not load on there is no XBOX side.
 
 | File | Bytes | SHA-256 |
 |---|---:|---|
-| `libdatachannel.a` | 6,330,794 | `fa72e2e771fed07001b63620856e191f2f5add1d2a039e72e5b8959f0d251eb2` |
-| `libjuice.a` | 403,580 | `ef66cf4580a24e700ddebbef2b22094b9fd23144017074e1a7c2d258e02ad158` |
-| `libsrtp2.a` | 179,384 | `1de943bea2275e9c2319abc4279c4ca5bee232ddbce9454af292de0fa39eb3f3` |
-| `libssl.a` | 2,661,750 | `740852f5e340276665ade4ef273576ba4464381568571c41cc1aee00ccaae74c` |
-| `libusrsctp.a` | 862,594 | `9318d9e47d359cb99ba1c1cbd0bc9c613c8ae8604590b32ccc3b29e630b7bbc3` |
+| `arm64-v8a/libdatachannel.a` | 6,330,794 | `fa72e2e771fed07001b63620856e191f2f5add1d2a039e72e5b8959f0d251eb2` |
+| `arm64-v8a/libjuice.a` | 403,580 | `ef66cf4580a24e700ddebbef2b22094b9fd23144017074e1a7c2d258e02ad158` |
+| `arm64-v8a/libsrtp2.a` | 179,384 | `1de943bea2275e9c2319abc4279c4ca5bee232ddbce9454af292de0fa39eb3f3` |
+| `arm64-v8a/libssl.a` | 2,661,750 | `740852f5e340276665ade4ef273576ba4464381568571c41cc1aee00ccaae74c` |
+| `arm64-v8a/libusrsctp.a` | 862,594 | `9318d9e47d359cb99ba1c1cbd0bc9c613c8ae8604590b32ccc3b29e630b7bbc3` |
+| `armeabi-v7a/libdatachannel.a` | 5,758,306 | `93901d8974819a21a77b62fbb9f5ff5b1c40f188e2fd6ba6cd5169a507e2ff3c` |
+| `armeabi-v7a/libjuice.a` | 311,740 | `6b08e15feea553964d7a245552f9743301e2f6c55121f7b1dcc1a157dff797d1` |
+| `armeabi-v7a/libsrtp2.a` | 142,212 | `6c0b1fcebdd71fc8516c554f909fef0f2ee87b64e48100de66ab77854fc69a75` |
+| `armeabi-v7a/libssl.a` | 2,140,134 | `f892a00e5ce646454d85eb0c7d06224e89219dc7e810ec7a9d8056ed5bcce3bf` |
+| `armeabi-v7a/libusrsctp.a` | 691,310 | `0a979c867cc6d1627c553ead8e50dc3046cc72277d29262bfcad43a718644611` |
 
 | Component | Source and commit | Licence | Used for |
 |---|---|---|---|
@@ -119,11 +125,12 @@ a library of its own beside `libmoonlight-core.so`. Only the `debug` build type 
   `libssl.a` 4.0.4 was built once (4.0.2 twice, identical).
 - **OpenSSL version:** libssl and the shipped libcrypto must have the same version; the script refuses anything else. 4.0.4 contains the
   fixes for the DTLS advisories CVE-2026-84782 (High) and CVE-2026-75806 and the X.509 advisory CVE-2026-84783, which concern this library.
-- **Other ABIs:** the script takes `armeabi-v7a` and `x86_64`; `Android.mk` builds the library for every ABI that has a `prebuilt/<abi>/`.
+- **ABIs:** the script takes `arm64-v8a`, `armeabi-v7a` (built once, 2026-12-29) and `x86_64`; `Android.mk` builds the library for every ABI that has a `prebuilt/<abi>/`.
 - **Licence texts:** `app/src/debug/assets/licenses/`, packaged with the debug build. They move to `app/src/main/assets/licenses/` and its
   `INDEX.txt` when a release contains the library. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3); neither library
   carries the "Incompatible With Secondary Licenses" notice. No source of the MPL libraries is changed.
 - **Tests:** `sh tools/xbox/build-transport-libs.sh host`, then `sh tools/xbox/test-transport.sh`.
+  The same four tests, built for `armeabi-v7a` against these libraries, passed on an AYN Odin (2026-12-29); no stream has run on a 32-bit device yet.
 
 ## 2. Native source code
 

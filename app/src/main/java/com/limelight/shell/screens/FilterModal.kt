@@ -481,7 +481,7 @@ internal fun FilterChip(
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
     var focused by remember { mutableStateOf(false) }
-    val content = if (selected) colors.onAccent else colors.text
+    val content = if (selected) colors.onFill else colors.text
     Row(
         modifier
             .then(if (onConfirm == null) Modifier else Modifier.onPreviewKeyEvent { event ->
@@ -500,7 +500,7 @@ internal fun FilterChip(
             )
             .then(if (selected) Modifier else Modifier.glassHalo(CircleShape))
             .clip(CircleShape)
-            .then(if (selected) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
+            .then(if (selected) Modifier.background(colors.fill) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
             .heightIn(min = ChipFocus.HEIGHT.px)
             .padding(horizontal = 30.cpx, vertical = 12.cpx),
         verticalAlignment = Alignment.CenterVertically,

@@ -31,6 +31,7 @@ internal class TunnelShader(source: String) {
             1 -> shader.uniform(name, values[0])
             2 -> shader.uniform(name, values[0], values[1])
             3 -> shader.uniform(name, values[0], values[1], values[2])
+            4 -> shader.uniform(name, values[0], values[1], values[2], values[3])
             else -> error("Unsupported tunnel uniform width")
         }
     }

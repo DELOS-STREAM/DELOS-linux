@@ -22,9 +22,10 @@ import kotlin.math.sqrt
 /**
  * The end of the launch tunnel on DELOS for Linux: Android's arrival pass over the decoder's output (`LaunchArrival` for the pose,
  * `assets/delos/arrival.frag` and `ArrivalGlPass`; Apple's `arrivalFragment`) as a Skia runtime effect over the video in the DELOS
- * window. The shell's loader drives it exactly as on Android ([setProgress] from `StreamLoader`, from
- * [LaunchArrival.ACTIVATE_AT] to 1); while it runs, the picture is drawn into a surface of its own size, blurred there, and drawn
- * posed (zoom, squash, skew, wave, RGB split) into its place. It is ready once a frame went through it and complete once a frame
+ * window. The shell's loader drives it exactly as on Android ([setProgress] from `StreamLoader`: 0 while the tunnel still hides the
+ * picture, then the opening to 1); while it runs, the picture is drawn into a surface of its own size, blurred there, and drawn
+ * posed (zoom, squash, skew, wave, RGB split) into its place. Once it is ready it rests until [LaunchArrival.DRAWN_FROM], as the tunnel
+ * is opaque so far (LaunchArrival.rests). It is ready once a frame went through it and complete once a frame
  * was drawn plainly at the end (Android's `DelosOutput.arrivalFramePresented`).
  *
  * The one difference: Android and Apple blur by sampling the picture's mip level log2(1 + blur) (a box of 1 + blur source
@@ -60,8 +61,8 @@ class LaunchArrivalPass(private val log: (String) -> Unit) {
         setProgress(-1f)
     }
 
-    /** The pass draws the next frame: between its start and its end, and not after a failure. */
-    val active: Boolean get() = mutableProgress.value.let { it >= 0f && it < 1f } && error == null
+    /** The pass draws the next frame: between its start and its end, not while it rests, and not after a failure. */
+    val active: Boolean get() = mutableProgress.value.let { it >= 0f && it < 1f && !(ready && it < LaunchArrival.DRAWN_FROM) } && error == null
 
     /**
      * Draws the picture posed at the current progress into [destination] on [canvas]: [drawPicture] draws it plainly into a canvas

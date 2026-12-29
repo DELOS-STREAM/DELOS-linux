@@ -144,6 +144,20 @@ class CompactStatsMenuTest {
         assertFalse(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 18f), 1920f, 1080f, DockGeometry.Standard, 1f))
     }
 
+    /** So the statistics need not know of the hours: what stays over the menu ends above them on every shape. */
+    @Test
+    fun theCloudsHoursOverTheNameStayClearOfTheStatistics() {
+        for (size in sizes) for ((name, s) in allShapes(size)) for (scale in listOf(.8f, 1f, 1.2f)) {
+            val g = DockGeometry.forStage(s)
+            val top = dockHeadTop(s.stageHeight, g, hours = true)
+            assertEquals(dockHeadTop(s.stageHeight, g) - 82f, top, .01f)
+            assertTrue("$name at $size: the ring starts at $top", top > 24f)
+            if (compactStatsClearOfMenu(0f, s.stageHeight, g, scale)) assertTrue("$name at $size, $scale: compact", compactStatsBottom(0f, scale) < top)
+            if (fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(), s.stageWidth, s.stageHeight, g, scale))
+                assertTrue("$name at $size, $scale: full", statsMenuBox(false, com.limelight.shell.ui.StageInsets(), s.stageWidth, scale).bottom < top)
+        }
+    }
+
     @Test
     fun theHeadTopFollowsTheDock() {
         // 16:9: tiles at 628, the head's bottom 46 above them, a one-line name (41.4), the gap and the two stacked hints

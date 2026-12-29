@@ -87,6 +87,8 @@ internal class StreamHints(private val game: DelosStreamActivity) {
     private val shown = mutableStateListOf<Pair<HintKind, HintContent>>()
     private var detach: (() -> Unit)? = null
 
+    val open: Boolean get() = shown.isNotEmpty()
+
     /** The stream connected: once its first picture shows, and a second later, the hints that are due appear. */
     fun streamStarted() {
         game.lifecycleScope.launch {
@@ -173,7 +175,9 @@ internal class StreamHints(private val game: DelosStreamActivity) {
             if (event.action == KeyEvent.ACTION_UP) finish(kind)
             return false
         }
-        return when (FirstUseHints.key(event.keyCode, event.flags, content.backIsAction)) {
+        // The Back that some controllers send for Select is Select: with Start it does what the hint teaches
+        val key = if (game.controllerButton(event) == ShellKeys.KEYCODE_BUTTON_SELECT) ShellKeys.KEYCODE_BUTTON_SELECT else event.keyCode
+        return when (FirstUseHints.key(key, event.flags, content.backIsAction)) {
             HintKeyStep.CLOSE -> {
                 if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) finish(kind)
                 true

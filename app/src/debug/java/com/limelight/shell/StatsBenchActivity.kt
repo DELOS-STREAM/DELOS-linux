@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.limelight.shell.side.PlatformSide
 import com.limelight.binding.input.geranos.GeranosControls
 import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.binding.video.SharpenCost
@@ -24,7 +25,7 @@ import kotlin.math.sin
  * `adb push clip.mp4 /sdcard/Android/data/io.github.meitoncz.delos.debug/files/statsbench.mp4`, then
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.StatsBenchActivity --es overlay <none|full|compact>`.
  * The readings change once a second, as a stream's do. For the place of the statistics: `--es geranos <clean|action|gamepad>` shows DELOS
- * Geranos, `--ei geranos_size <80..130>`, `--ez geranos_ps true` (with the touchpad's button), `--ei size <80..120>` (the statistics') and
+ * Geranos, `--ei geranos_size <80..130>`, `--es geranos_side <PC|PLAYSTATION|XBOX>` (PLAYSTATION with the touchpad's button), `--ei size <80..120>` (the statistics') and
  * `--es position <TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT>` (kept in the profile).
  */
 class StatsBenchActivity : ComponentActivity() {
@@ -77,8 +78,11 @@ class StatsBenchActivity : ComponentActivity() {
     /** DELOS Geranos as the stream activity has it, sending nothing. */
     private fun touchControls(root: FrameLayout, layout: String) {
         val settings = GeranosPrefs.read(GeranosPrefs.DEFAULTS + mapOf(GeranosPrefs.LAYOUT to layout, GeranosPrefs.SIZE to intent.getIntExtra("geranos_size", 100)))
-        val controls = GeranosControls(null, root, this, settings, false, intent.getBooleanExtra("geranos_ps", false), GeranosPrefs.OPACITY_DEFAULT, null)
-        panel?.let { controls.watch(it::setControls) }
+        val controls = GeranosControls(null, root, this, settings, false, PlatformSide.valueOf(intent.getStringExtra("geranos_side") ?: "PC"), GeranosPrefs.OPACITY_DEFAULT, null)
+        panel?.let {
+            controls.watch(it::setControls)
+            it.setRoomMaker(controls::makeRoom)
+        }
         controls.show()
     }
 

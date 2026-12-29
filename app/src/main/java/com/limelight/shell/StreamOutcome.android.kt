@@ -48,7 +48,7 @@ object StreamOutcome {
         failed(
             game, kind, text, intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID), intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME),
             intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, -1), intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME),
-            intent.streamConsole(), intent.streamSide(), (game.conn as? ConsoleConnection)?.problem,
+            (game.conn as? ConsoleConnection)?.again ?: intent.streamConsole(), intent.streamSide(), (game.conn as? ConsoleConnection)?.problem,
             intent.getStringExtra(com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA),
         )
     }
