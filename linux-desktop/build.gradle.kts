@@ -175,6 +175,8 @@ dependencies {
     javafxModules.forEach { module -> implementation("org.openjfx:javafx-$module:$javafxVersion:linux") { isTransitive = false } }
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
+    // Reads the public jar's code (PublicJarReach)
+    testImplementation("org.ow2.asm:asm-tree:9.9.1")
 }
 
 // The third-party libraries a portable release carries beside the natives (DELOS-STREAM/DELOS-linux#18): `-PlinuxNativeBundle=DIR`

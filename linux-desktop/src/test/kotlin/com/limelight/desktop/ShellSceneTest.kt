@@ -83,6 +83,9 @@ abstract class ShellSceneTest {
     private val profilesBefore = streamProfiles.profiles.map { it.uuid }
     private val activeBefore = streamProfiles.active?.uuid
     protected lateinit var shell: ShellState
+
+    /** What a stream that ended leaves for the shell. */
+    protected val results = MutableStateFlow<StreamResult?>(null)
     private val console = PsRegisteredConsole(PsTarget.PS5_1, ByteArray(16), ByteArray(16), byteArrayOf(2, 0, 0, 0, 0, 1), "PS5", null)
 
     /** The window: its scene on the UI thread, 48 ms of the animations' time to a frame. */
@@ -155,7 +158,7 @@ abstract class ShellSceneTest {
             val startup = StartupStore(profiles::settings)
             val setup = PcSetup(app, repo, profiles)
             val links = MutableStateFlow<ShellLink?>(null)
-            val results = MutableStateFlow<StreamResult?>(null)
+            results.value = null
             Window(size) {
                 Locals { ShellRoot(look, feedback, keys, repo, boxArt, artwork, metadata, igdb, launcher, profiles, startup, setup, links, results, shell) }
             }

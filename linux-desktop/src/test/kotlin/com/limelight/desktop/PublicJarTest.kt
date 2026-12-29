@@ -3,10 +3,13 @@ package com.limelight.desktop
 
 import com.limelight.shell.Layer
 import com.limelight.shell.Screen
+import com.limelight.shell.StreamResult
+import com.limelight.shell.StreamResultKind
 import com.limelight.shell.settings.ThemeChoice
 import com.limelight.shell.side.PlatformSide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -34,6 +37,18 @@ class PublicJarTest : ShellSceneTest() {
         }
     }
 
+    /** Not only what the shell's run below comes across: no code of the jar that can run needs a class that was left out. */
+    @Test fun nothingThatCanRunNeedsWhatWasLeftOut() {
+        assumeTrue(jar != null)
+        val support = "com.limelight.shell.xbox.XboxSupportKt"
+        val off = listOf("getXBOX_BUILT", "getXBOX_SUPPORTED", "getXBOX_CLOUD_SUPPORTED")
+        for (switch in off) assertEquals(switch, false, Class.forName(support).getMethod(switch).invoke(null))
+        ZipFile(jar).use { zip ->
+            val missing = PublicJarReach(zip, off.map { "${support.replace('.', '/')}.$it" }.toSet() + "com/limelight/BuildConfig.DEBUG").missing { "/xbox/" in it }
+            assertEquals(BEHIND_A_VALUE.sorted().joinToString("\n"), missing.sorted().joinToString("\n"))
+        }
+    }
+
     @Test fun theShellRunsFromThePublicJar() {
         assumeTrue(jar != null)
         assertTrue("from the jar", Screen::class.java.protectionDomain.codeSource.location.path.endsWith(".jar"))
@@ -45,6 +60,12 @@ class PublicJarTest : ShellSceneTest() {
                 onUi { shell.openLayer(Layer.Side, com.limelight.shell.FocusTracker()) }
                 window.run(15)
                 onUi { shell.closeLayer() }
+                // A stream that ended: back at the start with a toast, or with the result overlay
+                for (kind in StreamResultKind.entries) {
+                    onUi { results.value = StreamResult(kind, "The PC ended the stream", "", null, "", "PC", 1, "Desktop", if (side == PlatformSide.PC) "" else "console", side) }
+                    for (i in 0 until 40) { window.run(3); if (results.value == null) break }
+                    assertNull("$side: the shell took $kind", results.value)
+                }
                 for (screen in listOf(Screen.Settings, Screen.SettingsSearch, Screen.PsSettings(ps5 = true), Screen.DeviceDetails)) {
                     onUi { shell.navigate(screen) }
                     window.run(10)
@@ -53,5 +74,23 @@ class PublicJarTest : ShellSceneTest() {
                 window.close()
             }
         }
+    }
+
+    private companion object {
+        /** Read one by one: these run only on the side, or with the value, that a public build never has. A new one needs the same look, or a guard. */
+        val BEHIND_A_VALUE = listOf(
+            // The side of the screen is that side
+            "CompanionPublisherKt.PublishCompanionContext -> XboxEntry", "CompanionPublisherKt.PublishCompanionContext -> XboxStep",
+            "CompanionPublisherKt.PublishCompanionContext -> XboxWant", "ComposableSingletons\$PlatformSideKt.lambda -> XboxBackgroundKt",
+            // The hint bar has the cloud library's note
+            "ShellKt.HintBarLayer -> XboxCloudScreenKt",
+            // The stream has the cloud's hours
+            "StreamMenuBarKt.StreamMenuDock -> XboxHours", "StreamMenuLayoutKt.dockHeadTop -> StreamHoursLayout", "StreamMenuRootKt.StreamMenuRoot -> XboxHours",
+            // xboxSideMenu asks XBOX_SUPPORTED
+            "XboxSideMenuKt.XboxSideHeader -> XboxAccountCircleKt", "XboxSideMenuKt.XboxSideHeader -> XboxAccountFacts", "XboxSideMenuKt.XboxSideHeader -> XboxWorldKt",
+            "XboxSideMenuKt.XboxSideHeader -> XboxAccountState", "XboxSideMenuKt.XboxSideHeader -> XboxPlayer", "XboxSideMenuKt.XboxSideRows -> XboxWorldKt",
+            "XboxSideMenuKt.XboxSideRows -> XboxAccountState", "XboxSideMenuKt.XboxSideRows -> XboxStartKt", "XboxSideMenuKt.XboxSideRows -> XboxStep",
+            "XboxSideMenuKt.XboxSideRows -> XboxWant",
+        )
     }
 }
