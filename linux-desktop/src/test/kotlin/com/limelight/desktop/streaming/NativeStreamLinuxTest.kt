@@ -176,6 +176,35 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** Steam's menu or another workspace in front for longer than the limit: the stream is well and stays; once in front again it has its time. */
+    @Test fun aWindowThatCannotDrawEndsNoStream() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-behind").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val started = CopyOnWriteArrayList<Intent>()
+            app.activityStarter = { started += it }
+            var seen = false
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name), noFrameMs = 200, windowSeen = { seen }) {}
+            stream.renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 64, 36, 60)
+            stream.renderer.startVideo()
+            assertTrue(stream.renderer.onGpuFramePresented(0, 1L, 64, 36, 1, 0L))
+            stream.onConnectionStarted()
+            Thread.sleep(1_000)
+            EventQueue.invokeAndWait {}
+            assertTrue(started.isEmpty() && !stream.isFinishing, "behind another window it goes on")
+            EventQueue.invokeAndWait { seen = true }
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (started.isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                EventQueue.invokeAndWait {}
+            }
+            assertEquals(StreamResultKind.FAILED_TO_START, StreamResult.take(started.single())?.kind)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     /**
      * The stream menu in the HDR stream window's interface (DELOS-STREAM/DELOS-linux#7): the stream's overlays composed off screen as
      * [HdrOverlayScene] composes them show nothing until the menu opens, then the menu, drawn over most of the picture.

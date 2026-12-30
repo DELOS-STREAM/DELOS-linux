@@ -58,16 +58,27 @@ internal interface PsMicInput : AutoCloseable {
 }
 
 /**
+ * What [open] gives, asked once more after a moment when it fails: the focus that left and came back at once finds a device that only one
+ * may hold still with the capture before. Null when that fails too.
+ */
+internal fun <T : Any> openOrOnceMore(open: () -> T): T? = runCatching(open).getOrNull() ?: run {
+    Thread.sleep(BUSY_MS)
+    runCatching(open).getOrNull()
+}
+
+private const val BUSY_MS = 300L
+
+/**
  * The default recording device through Java Sound at [rate] Hz, 16-bit little-endian mono, buffering at least [minSamples], not recording yet; null when
  * there is none or it is busy.
  */
 internal fun openPsMicInput(rate: Int, minSamples: Int): PsMicInput? {
     val format = AudioFormat(rate.toFloat(), 16, 1, true, false)
-    val line = runCatching {
+    val line = openOrOnceMore {
         (AudioSystem.getTargetDataLine(format) as TargetDataLine).apply {
             open(format, minSamples * 2)
         }
-    }.getOrNull() ?: return null
+    } ?: return null
     return object : PsMicInput {
         private var bytes = ByteArray(0)
 

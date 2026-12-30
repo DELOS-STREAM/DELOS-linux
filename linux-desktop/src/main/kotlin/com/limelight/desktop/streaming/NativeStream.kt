@@ -65,7 +65,7 @@ import com.limelight.shell.defaultHostName
 import com.limelight.shell.describeStreamFailure
 import com.limelight.shell.side.streamSide
 import com.limelight.shell.noFrameEndsStream
-import com.limelight.desktop.isMinimised
+import com.limelight.desktop.isInFront
 import com.limelight.shell.withoutPicture
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
@@ -98,6 +98,8 @@ internal class NativeStream(
     private val meteredNetwork: () -> LinuxMeteredNetwork.State = LinuxMeteredNetwork::read,
     /** Whether this network blocks these ports ([StreamStart.testPorts]); tests give their own. Never the UI thread. */
     private val portsBlocked: (Int) -> Boolean = StreamStart::testPorts,
+    /** Whether the DELOS window is in front and draws; for tests, which have none. */
+    private val windowSeen: (() -> Boolean)? = null,
     private val onEnded: (NativeStream) -> Unit,
 ) : StreamSession(app, intent), NativeConnectionListener {
     /** The console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream (DelosStreamActivity.psConsoleId). */
@@ -803,20 +805,31 @@ internal class NativeStream(
      * frame on screen [noFrameMs] after the connection started, the start fails with Android's result for a video decoder that
      * could not start (a failed video stage, describeStreamFailure's decoder sentence). The connection's own watchdog only covers
      * the network (ML_ERROR_NO_VIDEO_TRAFFIC, ML_ERROR_NO_VIDEO_FRAME). After Lee's (@waspsoton) NO_VIDEO readiness rule. An
-     * input-only stream has no picture and stays ([noFrameEndsStream]).
+     * input-only stream has no picture and stays ([noFrameEndsStream]). The time a window cannot draw in does not count ([FirstFrameLimit]).
      */
     private fun watchFirstFrame() {
-        Thread({
-            Thread.sleep(noFrameMs)
-            runOnUiThread {
-                if (!noFrameEndsStream(isInputOnly, connectedFlag, loaderShowing, endedWithResult, finishing, renderer.hasDrawnFrame)) return@runOnUiThread
-                // Pictures come, but a minimised window draws none: it is asked again
-                if (renderer.renderCounters().delivered > 0 && host?.window?.isMinimised == true) return@runOnUiThread watchFirstFrame()
-                DiagLog.e("Stream", "No video frame was shown ${noFrameMs / 1000} s after the connection started (${renderer.renderCounters().delivered} decoded)") // l10n-ignore
+        val limit = FirstFrameLimit(noFrameMs, nowMs())
+        javax.swing.Timer(minOf(FirstFrameLimit.PERIOD_MS, noFrameMs / 4).toInt()) { tick ->
+            val decoded = renderer.renderCounters().delivered
+            if (!noFrameEndsStream(isInputOnly, connectedFlag, loaderShowing, endedWithResult, finishing, renderer.hasDrawnFrame)) {
+                (tick.source as javax.swing.Timer).stop()
+            } else if (limit.over(nowMs(), decoded > 0, windowDraws())) {
+                (tick.source as javax.swing.Timer).stop()
+                DiagLog.e("Stream", "No video frame was shown ${noFrameMs / 1000} s after the connection started ($decoded decoded)") // l10n-ignore
                 failToStart(NativeMoonlightCore.stageName(STAGE_VIDEO_STREAM_START), MoonBridge.ML_ERROR_NO_VIDEO_FRAME, null)
             }
-        }, "DELOS first frame").apply { isDaemon = true }.start()
+        }.start()
     }
+
+    private fun nowMs() = System.nanoTime() / 1_000_000
+
+    @Volatile private var windowDrewAtMs = 0L
+
+    /** The DELOS window drew a frame of the stream's layer ([StreamLayer]). */
+    fun windowDrew() { windowDrewAtMs = nowMs() }
+
+    /** Whether the window is in front and draws: only then can a picture get on the screen. UI thread. */
+    private fun windowDraws(): Boolean = windowSeen?.invoke() ?: (host?.window?.let { it.isInFront && nowMs() - windowDrewAtMs < WINDOW_DRAWS_MS } != false)
 
     override fun onConnectionTerminated(errorCode: Int) {
         idleInhibitor.close()
@@ -1596,6 +1609,10 @@ internal class NativeStream(
 
         /** The longest the HDR window's last picture waits for them (about 150 ms on the Steam Deck). */
         private const val EXIT_DRAW_WAIT_MS = 500
+
+        /** A window that drew this short ago is drawing ([StreamLayer] tells every [WINDOW_DREW_MS]). */
+        private const val WINDOW_DRAWS_MS = 1_000L
+        const val WINDOW_DREW_MS = 250L
 
         /** The UI thread's stack frames the HDR watchdog logs when the UI thread stops turning. */
         private const val UI_STACK_FRAMES = 12

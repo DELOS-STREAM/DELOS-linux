@@ -165,10 +165,7 @@ class LinuxShell(
     private val tunnels = com.limelight.desktop.nativeapi.LinuxTunnelRenderer(hdrMayOpen = {
         com.limelight.desktop.nativeapi.NativeHdrPresentation.mayOpen &&
             (listOf(settingsToLaunch()) + listOf(true, false).map { com.limelight.ps.PsPrefs.prefs(app, it) }).any { it.getBoolean("checkbox_enable_hdr", false) }
-    }, inFront = {
-        val window = streams.window
-        window == null || !window.isMinimised && if (com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope) com.limelight.desktop.input.GamescopeFocus.focused else window.isFocused
-    }, refreshHz = { com.limelight.desktop.nativeapi.WindowPacingMode.displayRefreshHz(streams.window) })
+    }, inFront = { streams.window?.isInFront != false }, refreshHz = { com.limelight.desktop.nativeapi.WindowPacingMode.displayRefreshHz(streams.window) })
 
     /** The settings of the game being started, which may have its own; else the profile's. */
     private fun settingsToLaunch() = shell.launch?.let { com.limelight.shell.settings.GameSettingsStore(profiles.settings(), it.pc.uuid, it.app.id).preferences } ?: profiles.settings()

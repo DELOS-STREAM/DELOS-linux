@@ -169,6 +169,13 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
             }
         }
     }
+    // Until the first picture shows: that this window draws at all. Seldom, so that a long wait stays cheap
+    if (!hdr && !stream.isInputOnly) LaunchedEffect(stream) {
+        while (!stream.renderer.hasDrawnFrame) {
+            androidx.compose.runtime.withFrameNanos { stream.windowDrew() }
+            delay(NativeStream.WINDOW_DREW_MS)
+        }
+    }
     Box(if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Color.Black)) {
         // The pan and zoom mode (PanZoom): the picture scaled from its top left and moved, in the window's pixels; the pointer below
         // gets the picture's own coordinates through the same transform, so touches and the mouse still land where they show

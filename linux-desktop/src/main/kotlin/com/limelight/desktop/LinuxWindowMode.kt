@@ -110,3 +110,7 @@ class LinuxWindowMode(private val window: ComposeWindow, initialFullscreen: Bool
 
 /** Whether this window is minimised: nothing of it is drawn then. */
 internal val java.awt.Window.isMinimised: Boolean get() = (this as? java.awt.Frame)?.let { it.extendedState and java.awt.Frame.ICONIFIED != 0 } == true
+
+/** Whether the player has this window in front: it has the focus, in Game Mode gamescope's (Steam's menu takes that, not AWT's). */
+internal val java.awt.Window.isInFront: Boolean
+    get() = !isMinimised && if (com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope) com.limelight.desktop.input.GamescopeFocus.focused else isFocused
