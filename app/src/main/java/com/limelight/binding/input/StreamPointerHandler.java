@@ -9,7 +9,6 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 
-import androidx.preference.PreferenceManager;
 
 import com.limelight.R;
 import com.limelight.SensitivityBean;
@@ -115,7 +114,7 @@ public final class StreamPointerHandler {
     public void createTrackpadContexts() {
         for (int i = 0; i < trackpadContextMap.length; i++) {
             trackpadContextMap[i] = new TrackpadContext(host.conn(), i, new HandlerTouchTimer(), prefConfig.trackpadSwapAxis,
-                    prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+                    prefConfig.trackpadSensitivity);
         }
     }
 
@@ -130,11 +129,10 @@ public final class StreamPointerHandler {
         }
     }
 
-    /** Saves the zoom and pan for the next stream when the user keeps them. */
-    public void saveZoomAndPan() {
+    /** Saves the zoom and pan for the next stream when the user keeps them, into the [prefs] that stream reads them from. */
+    public void saveZoomAndPan(SharedPreferences prefs) {
         if (prefConfig.rememberZoomPan) {
-            SharedPreferences basePrefs = PreferenceManager.getDefaultSharedPreferences(context);
-            basePrefs.edit()
+            prefs.edit()
                     .putFloat("number_zoom_scale", panZoomHandler.getScaleFactor())
                     .putFloat("number_pan_offset_x", panZoomHandler.getChildX())
                     .putFloat("number_pan_offset_y", panZoomHandler.getChildY())
@@ -252,8 +250,8 @@ public final class StreamPointerHandler {
             if(bean.getLastAbsoluteX() !=-1){
                 float dx=normalizedX- bean.getLastAbsoluteX();
                 float dy=normalizedY- bean.getLastAbsoluteY();
-                dx*=0.01f*prefConfig.touchSensitivityX;// sensitivity
-                dy*=0.01f*prefConfig.touchSensitivityY;
+                dx*=0.01f*prefConfig.touchSensitivity;// sensitivity
+                dy*=0.01f*prefConfig.touchSensitivity;
                 normalizedX= bean.getLastRelativelyX() +dx;
                 normalizedY= bean.getLastRelativelyY() +dy;
             }
@@ -300,7 +298,7 @@ public final class StreamPointerHandler {
         float normalizedX = event.getX(pointerIndex);
         float normalizedY = event.getY(pointerIndex);
         // Custom touch sensitivity enabled and not 100%
-        if(prefConfig.enableTouchSensitivity&&(prefConfig.touchSensitivityX !=100||prefConfig.touchSensitivityY!=100)){
+        if(prefConfig.enableTouchSensitivity&&prefConfig.touchSensitivity!=100){
             float[] normalized=getStreamViewRelativeSensitivityXY(event,normalizedX,normalizedY,pointerIndex,
                     prefConfig.touchSensitivityGlobal||isOnRightHalfOfScreen(view,event,pointerIndex));
             normalizedX=normalized[0];

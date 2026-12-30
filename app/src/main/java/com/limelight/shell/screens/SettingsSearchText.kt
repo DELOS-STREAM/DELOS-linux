@@ -115,15 +115,15 @@ internal object LetterPicker {
      * The keys are a dense grid (docs/GUI.md, "Focus spacing"): a focused key neither grows nor glows, and its accent ring lies inside its
      * edge, so nothing of its look reaches a neighbour and the gaps need only [FocusSpacing.CLEAR].
      */
-    val KEY_RING = FocusRing(width = 4f, gap = -4f)
-    val KEY_LOOK = FocusLook(1f, outset = KEY_RING.gap, band = KEY_RING.width)
+    val KEY_RING = FocusRing(width = 4f, gap = -4f, drops = .45f)
+    val KEY_LOOK = FocusLook(1f, outset = KEY_RING.gap, band = KEY_RING.width, drops = KEY_RING.drops)
 
     /** Between two keys, across and down; the compact keys' rows and the compact Space key too. */
     val KEYS = FocusGap(KEY_LOOK, KEY.toFloat(), GAP.toFloat())
     val COMPACT_KEYS = FocusGap(KEY_LOOK, COMPACT_KEY.toFloat(), COMPACT_GAP.toFloat())
 
     /** The search field ([com.limelight.shell.ui.TextFieldPill], 84 px high): 1.05 and a 4 px band 4 px outside, inside its scaled layer. */
-    private val FIELD_LOOK = FocusLook(1.05f, outset = 4f, band = 4f)
+    private val FIELD_LOOK = FocusLook(1.05f, outset = 4f, band = 4f, drops = .32f)
     private const val FIELD_HEIGHT = 84f
 
     /**

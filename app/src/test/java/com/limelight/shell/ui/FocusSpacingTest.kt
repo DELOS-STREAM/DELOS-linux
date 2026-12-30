@@ -65,6 +65,25 @@ class FocusSpacingTest {
         for ((name, group) in groups) if (name !in dense) assertTrue(name, group.gap >= group.minGap - EPSILON)
     }
 
+    /**
+     * L11 (owner, 2026-12-30): the drops of the liquid border run into the focus air, but at least 12 px of it stay to a neighbour at rest, a label or a
+     * clip; in a dense group they stay clear of the neighbour. The stream menu's border is still.
+     */
+    @Test
+    fun theDropsLeaveTwelvePixelsToTheNeighbourAndTouchNothingInADenseGroup() {
+        val tight = (groups - "stream menu tiles").filter { (name, group) -> group.gap - group.look.tip(group.size) < (if (name in dense) 2f else Mercury.AIR) - EPSILON }
+            .map { (name, group) -> "$name: ${group.gap - group.look.tip(group.size)}" }
+        assertTrue(tight.joinToString("\n"), tight.isEmpty())
+        // What breathes open to the focus air: the looks its gaps are made for
+        val open = listOf(FocusSpacing.TILE, FocusSpacing.PILL, FIELD_LOOK, DETAILS_LOOK, CircleRowLayout.LOOK, ChipFocus.LOOK, TabFocus.LOOK, OverviewGaps.BUTTONS, FocusSpacing.overview(1.06f, 6f))
+        for (look in open) assertTrue("$look: ${look.tip(100f) - look.reach(100f)}", FocusSpacing.AIR - (look.tip(100f) - look.reach(100f)) >= Mercury.AIR - EPSILON)
+        // and the clips: a scrolling chip row's room, the room round a list's rows and round a popup's options
+        assertTrue(ChipFocus.LOOK.tip(ChipFocus.HEIGHT) <= ChipFocus.ROW_ROOM)
+        assertTrue(PickerLayout.OPTION_LOOK.tip(PickerLayout.OPTION) <= PickerLayout.LIST_ROOM)
+        assertTrue(SETTING_ROW_LOOK.tip(1000f) - SETTING_ROW_LOOK.reach(1000f) + 13f <= SETTING_LIST_ROOM)
+        assertTrue(ContextMenuLayout.ROW_LOOK.tip(ContextMenuLayout.ROW_HEIGHT) <= ContextMenuLayout.ROW_GLOW)
+    }
+
     /** The breathing pairs (docs/DESIGN_SYSTEM.md, "Breathing row") of the screens that place their parts themselves, by name. */
     private val breathing = mapOf(
         "dialog fields" to DIALOG_FIELDS,

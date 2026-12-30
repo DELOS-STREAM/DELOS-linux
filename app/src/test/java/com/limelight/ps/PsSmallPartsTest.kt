@@ -113,7 +113,7 @@ class PsSmallPartsTest {
         assertEquals("forceh265", p.getString("video_format", null))
         val bitrate = p.getInt("seekbar_bitrate_kbps", 0)
         assertTrue(bitrate in PsPrefs.MIN_BITRATE_KBPS..PsPrefs.MAX_BITRATE_KBPS)
-        assertTrue(p.getBoolean("checkbox_vibrate_fallback", false))
+        assertEquals("fallback", p.getString("list_device_vibration", null))
         assertTrue(PsPrefs.autoBitrate(p))
         assertEquals(PsPrefs.GYRO_AIM_H_DEFAULT to PsPrefs.GYRO_AIM_V_DEFAULT, PsPrefs.gyroAim(p))
         assertEquals(2 to 6, PsPrefs.audioBuffer(p))

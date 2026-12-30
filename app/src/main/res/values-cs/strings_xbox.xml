@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">Obnovit konzole</string>
     <string name="xbox_account">Účet Microsoft</string>
     <string name="xbox_account_none">Nepřihlášený účet Microsoft</string>
-    <string name="xbox_side_left">Cloud, zbývá tento měsíc</string>
+    <string name="xbox_side_left">Zbývá v cloudu</string>
     <string name="xbox_sign_out">Odhlásit se</string>
     <string name="xbox_signed_out">Odhlášeno z účtu Microsoft</string>
     <string name="xbox_problem_off_title">Vypnutou konzoli nejde probudit</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">Hodiny na tento měsíc došly</string>
     <string name="xbox_problem_playtime">Cloud stream ukončil. Z vlastní konzole můžeš hrát dál.</string>
     <string name="xbox_problem_playtime_action">Hrát z konzole</string>
-    <string name="xbox_settings_note">Tato nastavení platí pro každý stream z XBOX. Ostatní nastavení se nemění.</string>
+    <string name="xbox_settings_note">Tahle nastavení platí pro každý stream z XBOX. Globální volby jsou stejné na všech platformách.</string>
     <string name="xbox_settings_tab_account">Účet</string>
     <string name="xbox_settings_resolution_help">Velikost obrazu, o který DELOS konzoli žádá. Automaticky ji nechá na konzoli. 1440p potřebuje XBOX Series X nebo Series S s výstupem nastaveným na 1440p nebo 4K.</string>
     <string name="xbox_settings_resolution_auto">Automaticky</string>
@@ -113,7 +113,7 @@
     <string name="xbox_settings_resolution_best_plan">V Cloud gamingu ti předplatné dovolí až %1$dp. Na tvoji vlastní konzoli nemá vliv.</string>
     <string name="xbox_settings_resolution_any_plan">V Cloud gamingu záleží nejlepší obraz na předplatném, 1440p je jen s Ultimate. Na tvoji vlastní konzoli předplatné nemá vliv.</string>
     <string name="xbox_settings_bitrate_plan">V Cloud gamingu ti předplatné dovolí nejvýš asi %1$d Mbps. Na tvoji vlastní konzoli nemá vliv.</string>
-    <string name="xbox_settings_metered_bitrate_help">Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
+    <string name="xbox_settings_metered_bitrate_help">Nejvyšší bitrate streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
     <string name="xbox_settings_gyro_aim_help">Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při LT: jen když držíš LT.</string>
     <string name="xbox_settings_gyro_aim_lt">Při LT</string>
     <string name="xbox_settings_format">Formát obrazu</string>

@@ -34,11 +34,12 @@ During a stream ([STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points))
 
 | Input | Action |
 |---|---|
-| **Guide/Home** (where delivered to DELOS) | **Guide** on the PC from the press (Steam overlay, Game Bar), a short press too; never the stream menu (owner, 2026-12-20, #320). Most Android TVs pass it to DELOS; a few keep it for their own home screen (where Android maps the button to `HOME`), and there a controller's Back sends Guide (a hold of it with the preference below off). The first stream menu and the first PlayStation stream hints say so on a TV (`hint_guide_note_tv`, `hint_ps_note_tv`; test `TvGuideHintTest`). |
-| **Back key** of a handheld or a controller | The stream's own button (owner, 2026-12-28; [STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points)). PC: a tap is **Guide** (an 80 ms pulse), a hold of 300 ms **Task View** (Win+Tab). PlayStation: the **PS button**; XBOX (off in releases): the **XBOX button**; both from the press to the release, however long. An Xbox pad's View button is Select, also where a key layout calls it Back (a Shield TV; scan code 314 anywhere). |
-| **Back as Guide and Task View** (Settings → Controls, `checkbox_back_game_bar`, **on by default** since 1.8; a saved value stays) | Off: on PC streams a tap of Back opens the stream menu and a hold of 500 ms is Guide, as before. Console streams ignore the switch. |
-| **Back gesture** of a phone, **Back of a TV remote** | Opens the **stream menu** on every stream, with either value of the switch: these players have no Select + Start. |
+| **Guide/Home** (where delivered to DELOS) | PC: a tap is **Guide** (Steam overlay, Game Bar; #320), a hold of 300 ms **Task View**, with another button Guide until its release, for Steam's chords (owner, 2026-12-30). Consoles: their own button from the press. Never the stream menu. Most Android TVs pass it to DELOS; a few keep it for their own home screen (where Android maps the button to `HOME`), and there a controller's Back sends Guide. The first stream menu and the first PlayStation stream hints say so on a TV (`hint_guide_note_tv`, `hint_ps_note_tv`; test `TvGuideHintTest`). |
+| **Back key** of a handheld or a controller | The stream's own button (owner, 2026-12-28; [STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points)). PC: a tap is **Guide** (an 80 ms pulse), a hold of 300 ms **Task View** (Win+Tab), always: the setting that gave Back to the stream menu is gone (owner, 2026-12-30). PlayStation: the **PS button**; XBOX (off in releases): the **XBOX button**; both from the press to the release, however long. An Xbox pad's View button is Select, also where a key layout calls it Back (a Shield TV; scan code 314 anywhere). |
+| **Back gesture** of a phone, **Back of a TV remote** | Opens the **stream menu** on every stream: these players have no Select + Start. |
 | **Select + Start** together | **Always open the stream menu**, on every stream and every controller, one DELOS drives over USB included (owner, 2026-12-28). Press both, then let go; the same closes it. |
+| **Select** of a pad that sends its gyroscope and is not a PlayStation one, on a PC stream | The touchpad's press, the map or menu of most games: the PC shows them a PlayStation controller (owner, 2026-12-30; [CONTROLLER_STATE.md](../CONTROLLER_STATE.md)). **Select + L1** is Create. Without the gyroscope Select is Select. |
+| **Share** of a controller | DELOS' own screenshot on every stream ([STREAM_MENU.md](STREAM_MENU.md#screenshot-capture)); it reaches neither the PC nor the console. A PlayStation pad's Create and DELOS Geranos' stay the console's. |
 | **Extra stream menu button** (Settings → Controls → Stream menu) | A button or combination of the player's own, beside Select + Start; Not set: none. |
 
 ### Wired DualSense rumble
@@ -128,7 +129,7 @@ pointer, touch) is what the hints and the input-dependent controls are drawn for
   `PillGlyph`: the update and problem cards, the artwork search, filter and sheet pills) shows only for a kind that has that
   button (a key cap on the keyboard: O for X, F for Y) and gives way like `InputKindVisibility`, the pill narrowing with it.
   The toast's Y chip shows its Y only for a controller; the settings rows' reset pill shows X's glyph for the input (O on a
-  keyboard, none for touch and the pointer), and the per-app settings show the round reset button on every custom row while a
+  keyboard, none for touch and the pointer; where its word would lie over the row's name it is the icon and the glyph alone), and the per-app settings show the round reset button on every custom row while a
   finger or a mouse is the input.
 - **`InputKindVisibility`** (`shell/ui/InputKindVisibility.kt`) is the one component for chrome that depends on the kind
   (`InputKindRule.WITHOUT_CONTROLLER` / `WITH_CONTROLLER`, and `visible` for the screen's own condition): it fades with a
@@ -462,8 +463,8 @@ On a device, `adb logcat -s DelosIme` shows the keyboard-avoidance values of a d
 
 The checks that apply to every GUI document are in [GUI.md](../GUI.md#not-verified).
 
-- Guide during a stream (Guide on the PC from the press) and Back (tap = Guide, hold = Task View; on a console its own button): unit
-  tested (`GuideTapHoldTest`, `BackIsGuideTest`, `ControllerMappingTest.guideReachesThePcFromThePress`), not yet checked in a stream on the Odin
+- Guide and Back during a stream (tap = Guide, hold = Task View, Guide with another button = a chord; on a console its own button): unit
+  tested (`GuideTapHoldTest`, `HomeOnAPcTest`, `BackIsGuideTest`), not yet checked in a stream on the Odin
   (the built-in Back, a controller's Guide, the Steam overlay or Game Bar opening on the PC).
 - Android TV and Guide: on the Sony Bravia 8 II of #320 (Xbox One pad over Bluetooth) Artemis sends Guide and the report calls DELOS
   1.7.0's Guide "another option for the stream menu", so the TV most likely delivers Guide to apps there (not yet confirmed by a

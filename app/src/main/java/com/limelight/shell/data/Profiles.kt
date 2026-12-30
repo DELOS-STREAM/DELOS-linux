@@ -15,7 +15,7 @@ import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.settings.SettingsCatalog
 import com.limelight.shell.settings.GameSettingsStore
 import com.limelight.shell.settings.StreamProfileStore
-import com.limelight.shell.settings.ProfileLayouts
+import com.limelight.shell.settings.ProfileShortcuts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,7 +98,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
             prefs.edit().putBoolean(KEY_TV_LOOK, true).apply()
         }
         streamProfiles.activate(state.value.current, settings())
-        state.value.current?.let { ProfileLayouts.initialize(app, it.id, settings()) }
+        state.value.current?.let { ProfileShortcuts.initialize(app, it.id, settings()) }
     }
 
     /** The current profile's settings; the default preferences before the first profile exists. */
@@ -113,7 +113,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
     fun create(name: String, avatar: Int): Profile {
         val profile = Profile(UUID.randomUUID().toString(), name, avatar)
         copySettings(into = settingsOf(profile.id), from = state.value.current)
-        ProfileLayouts.copy(app, state.value.current?.id, profile.id)
+        ProfileShortcuts.copy(app, state.value.current?.id, profile.id)
         settingsOf(profile.id).edit().putBoolean("ui_layouts_initialized", true).apply()
         save(Profiles(state.value.all + profile, profile.id))
         streamProfiles.activate(profile, settings())
@@ -130,14 +130,14 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
         if (id == state.value.current?.id || state.value.all.none { it.id == id }) return
         save(state.value.copy(currentId = id))
         streamProfiles.activate(state.value.current, settings())
-        state.value.current?.let { ProfileLayouts.initialize(app, it.id, settings()) }
+        state.value.current?.let { ProfileShortcuts.initialize(app, it.id, settings()) }
         settingsListeners.forEach { it() }
     }
 
     /**
      * Deletes a profile without asking: it disappears at once, the next profile becomes the current
      * one, and the linked stream settings profile goes. Its settings (with the per-game overrides) and
-     * control layouts are kept for [DELETE_GRACE_MS] so [undoDelete] can bring it back; after that, or
+     * imported key combinations are kept for [DELETE_GRACE_MS] so [undoDelete] can bring it back; after that, or
      * at the next start if Delos was closed meanwhile, [purge] removes them for good. Returns false
      * when no profile is left (the first launch starts again).
      */
@@ -168,7 +168,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
         return true
     }
 
-    /** Removes what a deleted profile kept: its settings, control layouts and per-game overrides. */
+    /** Removes what a deleted profile kept: its settings, imported key combinations and per-game overrides. */
     private fun purge(id: String) {
         if (id !in deleted) return
         purgeFiles(id)
@@ -177,7 +177,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
     }
 
     private fun purgeFiles(id: String) {
-        ProfileLayouts.delete(app, id)
+        ProfileShortcuts.delete(app, id)
         settingsOf(id).edit().clear().commit()
         deletePreferences(app, "ui_profile_$id")
     }
@@ -185,7 +185,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
     /** The stream settings, layouts and listeners follow the profile that is current now. */
     private fun activateCurrent() {
         streamProfiles.activate(state.value.current, settings())
-        state.value.current?.let { ProfileLayouts.initialize(app, it.id, settings()) }
+        state.value.current?.let { ProfileShortcuts.initialize(app, it.id, settings()) }
         settingsListeners.forEach { it() }
     }
 

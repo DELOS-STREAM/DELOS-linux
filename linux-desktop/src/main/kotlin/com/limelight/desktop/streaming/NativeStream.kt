@@ -205,21 +205,24 @@ internal class NativeStream(
     var menu: StreamMenu? = null
         private set
 
-    /**
-     * The touch controls, DELOS Geranos (DelosStreamActivity.touchControls), over the picture of a computer with a touch screen
-     * ([StreamLayer]); null until they are switched on. UI thread state.
-     */
-    var touchControls by mutableStateOf<GeranosControls?>(null)
-        private set
+    /** DELOS Geranos over the picture of a computer with a touch screen (DelosStreamActivity.touchControls). UI thread. */
+    private val touchControlsHere by lazy {
+        TouchControlsOnStream(prefConfig, ::createTouchControls, up = { reportTouchControls(it, 0, 0, 0, 0, 0, 0, 0) },
+            still = com.limelight.shell.settings.AppearanceStore { com.limelight.shell.data.ProfileStore.currentSettings(this) }.appearance.value.reducedMotion,
+            moved = { menu?.touchControlsMoved() })
+    }
+
+    /** Its controls for the layers ([StreamLayer]), also while they are on their way out; null until they first came. UI thread state. */
+    val touchControls: GeranosControls? get() = touchControlsHere.controls
 
     /** Player 1 through the pads' forwarding, while the stream runs (ControllerHandler.reportOscState). */
     private fun reportTouchControls(on: Boolean, buttons: Int, leftX: Int, leftY: Int, rightX: Int, rightY: Int, leftTrigger: Int, rightTrigger: Int) {
         if (streaming && !input.inputBlocked) SdlController.setOscState(on, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY)
     }
 
-    /** DelosStreamActivity.initTouchControls. */
-    private fun initTouchControls() {
-        touchControls = GeranosControls(
+    /** DelosStreamActivity.createTouchControls. */
+    private fun createTouchControls(): GeranosControls =
+        GeranosControls(
             { buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger -> reportTouchControls(true, buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger) },
             this, prefConfig.geranosSettings, intent.streamSide(), prefConfig.geranosOpacity,
             { dx, dy -> if (streaming && !input.inputBlocked) liveConnection?.sendMouseMove(dx.toInt(), dy.toInt()) },
@@ -230,27 +233,16 @@ internal class NativeStream(
                 controls.watch(panel::setControls)
                 panel.setRoomMaker(controls::makeRoom)
             }
-            controls.show()
         }
-    }
 
     override val touchControlsSupported get() = true
 
     override fun areTouchControlsShown(): Boolean = touchControls?.isShown == true
 
-    /**
-     * The stream menu's page of DELOS Geranos: a row's new [value], at once. Its switch puts it over the stream, also with a gamepad connected,
-     * or takes it away; a row of controls that are up lays them out again (DelosStreamActivity.setTouchControl). UI thread.
-     */
-    override fun setTouchControl(key: String, value: Any) {
-        prefConfig.setGeranos(LinkedHashMap(prefConfig.geranosValues).apply { put(key, value) })
-        val controls = touchControls
-        if (key == GeranosPrefs.ENABLED) {
-            controls?.remove()
-            touchControls = null
-            if (prefConfig.geranos) initTouchControls() else reportTouchControls(false, 0, 0, 0, 0, 0, 0, 0)
-        } else controls?.update(prefConfig.geranosSettings, prefConfig.geranosOpacity)
-    }
+    override fun setTouchControl(key: String, value: Any): Boolean = touchControlsHere.set(key, value)
+
+    /** The swipe up opens the stream menu, for the hints that name it. */
+    override val menuSwipeOn: Boolean get() = input.swipeOpensMenu()
 
     private val lock = Any()
     private var connection: NativeMoonlightConnection? = null
@@ -320,7 +312,7 @@ internal class NativeStream(
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay)
         menu = StreamMenu(this)
         // With a gamepad connected the touch controls stay away until the stream menu calls them (DelosStreamActivity.onCreate)
-        if (prefConfig.geranos && com.limelight.shell.ui.hasTouchscreen(this) && SdlController.connectedControllers() == 0) initTouchControls()
+        if (com.limelight.shell.ui.hasTouchscreen(this)) touchControlsHere.start()
         Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
     }
 
@@ -408,6 +400,7 @@ internal class NativeStream(
                     LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
             }
             serverAppVersion = session.serverAppVersion
+            val permission = transport.permission
             goOn("the connection")
             // The HDR stream window stays the stream's and shows the PC's SDR picture
             if (request.hdr && !session.request.hdr) {
@@ -443,8 +436,9 @@ internal class NativeStream(
                 connection = started
                 connecting = true
             }
+            started.inputUsed = inputPermission::used
             val result = try { started.startBlocking(address) } finally { connecting = false }
-            if (result != 0) runOnUiThread { failToStart(null, result, null) }
+            if (result != 0) runOnUiThread { failToStart(null, result, null) } else inputPermission.streamStarted(permission)
         } catch (failure: Exception) {
             startEnded(failure, "The stream did not start", intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()) // l10n-ignore
         }
@@ -581,6 +575,13 @@ internal class NativeStream(
 
     private val front = ConsoleFront()
 
+    /** Says once for each kind of input that the PC does not allow it (NvConnection.showInputDenied). */
+    private val inputPermission = com.limelight.nvstream.InputPermissions { denied -> displayTransientMessage(getString(denied.denied)) }
+
+    private fun displayTransientMessage(message: String) {
+        if (!prefConfig.disableWarnings) runOnUiThread { DelosToast.show(this, message, DelosToast.LONG) }
+    }
+
     /** The console's decoder; null for a PC stream. */
     @Volatile private var consoleVideo: ConsoleVideoDecoder? = null
 
@@ -617,9 +618,7 @@ internal class NativeStream(
             runOnUiThread { DelosToast.show(this@NativeStream, message, DelosToast.LONG) }
         }
 
-        override fun displayTransientMessage(message: String) {
-            if (!prefConfig.disableWarnings) runOnUiThread { DelosToast.show(this@NativeStream, message, DelosToast.LONG) }
-        }
+        override fun displayTransientMessage(message: String) = this@NativeStream.displayTransientMessage(message)
 
         // The console's 16-bit motor strengths and triggers, its light bar, motion requests and DualSense trigger effects: the same
         // pad paths as a PC's (SDL)
@@ -791,7 +790,7 @@ internal class NativeStream(
                 clipboardSync.handleFocusChange(true)
             }
             // Player 1 is the touch controls' too from now on (ControllerHandler's active mask)
-            touchControls?.show()
+            touchControls?.takeIf { it.isShown }?.show()
         }
         // An HDR stream's first frame is the HDR watchdog's (watchHdr): its frames never reach the DELOS window's renderer
         if (hdrWindow == null) watchFirstFrame()
@@ -991,7 +990,7 @@ internal class NativeStream(
         if (closingHdrWindow != null) {
             DiagLog.i("Stream", "HDR: the DELOS window drew ${renderer.renderCounters().composeDrawCallbacks} stream pictures") // l10n-ignore
         }
-        touchControls?.remove()
+        touchControlsHere.end()
         input.stop()
         rumble.stop()
         voiceCoils.stop()
@@ -1446,6 +1445,11 @@ internal class NativeStream(
         val live = liveConnection
         val playing = console?.takeIf { streaming }
         if (live == null && playing == null) return
+        // What the pads sent the PC goes past the connection here
+        SdlController.takeInputUsed().let { used ->
+            if (live != null && used and SdlController.INPUT_CONTROLLER != 0) inputPermission.used(com.limelight.nvstream.input.HostInput.CONTROLLER)
+            if (live != null && used and SdlController.INPUT_MOUSE != 0) inputPermission.used(com.limelight.nvstream.input.HostInput.MOUSE)
+        }
         // An HDR stream's frames are drawn by the HDR stream window: its counters and timings stand for the DELOS window's
         val hdr = hdrWindow
         hdr?.counterLine()?.let { DiagLog.i("Stream", it) }

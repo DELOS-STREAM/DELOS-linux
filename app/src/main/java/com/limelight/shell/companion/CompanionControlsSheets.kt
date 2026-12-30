@@ -450,7 +450,7 @@ private fun TouchControlsSheet(model: ControlsModel, toaster: CompanionToaster, 
     val specs = remember(res) { SettingsCatalog(context).all.associateBy { it.key } }
     val menu = model.menu
     val values = model.state.touchControls
-    val lines = touchControlLines(GeranosPrefs.rows(values, menu.touchControlsHidden), specs)
+    val lines = touchControlLines(menu.touchControlRows, specs)
     fun acts(key: String) = menu.gameRumbleOn || (key != GeranosPrefs.RUMBLE && key !in GeranosPrefs.PLACES.values)
     fun set(key: String, value: Any) = model.run { model.menu.setTouchControl(key, value) }
     PagedSheet(

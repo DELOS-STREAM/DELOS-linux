@@ -172,9 +172,10 @@ internal interface XboxLibrary {
 
     /**
      * Ratings and time to beat of game [id]; null without a sure match, before the first answer came, or without a connection. Asks the sources about this
-     * one game when nothing recent is kept, so it is only for a game the player opened or rests on for a second, never for a list.
+     * one game when nothing recent is kept, so it is only for a game the player opened or rests on, never for a list. [early]: the ratings as soon as they are known; the
+     * time to beat comes from a slower source.
      */
-    suspend fun facts(id: String): CloudFacts?
+    suspend fun facts(id: String, early: (CloudFacts?) -> Unit = {}): CloudFacts?
 
     /** How long the signed-in account played game [id] from the cloud with DELOS here; null: never. Cheap enough for drawing. */
     fun played(id: String): CloudPlayTime?

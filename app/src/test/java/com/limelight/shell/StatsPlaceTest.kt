@@ -36,7 +36,7 @@ class StatsPlaceTest {
             val inset = stage.safe.left
             val layout = layout(settings, room)
             val touch = GeranosTouch(layout)
-            if (drawer) layout.controls.first { it.button.name == "MORE" }.let { touch.down(1, it.x, it.y, 0) }
+            if (drawer) layout.controls.first { it.button.name == "MORE" }.let { touch.down(1, it.x, it.y, 0); touch.up(1, 50) }
             fun box(x: Float, y: Float, r: Float) = StageBox(inset + (x - r) * stagePerMm, (y - r) * stagePerMm, inset + (x + r) * stagePerMm, (y + r) * stagePerMm)
             val stick = GeranosLayout.STICK * layout.scale
             return layout.controls.filter { touch.shown(it) }.map { box(it.x, it.y, it.radius) } + box(layout.stickX, layout.stickY, stick) +

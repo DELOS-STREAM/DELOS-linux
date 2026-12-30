@@ -55,7 +55,6 @@ class TouchContextsTest {
     fun theGamingTrackpadMovesTheMouseByTheFingersMotion() {
         val prefs = PreferenceConfiguration().apply {
             touchPadSensitivity = 100
-            touchPadYSensitity = 100
         }
         val finger = RelativeTouchContext(mouse, 0, 1280, 720, area, prefs, timer)
         finger.setPointerCount(1)

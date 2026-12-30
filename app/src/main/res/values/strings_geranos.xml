@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Touch controls</string>
-    <string name="help_checkbox_geranos">Touch controls (beta): a stick and buttons on the screen for playing without a gamepad. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They hide while a controller is connected; the stream menu can show or hide them.</string>
+    <string name="help_checkbox_geranos">Touch controls (beta): a stick and buttons on the screen for playing without a gamepad. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. The stream menu can show or hide them.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Only without a gamepad</string>
+    <string name="help_checkbox_geranos_only_without_controller">The touch controls appear while no gamepad is connected, neither built in nor over USB or Bluetooth, and leave as soon as one is. Off, they stay with a gamepad too. The stream menu can show them until the next time a gamepad comes or goes.</string>
     <string name="title_list_geranos_layout">Layout</string>
     <string name="help_list_geranos_layout">Which buttons are on the screen and where.</string>
     <string name="geranos_layout_clean">Clean</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">A swipe up looks down and a swipe down looks up.</string>
     <string name="title_seekbar_geranos_dead_zone">Dead zone of the game</string>
     <string name="help_seekbar_geranos_dead_zone">How far the game lets a stick move before it reacts. Raise it when small swipes do not turn the camera, lower it when the camera jumps at the start of a swipe.</string>
-    <string name="title_seekbar_geranos_size">Button size</string>
-    <string name="help_seekbar_geranos_size">The size of the controls. They keep the same real size on every screen; on a very small one they get smaller to fit.</string>
+    <string name="title_seekbar_geranos_scale">Button size</string>
+    <string name="help_seekbar_geranos_scale">The size of the controls. 100 %% is what suits this screen: larger on a tablet, so that everything stays within reach. On a very small screen they get smaller to fit.</string>
     <string name="title_seekbar_geranos_opacity">Opacity</string>
     <string name="help_seekbar_geranos_opacity">How visible the controls are. A pressed button always shows clearly. The stream menu has the same slider.</string>
     <string name="title_checkbox_geranos_toggle">Tap to hold LT, LB and L3</string>

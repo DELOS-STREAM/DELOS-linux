@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">Tuto relaci spustilo jiné zařízení, takže ji nelze ukončit. Ukonči stream na tom zařízení nebo na PC. (Chyba %1$d)</string>
     <string name="conn_launch_failed">PC nedokázalo aplikaci spustit</string>
+    <string name="conn_input_denied_controller">PC nepovoluje gamepad tohoto zařízení · změň oprávnění ve webovém rozhraní serveru</string>
+    <string name="conn_input_denied_touch">PC nepovoluje dotyk z tohoto zařízení · změň oprávnění ve webovém rozhraní serveru</string>
+    <string name="conn_input_denied_pen">PC nepovoluje pero tohoto zařízení · změň oprávnění ve webovém rozhraní serveru</string>
+    <string name="conn_input_denied_mouse">PC nepovoluje myš tohoto zařízení · změň oprávnění ve webovém rozhraní serveru</string>
+    <string name="conn_input_denied_keyboard">PC nepovoluje klávesnici tohoto zařízení · změň oprávnění ve webovém rozhraní serveru</string>
 </resources>

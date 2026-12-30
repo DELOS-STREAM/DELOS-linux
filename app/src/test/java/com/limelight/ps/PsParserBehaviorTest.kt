@@ -139,7 +139,7 @@ class PsParserBehaviorTest {
             .putBoolean(PsPrefs.AUTO_BITRATE, false).putString("ps_gyro_aim_sensitivity", "low").commit()
         PsPrefs.prefs(context)
         assertEquals("1280x720", p.getString("list_resolution", null))
-        assertFalse(p.getBoolean("checkbox_vibrate_fallback", true))
+        assertEquals("off", p.getString("list_device_vibration", null))
         assertFalse(PsPrefs.autoBitrate(p))
         assertEquals(50 to 90, PsPrefs.gyroAim(p))
         PsPrefs.setGyroAim(p, true, 150)

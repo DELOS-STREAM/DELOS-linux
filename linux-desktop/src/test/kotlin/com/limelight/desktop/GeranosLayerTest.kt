@@ -148,7 +148,10 @@ class GeranosLayerTest : ShellSceneTest() {
                     panel.setRoomMaker(controls!!::makeRoom)
                 }
                 window.run(25)
-                assertTrue("$shape $side $kind: the top controls went down from $alone to ${places.minOf { it.top }}", places.minOf { it.top } > alone + 4)
+val now = places.minOf { it.top }
+                // Clean has nothing at the top edge while its drawer is closed
+                if (alone < 20 * MM) assertTrue("$shape $side $kind: the top controls went down from $alone to $now", now > alone + 4)
+                else assertEquals("$shape $side $kind", alone, now, .5f)
                 if (kind == GeranosKind.CLEAN || side == PlatformSide.PLAYSTATION) keep("geranos-$shape-${side.name.lowercase()}-${kind.name.lowercase()}", window)
                 onUi { panel.setCompact(false) }
                 window.run(25)
@@ -160,11 +163,46 @@ class GeranosLayerTest : ShellSceneTest() {
         }
     }
 
+    /** The menu's swipe begins in the free middle of the edge, whose first finger is none of the controls'; everywhere else, and a second finger, is theirs. */
+    @Test fun theFreeMiddleBelongsToTheMenusSwipe() {
+        val asked = ArrayList<Boolean?>()
+        for (kind in GeranosKind.entries) {
+            asked.clear()
+            lateinit var here: GeranosControls
+            val window = window(DECK, GeranosSettings(kind = kind), PlatformSide.PC) { step ->
+                step == GeranosFinger.DOWN && here.beginsMenuSwipe(at.x, at.y, 24 * 1.33f).also { asked += it } == true
+            }
+            here = controls!!
+            try {
+                val edge = DECK.height - 24 * 1.33f - 2 * MM
+                val middle = (0 until DECK.width step 8).filter { here.beginsMenuSwipe(it.toFloat(), edge, 24 * 1.33f) == true }
+                assertTrue("$kind has a free middle", middle.isNotEmpty())
+                assertFalse("the system's strip", here.beginsMenuSwipe(middle.first().toFloat(), DECK.height - 2f, 24 * 1.33f)!!)
+                for (place in places) assertFalse("$kind: a visible button wins", here.beginsMenuSwipe(place.center.x, place.center.y, 24 * 1.33f)!!)
+                val before = sent.size
+                at = Offset(middle[middle.size / 2].toFloat(), edge)
+                window.finger(PointerEventType.Press, at, true)
+                window.finger(PointerEventType.Move, at + Offset(0f, -12 * MM), true)
+                window.finger(PointerEventType.Release, at + Offset(0f, -12 * MM), false)
+                Thread.sleep(80)
+                window.run(3)
+                assertEquals("$kind: neither the stick nor the camera moved", emptyList<List<Int>>(), sent.drop(before).filter { state -> state.any { it != 0 } })
+                assertEquals(listOf<Boolean?>(true), asked)
+                assertEquals("nor did the picture get it", emptyList<PointerType>(), below)
+            } finally {
+                window.close()
+            }
+        }
+    }
+
+    /** Where the test's finger goes down. */
+    private var at = Offset.Zero
+
     @Test fun hiddenOnesTakeNothing() {
         val window = window(DECK, GeranosSettings(), PlatformSide.PC)
         try {
             val a = main(DECK)
-            onUi { controls!!.remove() }
+            onUi { controls!!.hide() }
             assertFalse(controls!!.isShown)
             assertEquals(emptyList<Rect>(), places)
             window.finger(PointerEventType.Press, a, true)

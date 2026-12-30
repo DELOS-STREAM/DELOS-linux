@@ -108,7 +108,6 @@ object SettingsHelp {
         "list_resolution" -> res.getString(R.string.help_dynamic_resolution, value.replace("x", " × "))
         "list_fps" -> res.getString(R.string.help_dynamic_fps, value)
         "list_languages" -> res.getString(R.string.help_dynamic_language)
-        "keyboard_axi_list" -> res.getString(R.string.help_dynamic_keyboard_layout)
         else -> ""
     }
 

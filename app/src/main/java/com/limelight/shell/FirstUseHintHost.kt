@@ -22,9 +22,10 @@ import com.limelight.shell.ui.HintPlace
 /** The first-use hint a screen shows over itself ([ShellState.hint]): what it says, where, and what closing it does. */
 class ShellHint(val kind: HintKind, val content: HintContent, val place: HintPlace, val close: () -> Unit)
 
-/** Debug screen previews only: the hint shown whatever the store says (`preview_hint`). */
+/** Debug screen previews only: the hint shown whatever the store says (`preview_hint`); [off]: none of the others (`preview_film`). */
 object FirstUseHintPreview {
     var kind: HintKind? = null
+    var off = false
 }
 
 /** A screen's first-use hint: [shown] while it is on the screen; [finish] when the player did what it teaches. */
@@ -58,7 +59,7 @@ fun rememberFirstUseHint(kind: HintKind, ready: Boolean, content: HintContent?, 
         if (!ready || decided) return@LaunchedEffect
         kotlinx.coroutines.delay(com.limelight.shell.ui.Motion.HINT_DELAY)
         decided = true
-        if (FirstUseHintPreview.kind == kind || store.shows(kind)) {
+        if (FirstUseHintPreview.kind == kind || !FirstUseHintPreview.off && store.shows(kind)) {
             if (FirstUseHintPreview.kind != kind) store.shown(kind)
             hint.shown = true
         }

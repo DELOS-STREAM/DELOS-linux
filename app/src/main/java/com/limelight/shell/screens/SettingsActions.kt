@@ -3,25 +3,21 @@ package com.limelight.shell.screens
 import androidx.annotation.StringRes
 import com.limelight.R
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.Screen
+import com.limelight.shell.settingsSide
 import com.limelight.shell.DialogField
 import com.limelight.shell.DialogSpec
 import com.limelight.shell.Layer
 import com.limelight.shell.LocalFocusTracker
 import com.limelight.shell.LocalShell
-import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.SettingSpec
 import com.limelight.shell.settings.StreamSettingsStore
-import com.limelight.shell.settings.ProfileLayouts
+import com.limelight.shell.settings.ProfileShortcuts
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.textResources
-import com.limelight.utils.ToastKind
+import com.limelight.utils.SpecialKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,19 +26,16 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 /** An import that failed for a reason the user can act on; [text] is the string that says why. */
-private class LayoutFileException(@StringRes val text: Int) : Exception()
+private class ShortcutFileException(@StringRes val text: Int) : Exception()
 
-/** Existing reset, import, export and help actions, exposed without the old settings activity. */
+/** The import and help actions, exposed without the old settings activity. */
 @Composable
-internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore): (SettingSpec) -> Unit {
+internal fun settingsActions(stream: StreamSettingsStore, /** The settings it is on: Debug info goes back there. */ back: Screen): (SettingSpec) -> Unit {
     val context = LocalContext.current
     val res = textResources()
     val shell = LocalShell.current
     val tracker = LocalFocusTracker.current
     val scope = rememberCoroutineScope()
-    var importing by rememberSaveable { mutableStateOf("") }
-    var layout by rememberSaveable { mutableStateOf("OSC_Keyboard") }
-    var exported by rememberSaveable { mutableStateOf("") }
     val importFile = rememberOpenDocument { file ->
         if (file != null) scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -57,59 +50,24 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
                         }
                         output.toByteArray()
                     }
-                        ?: throw LayoutFileException(R.string.settings_actions_file_open_failed)
-                    if (bytes.size > 1_048_576) throw LayoutFileException(R.string.settings_actions_file_too_large)
+                        ?: throw ShortcutFileException(R.string.settings_actions_file_open_failed)
+                    if (bytes.size > 1_048_576) throw ShortcutFileException(R.string.settings_actions_file_too_large)
                     val json = JSONObject(bytes.toString(Charsets.UTF_8))
-                    if (importing == "import_keyboard_file") {
-                        val values = json.keys().asSequence().associateWith { key ->
-                            val value = json.get(key)
-                            if (value !is String) throw LayoutFileException(R.string.settings_actions_layout_not_text)
-                            value
-                        }
-                        ProfileLayouts.preferences(context, layout).edit().apply {
-                            clear()
-                            values.forEach { (key, value) -> putString(key, value) }
-                        }.apply()
-                    } else {
-                        if (json.optJSONArray("data") == null) throw LayoutFileException(R.string.settings_actions_no_shortcut_data)
-                        ProfileLayouts.preferences(context, shortcutPreferences).edit()
-                            .putString(shortcutDataKey, json.toString()).apply()
-                    }
+                    if (json.optJSONArray("data") == null) throw ShortcutFileException(R.string.settings_actions_no_shortcut_data)
+                    ProfileShortcuts.preferences(context).edit().putString(SpecialKeys.KEY_NAME, json.toString()).apply()
                 }
             }
-            shell.showToast(res.getString(result.exceptionOrNull()?.let { (it as? LayoutFileException)?.text ?: R.string.settings_actions_import_failed } ?: R.string.settings_actions_imported), if (result.isSuccess) Symbols.CHECK_CIRCLE else Symbols.ERROR)
-        }
-    }
-    val exportFile = rememberCreateDocument("application/json") { file ->
-        if (file != null) scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val output = file.openOutput() ?: error("The file could not be opened") // l10n-ignore: never shown, any failure reads "Export failed"
-                    output.bufferedWriter().use { it.write(exported) }
-                }
-            }
-            shell.showToast(res.getString(if (result.isSuccess) R.string.settings_actions_exported else R.string.settings_actions_export_failed), if (result.isSuccess) Symbols.CHECK_CIRCLE else Symbols.ERROR)
+            shell.showToast(res.getString(result.exceptionOrNull()?.let { (it as? ShortcutFileException)?.text ?: R.string.settings_actions_import_failed } ?: R.string.settings_actions_imported), if (result.isSuccess) Symbols.CHECK_CIRCLE else Symbols.ERROR)
         }
     }
     return { spec ->
         when (spec.key) {
-            "option_reset_osc" -> {
-                val name = profiles.settings().getString("keyboard_axi_list", "OSC_Keyboard")!!
-                ProfileLayouts.preferences(context, name).edit().clear().apply()
-                shell.showToast(res.getString(R.string.settings_actions_keyboard_reset), Symbols.RESET, kind = ToastKind.SUCCESS)
+            "import_special_button_file" -> runCatching { importFile(arrayOf("application/json", "text/plain")) }
+                .onFailure { shell.showToast(res.getString(R.string.settings_actions_no_file_picker), Symbols.ERROR) }
+            "pref_debug_info" -> {
+                back.settingsSide?.let { shell.settings(it).focus = spec.key }
+                shell.navigate(Screen.DebugInfo(back))
             }
-            "import_keyboard_file", "import_special_button_file" -> {
-                importing = spec.key
-                layout = profiles.settings().getString("keyboard_axi_list", "OSC_Keyboard")!!
-                runCatching { importFile(arrayOf("application/json", "text/plain")) }
-                    .onFailure { shell.showToast(res.getString(R.string.settings_actions_no_file_picker), Symbols.ERROR) }
-            }
-            "export_keyboard_file" -> {
-                val name = profiles.settings().getString("keyboard_axi_list", "OSC_Keyboard")!!
-                exported = JSONObject(ProfileLayouts.preferences(context, name).all).toString(2)
-                runCatching { exportFile("$name.json") }.onFailure { shell.showToast(res.getString(R.string.settings_actions_no_file_picker), Symbols.ERROR) }
-            }
-            "pref_debug_info" -> shell.navigate(Screen.DebugInfo)
             else -> if (spec.url != null) {
                 runCatching { openUrl(context, spec.url) }
                     .onFailure { shell.showToast(res.getString(R.string.settings_actions_no_app_for_link), Symbols.ERROR) }

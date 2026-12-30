@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 object StatusBarLayout {
     /** The bar's side margin (the display cutout comes on top) and the least air between the navigation and either cluster. */
     const val SIDE = Compact.SIDE
+    /** About how wide the network, battery and clock are: where the picture under them is measured. */
+    const val CLUSTER = 340f
     const val MIN_GAP = 24f
 
     /**

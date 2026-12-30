@@ -3,10 +3,11 @@
     <!-- Toasts and short messages that belong to no single screen -->
     <!-- %1$s: file name -->
     <string name="shell_report_saved">Log saved to Downloads as %1$s. Attach it to the issue.</string>
-    <string name="shell_report_save_failed">The log could not be saved. Share it from Settings → About → Debug info.</string>
+    <string name="shell_report_save_failed">The log could not be saved. Share it from Settings → About → Diagnostics.</string>
     <string name="shell_report_no_browser">No browser is available</string>
     <!-- %1$s: PC name -->
     <string name="shell_retry_unreachable">%1$s cannot be reached</string>
+    <string name="stream_screenshot_saved">Screenshot saved</string>
     <string name="stream_screenshot_failed">Could not save screenshot</string>
     <!-- %1$s: game name, %2$s: PC name -->
     <string name="shell_retry_game_missing">%1$s is not available on %2$s</string>

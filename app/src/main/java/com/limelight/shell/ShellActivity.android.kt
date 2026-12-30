@@ -196,7 +196,7 @@ class ShellActivity : ComponentActivity() {
         })
         shellState = shell
         prepareTextEntry(shell.textEntry)
-        if (settingsAgain) shell.settingsTab = SettingsTab.DISPLAY
+        if (settingsAgain) shell.settings(com.limelight.shell.side.PlatformSide.PC).tab = SettingsTab.DISPLAY
         DelosToast.register(this, show = { text, durationMs, kind -> shell.showToast(text, durationMs = durationMs, kind = kind) })
         shell.onToast = { kind ->
             feedback.play(when (kind) {
@@ -314,6 +314,16 @@ class ShellActivity : ComponentActivity() {
             tvRemote(event) -> remoteAsPad(event)
             else -> event
         }
+        // Holding A on a settings row is its Options, which the row's help names (RemoteHold: the release then does nothing more)
+        if (shellEvent.keyCode == ShellKeys.KEYCODE_BUTTON_A || shellEvent.keyCode == ShellKeys.KEYCODE_ENTER) when (
+            if (shellState?.holdsRow != true && !rowHold.on) RemoteHold.Step.PASS else rowHold.step(shellEvent.action, shellEvent.repeatCount)) {
+            RemoteHold.Step.FIRE -> {
+                keys.dispatch(KeyEvent(event.downTime, event.eventTime, KeyEvent.ACTION_UP, ShellKeys.KEYCODE_BUTTON_START, 0, 0, event.deviceId, event.scanCode, event.flags, event.source))
+                return true
+            }
+            RemoteHold.Step.CONSUME -> return true
+            RemoteHold.Step.PASS -> Unit
+        }
         // A held direction steps at one steady pace; the cursor of a text field keeps the system's
         val typing = shellEvent.repeatCount > 0 && currentFocus?.onCheckIsTextEditor() == true
         if (!typing && holdPace.drops(shellEvent.keyCode, shellEvent.action, shellEvent.repeatCount, shellEvent.eventTime)) return true
@@ -363,6 +373,7 @@ class ShellActivity : ComponentActivity() {
     private val holdPace = com.limelight.shell.ui.HoldPace()
     private val tv by lazy { isTvDevice(this) }
     private val remoteHold = RemoteHold()
+    private val rowHold = RemoteHold()
 
     /** A key of a TV remote on an Android TV ([InputKinds.isTvRemote]): the only keys the remote map and the OK hold apply to. */
     private fun tvRemote(event: KeyEvent): Boolean = tv && InputKinds.isTvRemote(event.device)

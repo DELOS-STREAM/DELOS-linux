@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings, Controls: its subpages (ControlsPages.kt), their helps and what an entry says under its name (PageLines.kt) -->
+    <string name="settings_page_gamepad">Gamepad</string>
+    <string name="settings_page_gyroscope">Gyroscope</string>
+    <string name="settings_page_mouse">Mouse and trackpad</string>
+    <string name="settings_page_keyboard">Keyboard</string>
+    <string name="settings_section_touchscreen">Touchscreen</string>
+    <string name="settings_page_gamepad_help">Buttons, sticks and connecting a gamepad over USB.</string>
+    <string name="settings_page_rumble_help">Game rumble in the gamepad and in this device, and the feedback while you move through DELOS.</string>
+    <string name="settings_page_gyroscope_help">Aiming by moving the gamepad or this device.</string>
+    <string name="settings_page_geranos_help">Touch controls: a stick and buttons on the screen for playing without a gamepad.</string>
+    <string name="settings_page_mouse_help">What a touch on the screen, a mouse and a trackpad do.</string>
+    <string name="settings_page_keyboard_help">The on-screen and the physical keyboard, your own shortcuts and the clipboard.</string>
+    <string name="settings_page_menu_help">What opens the stream menu during a game.</string>
+    <string name="settings_page_advanced_help">Shows the options most players do not need:</string>
+    <string name="settings_page_now">Now: %1$s</string>
+    <string name="settings_page_line_dead_zone">Dead zone %1$s</string>
+    <string name="settings_page_line_buttons">buttons as on the gamepad</string>
+    <string name="settings_page_line_buttons_swapped">A/B and X/Y swapped</string>
+    <string name="settings_page_line_gamepad">Gamepad: %1$s</string>
+    <string name="settings_page_line_device">device: %1$s</string>
+    <string name="settings_page_line_aiming">Aiming: %1$s</string>
+    <string name="settings_page_line_size">size %1$s</string>
+    <string name="settings_page_line_touch">Touch: %1$s</string>
+    <string name="settings_page_line_trackpad">trackpad %1$s</string>
+    <string name="settings_page_line_mouse">Gamepad as mouse: %1$s</string>
+    <string name="settings_page_line_keyboard_system">System keyboard</string>
+    <string name="settings_page_line_keyboard_own">DELOS keyboard</string>
+    <string name="settings_page_line_clipboard_on">clipboard: syncs by itself</string>
+    <string name="settings_page_line_clipboard_off">clipboard: not synced</string>
+    <string name="settings_page_line_menu_buttons">or %1$s</string>
+    <string name="settings_page_line_menu_swipe">or a swipe up</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d value</item>
+        <item quantity="other">%d values</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">The on-screen keyboard.</string>
+</resources>

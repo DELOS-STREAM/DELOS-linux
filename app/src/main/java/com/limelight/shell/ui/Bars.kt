@@ -160,8 +160,10 @@ private fun StatusCluster(
     gap: Float = StatusBarLayout.STATUS_GAP, batteryGap: Float = StatusBarLayout.BATTERY_GAP, percent: Boolean = true,
     cell: CellStatus? = null,
 ) {
-    val colors = LocalDelosColors.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap.px)) {
+    val stage = LocalStage.current
+    val end = stage.stageWidth - StatusBarLayout.SIDE - stage.safe.right
+    val colors = LocalDelosColors.current.overHero(end - StatusBarLayout.CLUSTER, stage.safe.top + 26f, end, stage.safe.top + 78f)
+    CompositionLocalProvider(LocalDelosColors provides colors) { Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap.px)) {
         // The cellular signal (a device with a modem), Wi-Fi, battery and clock in the same color
         if (cell != null) CellIndicator(cell)
         Symbol(wifiIcon(wifi), 30.tpx, colors.text)
@@ -178,7 +180,7 @@ private fun StatusCluster(
         BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum"))
         // The desktop window's buttons follow the clock when the system puts them on the right (LocalWindowControls; none on Android)
         LocalWindowControls.current?.takeUnless { it.atStart }?.Buttons()
-    }
+    } }
 }
 
 /**

@@ -45,6 +45,17 @@ class GameSettingsTest {
     private fun game(pc: String = "pc-a", id: Int = 1) = GameSettingsStore(profiles.settings(), pc, id)
     private fun spec(key: String) = profiles.catalog.all.first { it.key == key }
 
+    /** The Full keyboard's manual size is gone (2026-12-30): what an old profile still holds of it is no setting, for the profile or for a game. */
+    @Test fun anOldProfilesKeyboardSizeIsNoSettingAnyMore() {
+        val old = mapOf("onscreen_keyboard_autofit" to true, "seekbar_onscreen_keyboard_height" to 380, "seekbar_onscreen_keyboard_width" to 300,
+            "list_onscreen_keyboard_align_mode" to "left")
+        profiles.settings().edit().apply { for ((key, value) in old) putSetting(key, value) }.commit()
+        profiles.settings().edit().apply { for ((key, value) in old) putSetting(GameSettingsStore.GAME_PREFIX + "0".repeat(36) + "_1_" + key, value) }.commit()
+        assertTrue(profiles.catalog.all.none { it.key in old })
+        assertTrue(GameSettingsStore.KEYS.none { it in old })
+        assertEquals(0, GameSettingsStore.overriddenGameCount(profiles.settings().all))
+    }
+
     @Test fun qualityChangesPreserveInheritedAndCustomNonPyroWaveBitrates() {
         val selected = game()
         val stream = StreamSettingsStore(profiles.catalog) { selected.preferences }
@@ -460,9 +471,9 @@ class GameSettingsTest {
         assertTrue(GameSettingsStore.STREAM_KEYS.containsAll(listOf("list_resolution", "edit_diy_w_h", "seekbar_metered_bitrate_kbps", "checkbox_prevent_packet_loss")))
         // The rows keep the global settings' order
         assertEquals(GameSettingsStore.ROW_KEYS, GameSettingsStore.ROW_KEYS.sortedBy { SettingsLayout.order(it) })
-        val appWide = listOf("ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar",
+        val appWide = listOf("ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe",
             "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes", "link_test", "link_use_recommended",
-            "import_special_button_file", "option_help_custom_keys", "seekbar_key_grid_opacity", "keyboard_axi_list", "checkbox_enable_keyboard",
+            "import_special_button_file", "option_help_custom_keys",
             "ui_dark", "ui_default_pc", "about_diag_logs",
             // The device's screens and USB (read by the launch and by the USB driver service, where no game is known)
             "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all")
@@ -651,12 +662,12 @@ class GameSettingsTest {
     }
 
     @Test fun gyroRowsAreOverridableResetAndCountedOnTheControlsTab() {
-        val gyro = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing")
+        val gyro = listOf("checkbox_gamepad_motion_sensors", "list_device_motion", "seekbar_gyro_smoothing")
         assertTrue(GameSettingsStore.CONTROLS_KEYS.containsAll(gyro))
         gyro.forEach { assertFalse(it, game().isCustom(it)) }
-        game().preferences.edit().putInt("seekbar_gyro_smoothing", 40).putBoolean("checkbox_gamepad_motion_fallback", true).commit()
+        game().preferences.edit().putInt("seekbar_gyro_smoothing", 40).putString("list_device_motion", "fallback").commit()
         assertTrue(game().isCustom("seekbar_gyro_smoothing"))
-        assertTrue(game().isCustom("checkbox_gamepad_motion_fallback"))
+        assertTrue(game().isCustom("list_device_motion"))
         assertFalse(game(id = 2).isCustom("seekbar_gyro_smoothing"))
         assertEquals(setOf(1), GameSettingsStore.customAppIds(profiles.settings().all, "pc-a", listOf(1, 2)))
         assertEquals(2, com.limelight.shell.screens.customCount(game().customRows(), GameSettingsStore.CONTROLS_KEYS))
@@ -668,12 +679,12 @@ class GameSettingsTest {
     }
 
     @Test fun aLaunchReadsTheGamesGyroOverrideElseTheProfile() {
-        profiles.settings().edit().putInt("seekbar_gyro_smoothing", 20).putBoolean("checkbox_gamepad_motion_fallback", false).commit()
+        profiles.settings().edit().putInt("seekbar_gyro_smoothing", 20).putString("list_device_motion", "off").commit()
         val inherited = PreferenceConfiguration.readPreferences(launched())
         assertEquals(20, inherited.gyroSmoothing)
         assertFalse(inherited.gamepadMotionSensorsFallbackToDevice)
-        game().preferences.edit().putInt("seekbar_gyro_smoothing", 75).putBoolean("checkbox_gamepad_motion_fallback", true)
-            .putBoolean("checkbox_force_device_motion", true).putBoolean("checkbox_gamepad_motion_sensors", false).commit()
+        game().preferences.edit().putInt("seekbar_gyro_smoothing", 75).putString("list_device_motion", "always")
+            .putBoolean("checkbox_gamepad_motion_sensors", false).commit()
         val config = PreferenceConfiguration.readPreferences(launched())
         assertEquals(75, config.gyroSmoothing)
         assertTrue(config.gamepadMotionSensorsFallbackToDevice)
@@ -695,7 +706,7 @@ class GameSettingsTest {
         // The profile has the external gyroscope on; this game turns it off and the built-in one stays off
         selected.preferences.edit().putBoolean("checkbox_gamepad_motion_sensors", false).commit()
         assertFalse(stream.enabled(smoothing, null))
-        selected.preferences.edit().putBoolean("checkbox_gamepad_motion_fallback", true).commit()
+        selected.preferences.edit().putString("list_device_motion", "fallback").commit()
         assertTrue(stream.enabled(smoothing, null))
         // Another game follows the profile (external gyroscope on)
         assertTrue(StreamSettingsStore(profiles.catalog) { game(id = 2).preferences }.enabled(smoothing, null))

@@ -23,7 +23,6 @@ class StreamTouchTest {
     private val prefs = PreferenceConfiguration().apply {
         enableMultiTouchGestures = true
         touchPadSensitivity = 100
-        touchPadYSensitity = 100
     }
     private val sent = mutableListOf<String>()
     private var hostTakesTouch = true
@@ -210,11 +209,10 @@ class StreamTouchTest {
     @Test
     fun touchSensitivityScalesAFingersMotionOnTheRightHalfOnly() {
         prefs.enableTouchSensitivity = true
-        prefs.touchSensitivityX = 200
-        prefs.touchSensitivityY = 50
+        prefs.touchSensitivity = 200
         prefs.touchSensitivityRotationAuto = false
         touch.applyMouseMode(0)
-        // Right half: the first move is sent as it is, the next one twice as far across and half as far down
+        // Right half: the first move is sent as it is, the next one twice as far
         touch.onTouch(Action.DOWN, listOf(Finger(1, 600f, 100f)), 0, 0)
         touch.onTouch(Action.MOVE, listOf(Finger(1, 600f, 100f)), 0, 10)
         touch.onTouch(Action.MOVE, listOf(Finger(1, 700f, 300f)), 0, 20)
@@ -226,7 +224,7 @@ class StreamTouchTest {
 
         assertEquals(listOf(
             "touch ${MoonBridge.LI_TOUCH_EVENT_DOWN} #1 0.60,0.20", "touch ${MoonBridge.LI_TOUCH_EVENT_MOVE} #1 0.60,0.20",
-            "touch ${MoonBridge.LI_TOUCH_EVENT_MOVE} #1 0.80,0.40", "touch ${MoonBridge.LI_TOUCH_EVENT_UP} #1 0.70,0.60",
+            "touch ${MoonBridge.LI_TOUCH_EVENT_MOVE} #1 0.80,1.00", "touch ${MoonBridge.LI_TOUCH_EVENT_UP} #1 0.70,0.60",
             "touch ${MoonBridge.LI_TOUCH_EVENT_DOWN} #2 0.10,0.20", "touch ${MoonBridge.LI_TOUCH_EVENT_MOVE} #2 0.10,0.20",
             "touch ${MoonBridge.LI_TOUCH_EVENT_MOVE} #2 0.20,0.60",
         ), sent)

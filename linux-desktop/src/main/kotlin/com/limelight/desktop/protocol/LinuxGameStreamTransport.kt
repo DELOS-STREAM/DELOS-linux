@@ -357,8 +357,14 @@ class LinuxGameStreamTransport(
             ANDROID_LONG_CONNECT_TIMEOUT_MS, body).isEmpty()
     }
 
+    /** What the PC lets this device do (ComputerDetails.permission), once [serverCommands] read it; -1 for a host that does not say. */
+    @Volatile var permission: Int = -1
+        private set
+
     /** The PC's commands (Apollo's ServerCommand entries, NvHTTP.getServerCmds) in [serverInfo], in its order. */
     fun serverCommands(serverInfo: String): List<String> {
+        // Only the reply to a paired device names its permissions, and this one is (pairedServerInfo)
+        permission = extractXmlString(serverInfo, "Permission", false)?.toIntOrNull() ?: -1
         val nodes = parseResponseXml(serverInfo).getElementsByTagName("ServerCommand")
         // As NvHTTP's pull parser, which collects the text of each entry: an empty entry has none
         return (0 until nodes.length).mapNotNull { nodes.item(it).textContent.takeIf(String::isNotEmpty) }

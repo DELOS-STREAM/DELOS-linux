@@ -7,15 +7,11 @@ import androidx.compose.runtime.Composable
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
 import java.io.InputStream
-import java.io.OutputStream
 
 /** A document the user picked in the system's file picker. */
 internal class PickedDocument(private val context: Context, private val uri: Uri) {
     /** Its content to read; null when it cannot be opened. */
     fun openInput(): InputStream? = context.contentResolver.openInputStream(uri)
-
-    /** A stream that writes its content; null when it cannot be opened. */
-    fun openOutput(): OutputStream? = context.contentResolver.openOutputStream(uri)
 }
 
 /**
@@ -27,15 +23,4 @@ internal fun rememberOpenDocument(onResult: (PickedDocument?) -> Unit): (Array<S
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> onResult(uri?.let { PickedDocument(context, it) }) }
     return { types -> launcher.launch(types) }
-}
-
-/**
- * The system's picker for a new document of [mimeType]: the returned function opens it with a suggested file name (it throws when no
- * app can), and [onResult] gets the created document, or null when the user cancelled.
- */
-@Composable
-internal fun rememberCreateDocument(mimeType: String, onResult: (PickedDocument?) -> Unit): (String) -> Unit {
-    val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mimeType)) { uri -> onResult(uri?.let { PickedDocument(context, it) }) }
-    return { name -> launcher.launch(name) }
 }

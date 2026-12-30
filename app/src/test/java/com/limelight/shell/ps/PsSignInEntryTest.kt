@@ -32,7 +32,7 @@ class PsSignInEntryTest {
         for (ps5 in listOf(true, false)) {
             val screen = internetSignInScreen(ps5)
             assertEquals(PsPairStep.InternetSignIn, screen.step)
-            assertEquals(Screen.PsSettings(ps5, PsSettingsTab.NETWORK.name, "ps_internet_play"), screen.back)
+            assertEquals(Screen.PsSettings(ps5, "ps_internet_play"), screen.back)
         }
     }
 

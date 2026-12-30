@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -34,13 +33,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limelight.shell.FocusTracker
 import com.limelight.shell.Layer
 import com.limelight.shell.LocalFocusTracker
+import com.limelight.shell.GlobalKeys
 import com.limelight.shell.LocalShell
+import com.limelight.shell.Portal
+import com.limelight.shell.ScreenFocus
 import com.limelight.shell.SceneMain
 import com.limelight.shell.Screen
 import com.limelight.shell.ShellState
+import com.limelight.shell.keepScreenFocus
+import com.limelight.shell.rememberScreenFocus
 import com.limelight.shell.platform.BackDispatcher
 import com.limelight.shell.platform.Configuration
 import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.LocalBackDispatcher
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellText
@@ -53,6 +59,7 @@ import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.PillButton
+import com.limelight.shell.ui.PortalOverlay
 import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.TvLook
 import com.limelight.shell.ui.delosColors
@@ -98,7 +105,7 @@ class XboxCloudFocusSceneTest {
         override fun kept(address: String, kind: CloudPicture) = null
         override suspend fun picture(address: String, kind: CloudPicture) = null
         override suspend fun details(id: String): CloudDetails? = null
-        override suspend fun facts(id: String): CloudFacts? = null
+        override suspend fun facts(id: String, early: (CloudFacts?) -> Unit): CloudFacts? = null
         override fun played(id: String): CloudPlayTime? = null
         /** What the start card is told; nothing yet: it waits. */
         val answer = MutableStateFlow<CloudAnswer?>(null)
@@ -118,6 +125,7 @@ class XboxCloudFocusSceneTest {
         override fun refresh(all: Boolean) = Unit
         override fun signOut(): () -> Unit = {}
         override fun add(console: XboxConsole) = Unit
+        override fun rename(id: String, name: String) = Unit
         override fun remove(id: String): () -> Unit = {}
     }
 
@@ -144,6 +152,8 @@ class XboxCloudFocusSceneTest {
     private val state = XboxCloudState.of(context, Games, Configuration().locales[0])
     private val back = BackDispatcher()
     private val tracker = FocusTracker()
+    private val keys = GlobalKeys()
+    private lateinit var screenFocus: ScreenFocus
     private val menuRow = FocusRequester()
     private var menu by mutableStateOf(false)
     private var card by mutableStateOf<XboxCloudSheet?>(null)
@@ -168,11 +178,13 @@ class XboxCloudFocusSceneTest {
                 LocalFeedback provides Feedback().apply { soundsEnabled = false }, LocalStage provides StageMetrics(dpPerPx = 1f), LocalReducedMotion provides true,
             ) {
                 focus = LocalFocusManager.current
-                Box(Modifier.rowFirstNavigation()) {
+                screenFocus = rememberScreenFocus(shell, tracker)
+                Box(Modifier.keepScreenFocus(screenFocus, shell, tracker, keys).rowFirstNavigation()) {
                     XboxCloudScreen(Appearance())
                     // The status bar's buttons
                     Box(Modifier.offset(900.dp, 20.dp).onFocusChanged { inBar = it.hasFocus }) { PillButton("bar", null, {}) }
-                    Box(Modifier.onFocusChanged { inCard = it.hasFocus }) { XboxCloudLayer((shell.layer as? Layer.XboxCloud)?.sheet ?: card) { card = null } }
+                    Box(Modifier.onFocusChanged { inCard = it.hasFocus }) { XboxCloudLayer((shell.layer as? Layer.XboxCloud)?.sheet ?: card, dev.chrisbanes.haze.rememberHazeState()) { card = null } }
+                    PortalOverlay(shell.portal, burst = false, haze = null, reducedMotion = true)
                 }
                 if (menu) Box(Modifier.size(10.dp).focusRequester(menuRow).focusable())
             }
@@ -340,6 +352,86 @@ class XboxCloudFocusSceneTest {
         assertEquals(true, shell.restoreScreenFocus?.invoke(), "after a card the info's open way takes the focus")
     }
 
+    /** Game info with its two buttons, the focus on the console's "Download". */
+    private fun downloads(): String {
+        consoles("a")
+        Installed.state.value = mapOf("a" to emptySet())
+        state.info = state.page.games.first { it.id == "g240" }
+        frames(60)
+        val cloud = XboxCloudBar.hints.first().label
+        press(Key.DirectionRight)
+        check(XboxCloudBar.hints.first().label != cloud) { "the console's button has the focus" }
+        return cloud
+    }
+
+    /** The portal that ends a stream took the focus and nothing gave it back: the D-pad was dead in Game info (owner, 2026-12-30). */
+    @Test
+    fun `back from a stream the info's used button has the focus`() {
+        val cloud = downloads()
+        val used = XboxCloudBar.hints.first().label
+        shell.portal = Portal(-1, "", "Disconnecting", "", cancellable = false, arriving = true)
+        frames(40)
+        shell.portal = null
+        frames(5)
+        assertEquals(true, screenFocus.held)
+        frames(60)
+        assertEquals(true, screenFocus.held, "also once the portal has faded out")
+        assertEquals(used, XboxCloudBar.hints.first().label)
+        press(Key.DirectionLeft)
+        assertEquals(cloud, XboxCloudBar.hints.first().label, "and the D-pad goes on from it")
+        assertEquals("g240", state.focused, "no cover behind took it")
+    }
+
+    @Test
+    fun `back from a stream that closed the used button the info goes on with the next`() {
+        downloads()
+        val console = XboxCloudBar.hints.first().label
+        press(Key.DirectionLeft)
+        shell.portal = Portal(-1, "", "Disconnecting", "", cancellable = false, arriving = true)
+        frames(20)
+        Games.state.value = Games.whole.copy(time = CloudTime(0, 600))
+        frames(20)
+        shell.portal = null
+        frames(60)
+        assertEquals(true, screenFocus.held)
+        assertEquals(console, XboxCloudBar.hints.first().label, "the console's button")
+    }
+
+    /** What is told under a button can need another room, and the buttons change from beside each other to below each other: each is built anew. */
+    @Test
+    fun `buttons laid out anew keep the focus in the info`() {
+        val cloud = downloads()
+        val beside = tracker.bounds()!!.top
+        NoSource.kept.value = listOf(XboxKept("a", "The living room's ".repeat(5), "XboxSeriesX"))
+        frames(12)
+        assertEquals(true, screenFocus.held)
+        press(Key.DirectionUp)
+        press(Key.DirectionDown)
+        check(tracker.bounds()!!.top > beside + 40f) { "the buttons stand below each other" }
+        press(Key.DirectionUp)
+        assertEquals(cloud, XboxCloudBar.hints.first().label)
+    }
+
+    @Test
+    fun `the D-pad brings a lost focus back to the screen and nowhere else`() {
+        val cloud = downloads()
+        fun dispatch(action: Int) = keys.dispatch(KeyEvent(0L, 0L, action, ShellKeys.KEYCODE_DPAD_LEFT, 0))
+        assertEquals(false, dispatch(KeyEvent.ACTION_DOWN), "with a focus the press is the page's")
+        focus.clearFocus(force = true)
+        frames(5)
+        assertEquals(false, screenFocus.held)
+        shell.portal = Portal(1, "", "Waiting", "", cancellable = true)
+        assertEquals(false, dispatch(KeyEvent.ACTION_DOWN), "never under what stands over the screen")
+        shell.portal = null
+        assertEquals(true, dispatch(KeyEvent.ACTION_DOWN))
+        assertEquals(false, dispatch(KeyEvent.ACTION_UP))
+        frames(5)
+        assertEquals(true, screenFocus.held)
+        check(XboxCloudBar.hints.first().label != cloud) { "the press only brought it back" }
+        press(Key.DirectionLeft)
+        assertEquals(cloud, XboxCloudBar.hints.first().label)
+    }
+
     @Test
     fun `a list that waited stays out of an open info`() {
         val before = state.page.number
@@ -437,7 +529,7 @@ class XboxCloudFocusSceneTest {
     /** One press of the D-pad, as the shell gets it. */
     @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
     private fun press(key: Key) {
-        for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) scene.sendKeyEvent(KeyEvent(key, type))
+        for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) scene.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(key, type))
         frames(20)
     }
 

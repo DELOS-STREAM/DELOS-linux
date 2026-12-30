@@ -3,7 +3,7 @@ package com.limelight.utils
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Context
-import com.limelight.shell.settings.ProfileLayouts
+import com.limelight.shell.settings.ProfileShortcuts
 
 /**
  * The key combinations the stream menu sends (Send keys): the default ones unless Settings cleared them, then the active user
@@ -11,8 +11,7 @@ import com.limelight.shell.settings.ProfileLayouts
  * Android stream (GameMenu) and DELOS for Linux's stream offer exactly this list.
  */
 object SpecialKeys {
-    /** The preferences of the imported shortcuts (per user profile, ProfileLayouts) and their key. */
-    const val PREF_NAME = "specialPrefs"
+    /** The key of the imported shortcuts in [ProfileShortcuts]. */
     const val KEY_NAME = "special_key"
 
     class Combination(val label: String, val keys: ShortArray)
@@ -24,7 +23,7 @@ object SpecialKeys {
         if (!PreferenceConfiguration.readPreferences(context).disableDefaultExtraKeys) {
             for ((label, keys) in DEFAULTS) options += Combination(context.getString(label), keys)
         }
-        val value = ProfileLayouts.preferences(context, PREF_NAME).getString(KEY_NAME, "")
+        val value = ProfileShortcuts.preferences(context).getString(KEY_NAME, "")
         if (!value.isNullOrEmpty()) {
             try {
                 imported(value, options)

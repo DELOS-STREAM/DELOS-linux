@@ -311,7 +311,8 @@ private fun MenuCard(
     val bringIntoView = rememberMarginBringIntoView(scroll, before = (40f + glow) * k, after = (40f + glow) * k, stagePx = k)
     val plateDanger = remember { mutableStateOf(false) }
     val plate = animateColorAsState(if (plateDanger.value) colors.menuDanger else colors.accent, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "menuPlate")
-    val decoration = remember(k) { MenuPlate(k) }
+    val wave = rememberFocusWave()
+    val decoration = remember(k, wave) { MenuPlate(k, wave) }
     val parent = MenuPath.parent(menu.items, path)
     val shows = scroll.edgeShows()
 
@@ -382,6 +383,7 @@ private fun MenuCard(
                         .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
                     decoration = { alpha -> decoration.draw(this, plate.value, alpha) },
+                    decorationWave = wave,
                 ) {
                     CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
                         Column(
@@ -517,7 +519,7 @@ private fun MenuRow(item: MenuItem, index: Int, modifier: Modifier, onFocused: (
  * focused row. [color] is the accent, or red while a destructive row has the focus (it cross-fades as the plate glides).
  * The glow's paint and clip are reused between frames.
  */
-private class MenuPlate(private val k: Float) {
+private class MenuPlate(private val k: Float, private val wave: FocusWave?) {
     private val stroke = Stroke(L.ROW_RING * k)
     private val shadow = PlateShadow()
 
@@ -530,7 +532,8 @@ private class MenuPlate(private val k: Float) {
             shadow.draw(this, radius, (radius + spread).coerceAtLeast(0f), spread, shadowRadius(20f * k), 0f, color.copy(alpha = .45f * alpha))
         }
         drawRoundRect(color.copy(alpha = .17f * alpha), cornerRadius = CornerRadius(radius))
-        drawRoundRect(
+        if (wave != null) wave.draw(scope, ring / 2f, ring / 2f, size.width - ring, size.height - ring, radius - ring / 2f, L.ROW_RING, k, L.ROW_LOOK.drops, alpha, color)
+        else drawRoundRect(
             color.copy(alpha = alpha), topLeft = Offset(ring / 2f, ring / 2f), size = Size(size.width - ring, size.height - ring),
             cornerRadius = CornerRadius((radius - ring / 2f).coerceAtLeast(0f)), style = stroke,
         )

@@ -26,7 +26,7 @@ import javax.net.ssl.X509TrustManager;
  * certificate, asks for (but does not require) a client certificate like a GameStream host, and
  * answers every request with the same body. Records each request that got through the handshake.
  */
-final class FakeTlsHost implements Closeable {
+public final class FakeTlsHost implements Closeable {
     static final class Request {
         /** For example {@code /pair?updateState=1&...}. */
         final String target;
@@ -44,7 +44,7 @@ final class FakeTlsHost implements Closeable {
     private final Thread thread;
     private final byte[] body;
 
-    FakeTlsHost(TestIdentity identity, String body) throws Exception {
+    public FakeTlsHost(TestIdentity identity, String body) throws Exception {
         this.body = body.getBytes(StandardCharsets.UTF_8);
 
         KeyStore keyStore = KeyStore.getInstance("PKCS12");
@@ -70,7 +70,7 @@ final class FakeTlsHost implements Closeable {
         thread.start();
     }
 
-    int port() {
+    public int port() {
         return socket.getLocalPort();
     }
 

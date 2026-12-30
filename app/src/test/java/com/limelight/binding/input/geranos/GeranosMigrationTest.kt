@@ -60,22 +60,40 @@ class GeranosMigrationTest {
     }
 
     @Test fun nothingStoredChangesNothing() {
-        assertTrue(GeranosMigration.changes(mapOf("list_fps" to "60", GeranosPrefs.OPACITY to 60, "keyboard_axi_list" to "OSC_Keyboard")).isEmpty())
+        assertTrue(GeranosMigration.changes(mapOf("list_fps" to "60", GeranosPrefs.OPACITY to 60)).isEmpty())
     }
 
     @Test fun whatThePlayerChangedIsTakenOver() {
         assertEquals(
-            mapOf(GeranosPrefs.ENABLED to true, GeranosPrefs.OPACITY to 40, GeranosPrefs.HAPTICS to false, GeranosPrefs.RUMBLE to false, PreferenceConfiguration.KEY_GRID_OPACITY to 40),
+            mapOf(GeranosPrefs.ENABLED to true, GeranosPrefs.OPACITY to 40, GeranosPrefs.HAPTICS to false, GeranosPrefs.RUMBLE to false),
             after(defaults + mapOf(shown to true, opacity to 40, vibration to false)),
         )
     }
 
     @Test fun aGeranosValueThatIsSetWins() {
         val off = mapOf(GeranosPrefs.ENABLED to false, GeranosPrefs.OPACITY to 60)
-        assertEquals(off + (PreferenceConfiguration.KEY_GRID_OPACITY to 40), after(defaults + off + mapOf(shown to true, opacity to 40)))
+        assertEquals(off, after(defaults + off + mapOf(shown to true, opacity to 40)))
         // On already: the player sees its own values, also the unchanged ones
         val on = mapOf(GeranosPrefs.ENABLED to true)
-        assertEquals(on + (PreferenceConfiguration.KEY_GRID_OPACITY to 40), after(defaults + on + mapOf(opacity to 40, vibration to false)))
+        assertEquals(on, after(defaults + on + mapOf(opacity to 40, vibration to false)))
+    }
+
+    @Test fun aChosenSizeStaysAsLargeInTheHandAndIsCarriedOverOnce() {
+        val old = "seekbar_geranos_size"
+        try {
+            GeranosMigration.base = 1.6f
+            assertEquals(mapOf(GeranosPrefs.SIZE to 100), after(mapOf(old to 100)))
+            assertEquals(mapOf(GeranosPrefs.SIZE to 80), after(mapOf(old to 130)))
+            assertEquals("Gson reads a double; the smallest there is", mapOf(GeranosPrefs.SIZE to 80), after(mapOf(old to 90.0)))
+            GeranosMigration.base = 1.3f
+            assertEquals(mapOf(GeranosPrefs.SIZE to 100, game(GeranosPrefs.SIZE) to 90), after(mapOf(old to 130, game(old) to 115)))
+            assertEquals("a second run", emptyMap<String, Any?>(), GeranosMigration.changes(after(mapOf(old to 130))))
+            assertEquals("a newer one wins", mapOf(GeranosPrefs.SIZE to 120), after(mapOf(old to 130, GeranosPrefs.SIZE to 120)))
+            GeranosMigration.base = 1f
+            for (size in 80..130 step 5) assertEquals("a phone", mapOf(GeranosPrefs.SIZE to size), after(mapOf(old to size)))
+        } finally {
+            GeranosMigration.base = 1f
+        }
     }
 
     @Test fun aGamesOverridesAreCarriedOverForThatGameAlone() {
@@ -94,9 +112,6 @@ class GeranosMigrationTest {
         assertEquals(mapOf(GeranosPrefs.ENABLED to true), after(mapOf(GeranosPrefs.ENABLED to true, game(shown) to false, game(opacity) to 30)))
     }
 
-    @Test fun theKeyGridKeepsItsFloatingSticks() =
-        assertEquals(mapOf(GeranosPrefs.ENABLED to false, PreferenceConfiguration.KEY_GRID_FREE_STICK to true), after(defaults + ("checkbox_enable_analog_stick_new" to true)))
-
     @Test fun everyProfileGoesOverAndTheStoredLayoutsGo() {
         val profiles = ProfileStore(context)
         val first = profiles.create("One", 0)
@@ -108,7 +123,7 @@ class GeranosMigrationTest {
         files[0].store(defaults + (shown to true))
         files[1].store(defaults)
         shared.store(mapOf(shown to true))
-        val layouts = listOf("OSC", "ui_layout_${first.id}_OSC", "ui_layout_${second.id}_OSC_Keyboard")
+        val layouts = listOf("OSC", "ui_layout_${first.id}_OSC", "ui_layout_${second.id}_specialPrefs")
         for (name in layouts) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().putString("1", "{}").commit()
 
         GeranosMigration.run(context)

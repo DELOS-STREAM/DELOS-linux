@@ -82,11 +82,11 @@ internal fun contentKind(screen: Screen): ContentKind = when (screen) {
     is Screen.PairPc -> ContentKind.PAIR_HOST
     is Screen.Pin -> ContentKind.PIN
     is Screen.PairPs, is Screen.Xbox, Screen.XboxCloud -> ContentKind.CONSOLE
-    Screen.Settings, is Screen.GameSettings, Screen.DebugInfo, is Screen.PsSettings, Screen.SettingsSearch, is Screen.PsSettingsSearch, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> ContentKind.HELP
-    Screen.PhoneKey, is Screen.ReportCode, Screen.DeviceDetails -> ContentKind.FALLBACK
+    Screen.Settings, is Screen.GameSettings, is Screen.DebugInfo, is Screen.PsSettings, Screen.SettingsSearch, is Screen.PsSettingsSearch, is Screen.XboxSettings, Screen.XboxSettingsSearch -> ContentKind.HELP
+    Screen.PhoneKey, is Screen.ReportCode, is Screen.DeviceDetails -> ContentKind.FALLBACK
     is Screen.Artwork -> ContentKind.ARTWORK
     Screen.Profile -> ContentKind.PROFILE
     is Screen.CreateProfile -> ContentKind.CREATE_PROFILE
     is Screen.Boot -> ContentKind.BOOT
-    Screen.OscPreview, is Screen.Tutorial, is Screen.DeviceBenchmark -> ContentKind.FALLBACK
+    is Screen.OscPreview, is Screen.Tutorial, is Screen.DeviceBenchmark -> ContentKind.FALLBACK
 }

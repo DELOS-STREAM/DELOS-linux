@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.inset
@@ -61,6 +62,9 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
 
     /** Reduced motion: the ring jumps from row to row. Kept up to date by the host. */
     internal var reduced = false
+
+    /** The ring's drops: they run on from row to row. Kept up to date by the host; null: a still ring. */
+    internal var wave: FocusWave? = null
 
     /** The focused row's bounds in the host, pixels: left, top, right, bottom. */
     private val bounds = FloatArray(4)
@@ -122,6 +126,7 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         fadeJob?.cancel()
         glideJob?.cancel()
         val found = update()
+        if (glide && found) wave?.moved(coordinates) else wave?.arrive(coordinates)
         if (glide && found) {
             carry[0] = RowGlideMotion.carry(l, bounds[0])
             carry[1] = RowGlideMotion.carry(t, bounds[1])
@@ -245,7 +250,7 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
                     val gapStyle = if (gap > 0f) {
                         gapStroke?.takeIf { it.width == gap } ?: Stroke(gap).also { gapStroke = it }
                     } else null
-                    drawFocusRing(ring, radius, a, colors, stage, stroke, gapStyle)
+                    drawFocusRing(ring, radius, a, colors, stage, stroke, gapStyle, wave)
                 }
             }
         }
@@ -296,7 +301,7 @@ val LocalRowGlide = staticCompositionLocalOf<RowGlide?> { null }
  * the target's center. First focus and reduced motion do not glide.
  */
 @Composable
-fun RowGlideHost(
+internal fun RowGlideHost(
     ring: FocusRing?,
     corner: Float,
     focusScale: Float,
@@ -304,6 +309,8 @@ fun RowGlideHost(
     fill: Color? = LocalDelosColors.current.surface2,
     glow: FocusGlow? = FocusGlow(offsetY = 20f, blur = 50f, spread = -24f),
     decoration: (DrawScope.(alpha: Float) -> Unit)? = null,
+    /** The moving border the [decoration] draws itself, where there is no [ring]. */
+    decorationWave: FocusWave? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = LocalDelosColors.current
@@ -311,6 +318,8 @@ fun RowGlideHost(
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val state = remember { RowGlide(scope) }
+    val wave = if (ring != null) rememberFocusWave() else decorationWave
+    state.wave = wave
     SideEffect { state.reduced = reduced }
     LaunchedEffect(state.entrance) {
         // Entrance translation changes a graphics layer, not layout. Follow the row on every frame.
@@ -347,7 +356,8 @@ fun RowGlideHost(
                 val shape = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.foundation.shape.CornerSize(radius))
                 Box(Modifier.fillMaxSize().glassHalo(shape).clip(shape).glass(GlassRole.PANEL, fill, shape))
             }
-            Box(Modifier.matchParentSize().drawBehind {
+            // The ring in a layer of its own: its drops redraw it alone, not the rows
+            Box(Modifier.matchParentSize().then(if (wave != null) Modifier.graphicsLayer() else Modifier).drawBehind {
                 state.draw(this, ring, corner, focusScale, colors, stage, null, null, decoration, over = true)
             })
             content()

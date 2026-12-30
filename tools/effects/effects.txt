@@ -53,11 +53,12 @@ ui/Backdrop.kt | offscreen layer | 6 | light: all inside the backdrop's cached t
 ui/BackdropEffects.android.kt | blur | 1 | off: a TV draws the hero blurred ahead as a small bitmap (rememberHeroBlur, tvHeroBlur)
 ui/BackgroundShaders.android.kt | shader | 1 | light: one still frame inside the backdrop's cached texture (Android 13+)
 ui/Bars.kt | endless animation | 1 | absent: the battery icon while charging; a TV has no battery
-ui/Controls.kt | endless animation | 3 | bounded: Spinner is a small ring while something loads (the large one of the cloud library's first opening stands still on a TV); the pulse and the focus pulse are off (LocalAmbientMotion)
+ui/Controls.kt | endless animation | 2 | bounded: Spinner is a small ring while something loads (the large one of the cloud library's first opening stands still on a TV); the pulse is off (LocalAmbientMotion)
 ui/EdgeDissolveEffects.android.kt | blur | 1 | off: dissolveDeviceBlock ("off: TV"), the plain fade stays
 ui/EdgeDissolveEffects.android.kt | shader | 3 | off: the same gate
 ui/EffectPace.kt | endless animation | 2 | absent: the frame clock every effect runs in and the loop rememberEffectLoop; each effect has a line of its own
 ui/Focus.kt | shadow | 1 | off: glowShadow is null on TvLook.on
+ui/FocusWave.kt | endless animation | 1 | off: LocalFocusWaves is null on TvLook.on (focusBordersMove): the still band; elsewhere the clock stops when no border is drawn
 ui/HeroDraw.android.kt | offscreen layer | 2 | bounded: draws the hero's bitmap once per game, on a background thread
 ui/HeroLoop.kt | endless animation | 1 | off: animated heroes are not loaded on a TV (SteamGridDb.kt)
 ui/HeroLoop.kt | offscreen layer | 1 | off: the same gate
@@ -67,8 +68,10 @@ ui/LaunchOverlay.kt | endless animation | 1 | off: the scene, the stream's loade
 ui/LaunchOverlay.kt | glass | 1 | off: TvLoader before it
 ui/LaunchOverlay.kt | offscreen layer | 1 | off: TvLoader before it
 ui/Layers.kt | blur | 1 | off: SideMenuBox gets blur = false on a TV
-ui/Layers.kt | glass | 3 | light: tvPlate instead (backdropBlur, glass, the outline glass)
+ui/Layers.kt | glass | 4 | light: tvPlate instead (backdropBlur, glass, the outline glass); a window's dim is recorded for its glass only where that is live (WindowDim), a TV draws the plate
 ui/Layers.kt | offscreen layer | 1 | light: made for a TV: the background as one texture, rendered again only when it changes
+ui/LensGlassEffect.android.kt | blur | 1 | off: drawn by Layers.kt's glass alone, a plate on a TV
+ui/LensGlassEffect.android.kt | shader | 2 | off: the same gate (GlassLook.PLATE before lensGlass)
 ui/MarqueeText.kt | endless animation | 2 | bounded: only a text that does not fit and is focused; one line, moved by its layer
 ui/Reading.kt | endless animation | 1 | off: `calm` on TvLook.on (and with reduced motion): the ring stands still; else only while a value is on its way
 ui/Rows.kt | offscreen layer | 1 | bounded: a row that cannot be changed, greyed; one row high and still

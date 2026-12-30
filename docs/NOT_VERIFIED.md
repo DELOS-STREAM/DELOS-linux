@@ -26,6 +26,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The HDR setting on devices that report HEVC Main 10 without HDR10 | No such device | Unit tests |
 | 1.7.4 as a whole on TVs, and streams on Wi-Fi 7 without the low-latency Wi-Fi mode | The changes were run on handhelds; no Wi-Fi 7 network here | The same changes in the development build on the AYN Odin 2, a stream on the AYN Thor; unit tests |
 | Leaving out video modes the decoder cannot run, and stepping down in a refused start | Not yet run on the TV whose decoder refuses 4K at 120 fps | Unit tests with that TV's reported limits (`DecoderLimitsTest`, `DecoderLimitsStoreTest`) |
+| DELOS Geranos and a gamepad that comes or goes during a stream: the time a USB takeover or a Bluetooth drop takes, player 1 in a game, the gyroscope of a gamepad that takes over | No device test yet | Unit tests of the rule, the count of gamepads and the packets to the PC |
 | DELOS Geranos (touch controls, beta): the feel in games with their own camera acceleration or a large dead zone, and taking over the settings of the old on-screen gamepad on a player's device | Too few games and devices so far | Unit tests of the touch rules, of the layouts on six screen shapes and of the takeover (`GeranosTouchTest`, `GeranosMigrationTest`) |
 | Phase lock frame pacing | Its effect is not measured yet | Not tested |
 | The cellular part of the network warning | No device with a SIM | Not tested |
@@ -47,6 +48,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The welcome screen's prompt for the input the device has (TV remote, keyboard, touch only) | Added on release day, not yet seen on a device | Unit tests (`WelcomePromptTest`) |
 | Controller Select on an Nvidia Shield TV | No Shield TV | Tested by the contributor on a Shield TV Pro with a PS4 controller and a GameSir G8+ |
 | DELOS Tide's planned display times in HDR without Phase lock: even frames in a PS5 stream, especially at 30 fps | Not yet run in a PS5 stream | Unit tests (`TideDecisionsTest`, `TideAnchorPacerTest`) |
+| The notice that the PC does not allow an input of this device | Not yet run against an Apollo or Vibepollo that withholds a permission | Unit tests with a local stand-in for the host (`InputPermissionTest`); the notice itself on an emulator |
 
 ## DELOS for Linux
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_report_saved">로그를 다운로드 폴더에 %1$s(으)로 저장했어요. 이슈에 첨부해 주세요.</string>
-    <string name="shell_report_save_failed">로그를 저장하지 못했어요. 설정 → 정보 → 디버그 정보에서 공유해 주세요.</string>
+    <string name="shell_report_save_failed">로그를 저장하지 못했어요. 설정 → 정보 → 진단에서 공유해 주세요.</string>
     <string name="shell_report_no_browser">사용할 수 있는 브라우저가 없어요</string>
     <string name="shell_retry_unreachable">%1$s에 연결할 수 없어요</string>
     <string name="shell_retry_game_missing">%2$s에서 %1$s을(를) 사용할 수 없어요</string>
@@ -22,5 +22,6 @@
     <string name="toast_description">%1$s. %2$s</string>
     <!-- %1$s: the kind word, %2$s: the message, %3$s: the label of the toast's action button -->
     <string name="toast_description_action">%1$s. %2$s. %3$s</string>
+    <string name="stream_screenshot_saved">스크린샷 저장됨</string>
     <string name="stream_screenshot_failed">스크린샷을 저장하지 못했어요</string>
 </resources>

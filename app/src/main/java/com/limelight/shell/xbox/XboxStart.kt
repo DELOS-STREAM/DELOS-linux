@@ -37,11 +37,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.limelight.R
 import com.limelight.shell.ContextMenu
+import com.limelight.shell.LocalFocusTracker
 import com.limelight.shell.LocalShell
 import com.limelight.shell.MenuItem
 import com.limelight.shell.Screen
 import com.limelight.shell.ShellState
 import com.limelight.shell.ToastAction
+import com.limelight.shell.openConsoleRename
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.stringResource
 import com.limelight.shell.screens.StartColumn
@@ -188,7 +190,9 @@ internal fun XboxStartContent(title: String, start: XboxStart, sides: List<Start
             XboxWorld.library(context)?.run { glance(); awaitCount() }
         }
     }
-    com.limelight.shell.companion.PublishCompanionXbox(start, focused.takeIf { active })
+    val tracker = LocalFocusTracker.current
+    fun rename(console: XboxEntry) = openConsoleRename(shell, tracker, res, feedback, console.name, console.console.given) { start.source.rename(console.id, it) }
+    com.limelight.shell.companion.PublishCompanionXbox(start, focused.takeIf { active }, ::rename)
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     fun requester(key: String) = requesters.getOrPut(key) { FocusRequester() }
     fun target(key: String): Modifier = Modifier.focusRequester(requester(key)).then(if (key == focusKey) Modifier.focusRequester(first) else Modifier)
@@ -246,7 +250,7 @@ internal fun XboxStartContent(title: String, start: XboxStart, sides: List<Start
                         val texts = start.side.items[i]
                         CircleItem(icon, texts.label, onClick, inLine(key), meta = texts.meta, big = true, selected = console != null && i == 0, width = plan.item, scale = plan.scale,
                             beside = plan.fit.beside, status = texts.status, iconAlpha = console?.let { glyphAlpha(it.status) } ?: 1f, wrapLabel = wrap, textAlpha = textAlpha(i),
-                            contextMenu = console?.let { consoleMenu(it, start.source, shell, res) }, onFocused = { onFocus(key) })
+                            contextMenu = console?.let { consoleMenu(it, start.source, shell, res) { rename(it) } }, onFocused = { onFocus(key) })
                     }
                     if (setup) {
                         Item(StartFocus.ENTRY, 0, Symbols.ADD_DEVICE, { shell.navigate(Screen.Xbox(XboxStep.Notice(XboxWant.CONSOLE), back = Screen.Start)) })
@@ -269,8 +273,9 @@ internal fun XboxStartContent(title: String, start: XboxStart, sides: List<Start
         })
 }
 
-/** A console's options: a new list, and off the start screen (taken back from the toast). */
-private fun consoleMenu(console: XboxEntry, source: XboxSource, shell: ShellState, res: com.limelight.shell.platform.ShellText) = ContextMenu(console.name, below = true, items = listOf(
+/** A console's options: its name in DELOS, a new list, and off the start screen (taken back from the toast). */
+private fun consoleMenu(console: XboxEntry, source: XboxSource, shell: ShellState, res: com.limelight.shell.platform.ShellText, rename: () -> Unit) = ContextMenu(console.name, below = true, items = listOf(
+    MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename), action = rename),
     MenuItem(Symbols.REFRESH, res.getString(R.string.xbox_menu_refresh)) { refreshXbox(source) },
     MenuItem(Symbols.CLOSE, res.getString(R.string.xbox_menu_remove), danger = true) {
         val undo = source.remove(console.id)

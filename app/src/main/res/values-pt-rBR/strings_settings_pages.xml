@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">Controle</string>
+    <string name="settings_page_gyroscope">Giroscópio</string>
+    <string name="settings_page_mouse">Mouse e trackpad</string>
+    <string name="settings_page_keyboard">Teclado</string>
+    <string name="settings_section_touchscreen">Tela touch</string>
+    <string name="settings_page_gamepad_help">Botões, analógicos e conexão de um controle via USB.</string>
+    <string name="settings_page_rumble_help">A vibração do jogo no controle e neste dispositivo, e a resposta ao navegar pelo DELOS.</string>
+    <string name="settings_page_gyroscope_help">Mirar movendo o controle ou este dispositivo.</string>
+    <string name="settings_page_geranos_help">Controles por toque: um analógico e botões na tela para jogar sem controle.</string>
+    <string name="settings_page_mouse_help">O que fazem um toque na tela, um mouse e um trackpad.</string>
+    <string name="settings_page_keyboard_help">O teclado na tela e o físico, seus próprios atalhos e a área de transferência.</string>
+    <string name="settings_page_menu_help">O que abre o menu do stream durante o jogo.</string>
+    <string name="settings_page_advanced_help">Mostra opções de que a maioria não precisa:</string>
+    <string name="settings_page_now">Agora: %1$s</string>
+    <string name="settings_page_line_dead_zone">Zona morta %1$s</string>
+    <string name="settings_page_line_buttons">botões como no controle</string>
+    <string name="settings_page_line_buttons_swapped">A/B e X/Y trocados</string>
+    <string name="settings_page_line_gamepad">Controle: %1$s</string>
+    <string name="settings_page_line_device">dispositivo: %1$s</string>
+    <string name="settings_page_line_aiming">Mira: %1$s</string>
+    <string name="settings_page_line_size">tamanho %1$s</string>
+    <string name="settings_page_line_touch">Toque: %1$s</string>
+    <string name="settings_page_line_trackpad">trackpad %1$s</string>
+    <string name="settings_page_line_mouse">Controle como mouse: %1$s</string>
+    <string name="settings_page_line_keyboard_system">Teclado do sistema</string>
+    <string name="settings_page_line_keyboard_own">Teclado do DELOS</string>
+    <string name="settings_page_line_clipboard_on">área de transferência: sincroniza sozinha</string>
+    <string name="settings_page_line_clipboard_off">área de transferência: sem sincronizar</string>
+    <string name="settings_page_line_menu_buttons">ou %1$s</string>
+    <string name="settings_page_line_menu_swipe">ou deslizar para cima</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d valor</item>
+        <item quantity="many">%d de valores</item>
+        <item quantity="other">%d valores</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">O teclado na tela.</string>
+</resources>

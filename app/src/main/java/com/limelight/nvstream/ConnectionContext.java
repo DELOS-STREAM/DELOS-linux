@@ -20,6 +20,8 @@ public class ConnectionContext {
     public String serverAppVersion;
     public String serverGfeVersion;
     public int serverCodecModeSupport;
+    /** What the PC lets this device do ({@link ComputerDetails#permission}), from this start's serverinfo; -1 for a host that does not say. */
+    public int permission = -1;
 
     // This is the sessionUrl0 tag from /resume and /launch
     public String rtspSessionUrl;

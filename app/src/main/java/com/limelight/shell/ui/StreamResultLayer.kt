@@ -218,7 +218,7 @@ private fun DetailsToggle(expanded: Boolean, modifier: Modifier, onClick: () -> 
     val colors = LocalDelosColors.current
     Row(
         modifier
-            .focusEffects(onClick = onClick, corner = 999f, focusScale = DETAILS_LOOK.scale, ring = FocusRing(DETAILS_LOOK.band, DETAILS_LOOK.outset), glow = null)
+            .focusEffects(onClick = onClick, corner = 999f, focusScale = DETAILS_LOOK.scale, ring = DETAILS_LOOK.ring, glow = null)
             .clip(CircleShape)
             .padding(horizontal = 26.px, vertical = 12.px),
         verticalAlignment = Alignment.CenterVertically,

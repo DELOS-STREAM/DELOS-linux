@@ -7,13 +7,14 @@
     <string name="report_uploading">Enviando o log limpo…</string>
     <string name="report_uploaded">Log enviado; o link está no rascunho. Ele fica guardado por 30 dias.</string>
     <string name="report_upload_failed_saved">O log não foi enviado (%1$s). Salvo em Downloads como %2$s. Anexe-o ao relato.</string>
-    <string name="report_upload_failed_not_saved">O log não foi enviado (%1$s) e também não pôde ser salvo. Compartilhe-o em Configurações → Sobre → Informações de depuração.</string>
+    <string name="report_upload_failed_not_saved">O log não foi enviado (%1$s) e também não pôde ser salvo. Compartilhe-o em Configurações → Sobre → Diagnóstico.</string>
     <string name="report_reason_offline">sem conexão</string>
     <string name="report_reason_timeout">sem resposta a tempo</string>
     <string name="report_reason_busy">o serviço de relatórios está ocupado, tente de novo mais tarde</string>
     <string name="report_reason_too_large">o log é grande demais</string>
     <string name="report_reason_service">o serviço de relatórios não o aceitou</string>
     <string name="debug_report_label">Relatar um problema</string>
+    <string name="debug_report_save_label">Salvar o relatório</string>
     <string name="debug_report_save_description">Salva o mesmo log limpo em Downloads e abre o rascunho do GitHub para você anexá-lo. Nada é enviado.</string>
     <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
     <string name="shell_problem_note_upload_tv">Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra um código QR que abre um rascunho do GitHub no seu celular. Nada é enviado antes de você escolher.</string>

@@ -59,10 +59,10 @@ class SettingsCapabilitiesReadTest {
 
     @Test fun aDeviceWithoutAVibratorHidesTheVibrationRowsAndKeepsItsRefreshRate() {
         val caps = read(vibrator = false)
-        assertTrue("checkbox_vibrate_fallback" in caps.hidden)
+        assertTrue("list_device_vibration" in caps.hidden)
         assertTrue("seekbar_vibrate_fallback_strength" in caps.hidden)
         assertTrue(caps.maxFps > 0f)
-        assertFalse("checkbox_vibrate_fallback" in read(vibrator = true).hidden)
+        assertFalse("list_device_vibration" in read(vibrator = true).hidden)
     }
 
     /** The real screen of [read]'s activity: [width] x [height] as it is turned now, a cutout with these safe insets. */

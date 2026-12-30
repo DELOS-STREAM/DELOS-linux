@@ -171,20 +171,7 @@ internal fun PsStartContent(title: String, side: com.limelight.shell.screens.Sta
     val tracker = com.limelight.shell.LocalFocusTracker.current
     val feedback = com.limelight.shell.ui.LocalFeedback.current
     // The same rename dialog as a PC's: the name is used in DELOS only; empty goes back to the console's own name
-    fun rename(c: PsConsole) {
-        feedback.play(Cue.OPEN)
-        shell.openLayer(com.limelight.shell.Layer.Dialog(com.limelight.shell.DialogSpec(
-            res.getString(R.string.ps_rename_title),
-            res.getString(R.string.ps_rename_note, c.console.nickname ?: c.name),
-            listOf(com.limelight.shell.DialogField(Symbols.EDIT, initial = c.name, maxLength = 24)),
-            res.getString(R.string.devices_rename_action),
-        ) { (name) ->
-            store.rename(c.id, name)
-            feedback.play(Cue.SELECT)
-            shell.showToast(res.getString(R.string.devices_rename_done_toast, name.trim().ifEmpty { c.console.nickname ?: c.name }), Symbols.CHECK_CIRCLE)
-            true
-        }), tracker)
-    }
+    fun rename(c: PsConsole) = com.limelight.shell.openConsoleRename(shell, tracker, res, feedback, c.name, c.console.nickname ?: c.name) { store.rename(c.id, it) }
     val consoles by store.consoles.collectAsStateWithLifecycle()
     // Faster start (F6): the paired consoles are searched for while this screen shows, so a tap skips the search
     LaunchedEffect(consoles.map { it.id }) {

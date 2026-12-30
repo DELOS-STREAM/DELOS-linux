@@ -42,11 +42,7 @@
     <string name="settings_actions_import_failed">Import fehlgeschlagen</string>
     <string name="settings_actions_file_open_failed">Die Datei konnte nicht geöffnet werden</string>
     <string name="settings_actions_file_too_large">Die Datei ist zu groß</string>
-    <string name="settings_actions_layout_not_text">Das Layout muss Textwerte enthalten</string>
     <string name="settings_actions_no_shortcut_data">Die Datei enthält keine Shortcut-Daten</string>
-    <string name="settings_actions_exported">Layout exportiert</string>
-    <string name="settings_actions_export_failed">Export fehlgeschlagen</string>
-    <string name="settings_actions_keyboard_reset">Tastaturlayout zurückgesetzt</string>
     <string name="settings_actions_no_file_picker">Keine Dateiauswahl verfügbar</string>
     <string name="settings_actions_no_app_for_link">Keine App kann diesen Link öffnen</string>
     <string name="settings_actions_save">Speichern</string>
@@ -59,7 +55,9 @@
     <string name="settings_native_section_stream_menu">Stream-Menü</string>
     <string name="settings_native_section_statistics">Statistik</string>
     <string name="settings_native_section_startup">Start</string>
-    <string name="settings_native_section_paired_pcs">Gekoppelte PCs</string>
+    <string name="settings_native_section_paired_devices">Gekoppelte Geräte</string>
+    <string name="settings_console_add_description">Öffnet die Suche nach einer Konsole, wie die erste Kachel auf dem Startbildschirm.</string>
+    <string name="settings_native_section_xbox_account">XBOX-Konto</string>
     <string name="settings_native_section_diagnostics">Diagnose</string>
     <string name="settings_native_section_game_data">Spieldaten</string>
     <string name="settings_native_no_browser_toast">Kein Browser verfügbar</string>
@@ -109,10 +107,10 @@
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Zusätzliche Taste fürs Stream-Menü</string>
-    <string name="settings_native_menu_buttons_description">Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller; auch ein kurzer Druck auf Zurück öffnet es. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine. Guide geht an den PC, ebenso langes Drücken von Zurück.</string>
+    <string name="settings_native_menu_buttons_description">Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine.</string>
     <string name="settings_native_menu_buttons_record">Tasten aufzeichnen</string>
     <string name="settings_native_menu_swipe_title">Nach oben wischen öffnet das Menü</string>
-    <string name="settings_native_menu_swipe_description">Öffnet das Stream-Menü, wenn du vom unteren Rand nach oben wischst. Berührungen, die in diesem Randbereich beginnen, sind für die Geste reserviert und erreichen das Spiel nicht. Deaktiviere es, falls es die Touch-Steuerung stört.</string>
+    <string name="settings_native_menu_swipe_description">Öffnet das Stream-Menü, wenn du von der Mitte des unteren Rands nach oben wischst. Neben der Touch-Steuerung erreicht ein Finger, der dort beginnt, das Spiel nicht. Schalte es aus, falls es dich stört.</string>
     <string name="settings_native_stats_position_title">Position der Statistik</string>
     <string name="settings_native_stats_position_description">Wählt die Ecke für das vollständige Statistikfeld während des Streamings. Verschiebe es weg von wichtigen Spielinformationen. Die kompakte Statistikzeile bleibt immer oben in der Mitte.</string>
     <string name="settings_native_stats_top_left">Oben links</string>
@@ -163,12 +161,10 @@
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Version</string>
     <string name="settings_native_version_description">Zeigt die installierte Version von DELOS. Gib diese Version an, wenn du ein Problem meldest, damit der betroffene Build erkannt werden kann.</string>
-    <string name="settings_native_based_title">Basiert auf</string>
-    <string name="settings_native_based_description">Nennt die Open-Source-Game-Streaming-Projekte, auf denen DELOS basiert. Ihr Code wird unter der GNU General Public License Version 3 verbreitet.</string>
     <string name="settings_native_welcome_title">Willkommen erneut ansehen</string>
     <string name="settings_native_welcome_description">Spielt die Einführung und das Controller-Tutorial erneut ab. Nutze das, um dir die Navigationshinweise noch einmal anzusehen. Deine Profile, Einstellungen und gekoppelten PCs werden nicht zurückgesetzt.</string>
     <string name="settings_native_diag_logs_title">Diagnoseprotokolle behalten</string>
-    <string name="settings_native_diag_logs_description">Zeichnet aktuelle Ereignisse und Fehler zur Fehlersuche in einem kleinen lokalen Protokoll auf. Nichts wird automatisch hochgeladen. Wenn du das ausschaltest, kommen keine neuen Einträge hinzu. Teile ein Protokoll bei Bedarf selbst über die Debug-Infos.</string>
+    <string name="settings_native_diag_logs_description">Zeichnet aktuelle Ereignisse und Fehler zur Fehlersuche in einem kleinen lokalen Protokoll auf. Nichts wird automatisch hochgeladen. Wenn du das ausschaltest, kommen keine neuen Einträge hinzu. Teile ein Protokoll bei Bedarf selbst über die Zeilen darunter.</string>
     <string name="settings_native_igdb_title">Spiel-Metadaten · IGDB</string>
     <string name="settings_native_igdb_description">Nennt IGDB als Quelle der Spielinformationen und Genres, die in DELOS angezeigt werden. Diese Angaben beschreiben das Spiel, nicht die Fähigkeiten deines aktuellen Streams.</string>
     <string name="settings_native_pcgw_title">Technische Daten · PCGamingWiki</string>
@@ -249,22 +245,19 @@
     <string name="settings_game_saved_note">Automatisch gespeichert · gilt ab dem nächsten Stream</string>
     <string name="settings_native_section_displays">Displays</string>
     <string name="settings_native_second_display_title">Zweites Display</string>
-    <string name="settings_native_second_display_description">Legt fest, ob ein zweiter Bildschirm als externer Monitor oder als eingebautes Begleitdisplay behandelt wird. Lass die Erkennung auf automatisch, außer die Debug-Infos ordnen den Bildschirm falsch ein.</string>
+    <string name="settings_native_second_display_description">Legt fest, ob ein zweiter Bildschirm als externer Monitor oder als eingebautes Begleitdisplay behandelt wird. Lass die Erkennung auf automatisch, außer DELOS verwechselt die beiden.</string>
     <string name="settings_native_second_display_automatic">Automatisch</string>
     <string name="settings_native_second_display_external">Externes Display</string>
     <string name="settings_native_second_display_built_in">Teil des Geräts</string>
-    <string name="settings_native_help_second_display_automatic">Unterscheidet automatisch zwischen Monitor oder TV und einem im Gerät eingebauten Display. Lass dies ausgewählt, wenn die Debug-Infos den zweiten Bildschirm korrekt melden.</string>
-    <string name="settings_native_help_second_display_external">Stuft den zweiten Bildschirm als Monitor oder TV ein, sodass der externe Anzeigemodus dorthin streamen kann. Wähle dies, wenn die Debug-Infos deinen Monitor fälschlich als eingebautes Display angeben.</string>
-    <string name="settings_native_help_second_display_built_in">Stuft den zweiten Bildschirm als Teil dieses Geräts ein, nie als externes Stream-Ziel. Wähle dies, wenn die Debug-Infos ein eingebautes Display fälschlich als Monitor oder TV angeben.</string>
+    <string name="settings_native_help_second_display_automatic">Unterscheidet automatisch zwischen Monitor oder TV und einem im Gerät eingebauten Display. Lass dies ausgewählt, außer DELOS verwechselt die beiden.</string>
+    <string name="settings_native_help_second_display_external">Stuft den zweiten Bildschirm als Monitor oder TV ein, sodass der externe Anzeigemodus dorthin streamen kann. Wähle dies, wenn DELOS deinen Monitor fälschlich für ein eingebautes Display hält.</string>
+    <string name="settings_native_help_second_display_built_in">Stuft den zweiten Bildschirm als Teil dieses Geräts ein, nie als externes Stream-Ziel. Wähle dies, wenn DELOS ein eingebautes Display fälschlich für einen Monitor oder TV hält.</string>
     <string name="settings_native_main_screen_title">Hauptbildschirm</string>
     <string name="settings_native_main_screen_description">Legt fest, welches eingebaute Display auf einem Dual-Screen-Gerät die Bibliothek und das gestreamte Spiel zeigt. Das andere Display bietet Begleitsteuerung und Infos; dies ist nicht die Einstellung für externe Monitore.</string>
     <string name="settings_native_main_screen_automatic">Automatisch</string>
     <string name="settings_native_main_screen_swapped">Getauscht</string>
     <string name="settings_native_help_main_screen_automatic">Nutzt das größere eingebaute Display für die App-Bibliothek und den Stream. Das andere Display ist der Begleitbildschirm. Wähle dies für die normale Dual-Screen-Anordnung.</string>
     <string name="settings_native_help_main_screen_swapped">Nutzt das kleinere eingebaute Display für die App-Bibliothek und den Stream. Das größere Display wird zum Begleitbildschirm. Wähle dies, um die normale Dual-Screen-Anordnung umzukehren.</string>
-    <string name="settings_back_game_bar_title">Zurück als Guide und Task View</string>
-    <string name="settings_back_game_bar_description">Bei PC-Streams ist ein kurzer Druck auf Zurück Guide (Steam-Overlay, Game Bar), langes Drücken öffnet unter Windows Task View. Aus: Ein kurzer Druck öffnet das Stream-Menü, langes Drücken ist Guide. Auf einer PlayStation ist Zurück immer die PS-Taste.</string>
-    <string name="settings_menu_buttons_windows_back_description">Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine.</string>
     <string name="settings_section_video">Videoqualität</string>
     <string name="settings_section_timing">Timing und Dekodierung</string>
     <string name="settings_section_network">Netzwerk</string>
@@ -272,12 +265,9 @@
     <string name="settings_section_enhancement">Bildverbesserung</string>
     <string name="settings_section_refresh">Bildwiederholrate</string>
     <string name="settings_section_rumble">Vibration</string>
-    <string name="settings_section_motion">Bewegungssensoren</string>
-    <string name="settings_section_mouse">Maus und Touch</string>
     <string name="settings_section_physical_keyboard">Physische Tastatur</string>
     <string name="settings_section_onscreen_keyboard">Bildschirmtastatur</string>
     <string name="settings_section_send_keys">Tasten senden</string>
-    <string name="settings_section_controllers">Controller</string>
     <string name="settings_section_stream_audio">Stream-Audio</string>
     <string name="settings_section_clipboard">Zwischenablage</string>
     <string name="settings_section_colors">Design und Farben</string>
@@ -290,4 +280,22 @@
     <string name="discord_presence_pairing">Koppelt ein Gerät</string>
     <string name="discord_presence_setup">Richtet DELOS ein</string>
     <string name="discord_presence_via">über DELOS</string>
+    <string name="settings_scope_global">Global</string>
+    <string name="settings_scope_two">%1$s und %2$s</string>
+    <string name="settings_scope_three">%1$s, %2$s und %3$s</string>
+    <string name="settings_scope_for">Gilt für %1$s.</string>
+    <string name="settings_scope_same_for">Gleich für %1$s.</string>
+    <string name="settings_scope_only_for">Gilt nur für %1$s.</string>
+    <string name="settings_scope_nowhere_else">Die anderen Plattformen haben diese Einstellung nicht.</string>
+    <string name="settings_scope_only_in">Nur in den %1$s-Einstellungen.</string>
+    <string name="settings_scope_has_own">%1$s hat einen eigenen Wert.</string>
+    <string name="settings_scope_have_own">%1$s haben eigene Werte.</string>
+    <string name="settings_scope_hold">Halte {A}, um ihn auch dort zu verwenden.</string>
+    <string name="settings_scope_hold_touch">Halte die Zeile, um ihn auch dort zu verwenden.</string>
+    <string name="settings_scope_mixed">Manches gilt nur für %1$s, manches für alle Plattformen.</string>
+    <string name="settings_scope_use_for">%1$s auch verwenden für</string>
+    <string name="settings_scope_everywhere">Überall verwenden</string>
+    <string name="settings_scope_now">jetzt %1$s</string>
+    <string name="settings_scope_refuses">%1$s bietet %2$s nicht</string>
+    <string name="settings_scope_copied">%1$s: %2$s auch für %3$s</string>
 </resources>

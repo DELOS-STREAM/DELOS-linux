@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Back (issue #102): a tap opens the stream menu, a hold sends Guide; Guide/Home is Guide from the press (#320). Fake clock. */
+/** The presses of Guide/Home and Back: a tap, a hold, a chord, and a console's button from the press. Fake clock. */
 public class GuideTapHoldTest {
     /** The fake clock: milliseconds since the test started. */
     private long now = 1_000;
@@ -18,7 +18,7 @@ public class GuideTapHoldTest {
     }
 
     @Test
-    public void guideIsGuideOnThePcFromThePressAndNeverOpensTheMenu() {
+    public void aConsolesButtonIsDownFromThePress() {
         assertTrue("Guide goes down at once", g.pressGuide(now));
         assertTrue(g.isGuideDown());
         assertFalse("a repeat of the held button changes nothing", g.pressGuide(now + 50));
@@ -29,135 +29,54 @@ public class GuideTapHoldTest {
     }
 
     @Test
-    public void aTapOpensTheMenuOnReleaseAndSendsNoGuide() {
-        assertTrue("the first down starts the hold timer", g.onDown(now));
-        advance(120);
-        assertEquals(GuideTapHold.Action.TAP_MENU, g.onUp());
-        assertFalse(g.isGuideDown());
-    }
-
-    @Test
-    public void aHoldPressesGuideWhileHeldAndReleasesItOnUp() {
+    public void aChordIsGuideUntilTheReleaseAndEndsTheDecision() {
+        assertFalse("nothing is down", g.chord());
         g.onDown(now);
-        advance(GuideTapHold.HOLD_MS);
-        assertEquals("decided while held, not on release", GuideTapHold.Action.GUIDE_DOWN, g.onHoldTimeout(now));
+        assertTrue(g.chord());
         assertTrue(g.isGuideDown());
-        advance(2_000);
-        assertEquals("no menu follows a hold", GuideTapHold.Action.GUIDE_UP, g.onUp());
-        assertFalse(g.isGuideDown());
-    }
-
-    @Test
-    public void aReleaseJustBeforeTheHoldTimeIsATap() {
+        assertFalse("once", g.chord());
+        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now + GuideTapHold.HOLD_MS));
+        assertEquals("no pulse", GuideTapHold.Action.GUIDE_UP, g.onUp());
         g.onDown(now);
-        advance(GuideTapHold.HOLD_MS - 1);
-        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
-        assertEquals(GuideTapHold.Action.TAP_MENU, g.onUp());
-    }
-
-    @Test
-    public void keyRepeatsOfAHeldButtonDoNotRestartTheHold() {
-        assertTrue(g.onDown(now));
-        advance(300);
-        assertFalse(g.onDown(now));
-        advance(200);
-        assertFalse(g.onDown(now));
-        assertEquals(GuideTapHold.Action.GUIDE_DOWN, g.onHoldTimeout(now));
-        assertEquals(GuideTapHold.Action.GUIDE_UP, g.onUp());
-    }
-
-    @Test
-    public void aLateTimerAfterReleaseAndAStrayUpDoNothing() {
-        g.onDown(now);
-        g.onUp();
-        advance(GuideTapHold.HOLD_MS);
-        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
+        g.onHoldTimeout(now + GuideTapHold.HOLD_MS);
+        assertFalse("Task View was it", g.chord());
         assertEquals(GuideTapHold.Action.NONE, g.onUp());
     }
 
     @Test
-    public void aStaleTimerOfAnEarlierPressDoesNotCutTheNextPressShort() {
-        g.onDown(now);
-        advance(100);
-        g.onUp();
-        advance(100);
-        g.onDown(now);
-        advance(GuideTapHold.HOLD_MS - 200);
-        assertEquals("the first press's timer fires 300 ms into the second", GuideTapHold.Action.NONE, g.onHoldTimeout(now));
-        advance(200);
-        assertEquals(GuideTapHold.Action.GUIDE_DOWN, g.onHoldTimeout(now));
-    }
-
-    @Test
-    public void theTimerFiresOncePerPress() {
-        g.onDown(now);
-        advance(GuideTapHold.HOLD_MS);
-        assertEquals(GuideTapHold.Action.GUIDE_DOWN, g.onHoldTimeout(now));
-        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
-    }
-
-    @Test
-    public void resetForgetsAPressAndSaysWhetherGuideWasDown() {
-        g.onDown(now);
-        advance(GuideTapHold.HOLD_MS);
-        g.onHoldTimeout(now);
-        assertTrue(g.reset());
-        assertEquals(GuideTapHold.Action.NONE, g.onUp());
-        assertTrue("a new press works after a reset", g.onDown(now));
-        assertFalse(g.reset());
-    }
-
-    @Test
-    public void theHoldTimeIsHalfASecond() {
-        assertEquals(500, GuideTapHold.HOLD_MS);
-    }
-
-    @Test
-    public void windowsBackTapRequestsOneGuidePulseAndNeverTheMenu() {
-        assertTrue(g.onDown(now, true));
+    public void aTapRequestsOneGuidePulse() {
+        assertTrue("the first down starts the hold timer", g.onDown(now));
+        assertFalse("a repeat does not", g.onDown(now + 20));
         advance(80);
         assertEquals(GuideTapHold.Action.GUIDE_TAP, g.onUp());
         assertFalse(g.isGuideDown());
-        assertEquals(GuideTapHold.Action.NONE, g.onUp());
+        assertEquals("a release without a press", GuideTapHold.Action.NONE, g.onUp());
         advance(500);
-        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
+        assertEquals("a late timer", GuideTapHold.Action.NONE, g.onHoldTimeout(now));
     }
 
     @Test
-    public void windowsBackHoldRequestsTaskViewWhileDownAndNothingOnRelease() {
-        g.onDown(now, true);
-        advance(GuideTapHold.WINDOWS_HOLD_MS - 1);
-        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
+    public void aHoldRequestsTaskViewWhileDownAndNothingOnRelease() {
+        g.onDown(now);
+        advance(GuideTapHold.HOLD_MS - 1);
+        assertEquals("an early timer decides nothing", GuideTapHold.Action.NONE, g.onHoldTimeout(now));
         advance(1);
         assertEquals(GuideTapHold.Action.TASK_VIEW, g.onHoldTimeout(now));
         assertFalse(g.isGuideDown());
-        advance(100);
-        assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
+        assertEquals("once", GuideTapHold.Action.NONE, g.onHoldTimeout(now + 100));
         assertEquals(GuideTapHold.Action.NONE, g.onUp());
     }
 
     @Test
-    public void repeatCannotChangeTheModeOfAnExistingPress() {
-        g.onDown(now, true);
-        advance(300);
-        assertFalse(g.onDown(now, false));
-        advance(200);
-        assertEquals(GuideTapHold.Action.TASK_VIEW, g.onHoldTimeout(now));
-        assertEquals(GuideTapHold.Action.NONE, g.onUp());
-        g.onDown(now, false);
-        advance(500);
-        assertEquals(GuideTapHold.Action.GUIDE_DOWN, g.onHoldTimeout(now));
-        assertEquals(GuideTapHold.Action.GUIDE_UP, g.onUp());
-    }
-
-    @Test
-    public void resetCancelsWindowsBackWithoutSendingAnything() {
-        g.onDown(now, true);
+    public void aResetForgetsThePressAndTellsWhetherGuideWasDown() {
+        g.onDown(now);
         assertFalse(g.reset());
         advance(500);
         assertEquals(GuideTapHold.Action.NONE, g.onHoldTimeout(now));
         assertEquals(GuideTapHold.Action.NONE, g.onUp());
-        g.onDown(now);
-        assertEquals(GuideTapHold.Action.TAP_MENU, g.onUp());
+        g.pressGuide(now);
+        assertTrue(g.reset());
+        assertEquals(GuideTapHold.Action.NONE, g.onUp());
+        assertTrue("a new press works after a reset", g.onDown(now));
     }
 }

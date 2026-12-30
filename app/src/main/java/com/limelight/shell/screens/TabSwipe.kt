@@ -172,17 +172,22 @@ internal class TabTurn<T>(first: T) {
 
 /**
  * The [TabTurn] of a tab row whose content shows [tab]: when it changes (L1 / R1, a tap, a swipe), the content turns, the way from
- * [place] (the tab's place in the row of [count]; [wraps]: the row's L1 / R1 go round).
+ * [place] (the tab's place in the row of [count]; [wraps]: the row's L1 / R1 go round). [depth]: how far inside the tab a view is, for a
+ * tab with subpages: deeper comes in from the right.
  */
 @Composable
-internal fun <T> rememberTabTurn(tab: T, place: (T) -> Int, count: Int, wraps: Boolean = true): TabTurn<T> {
+internal fun <T> rememberTabTurn(tab: T, place: (T) -> Int, count: Int, wraps: Boolean = true, depth: (T) -> Int = { 0 }): TabTurn<T> {
     val turn = remember { TabTurn(tab) }
     SideEffect { turn.selected = tab }
     val reduced = LocalReducedMotion.current
     val slidePx = Motion.INFO_SLIDE * LocalStage.current.dpPerPx * LocalDensity.current.density
     val placeOf by rememberUpdatedState(place)
+    val depthOf by rememberUpdatedState(depth)
     LaunchedEffect(turn, tab) {
-        val travel = TabSwipe.travel(placeOf(turn.shown), placeOf(tab), count, wraps, turn.hint)
+        val from = placeOf(turn.shown)
+        val to = placeOf(tab)
+        val inside = if (from == to) depthOf(tab) - depthOf(turn.shown) else 0
+        val travel = TabSwipe.travel(from, to, count, wraps, if (turn.hint != 0) turn.hint else inside)
         turn.hint = 0
         turn.turn(tab, travel, TabSwipe.look(reduced, TvLook.on), slidePx)
     }

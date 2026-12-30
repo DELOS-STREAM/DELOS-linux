@@ -1,5 +1,9 @@
 package com.limelight.shell.xbox
 
+import com.limelight.shell.ui.fixedTpx
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExitTransition
@@ -13,8 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -210,23 +211,24 @@ private fun Figure(text: String, size: FigureSize, modifier: Modifier = Modifier
     }
 }
 
-/** Gamerscore's mark: a "G" on a small disc [size] across, which grows with the text. */
+/** Gamerscore's mark: a "G" on a small disc [size] across, which grows with the text. The letter keeps its share of the disc, also under the smallest text size, and stands in its middle by its ink. */
 @Composable
 internal fun ScoreMark(size: Float) {
     val colors = LocalDelosColors.current
-    Box(Modifier.size(LocalStage.current.textPx(size).px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
-        BasicText("G", style = TextStyle(color = colors.onAccent, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (size * .6f).tpx)) // l10n-ignore
-    }
+    val disc = LocalStage.current.textPx(size)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = TextStyle(color = colors.onAccent, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (disc * MARK_LETTER).fixedTpx)
+    val letter = androidx.compose.runtime.remember(measurer, style) { measurer.measure("G", style) } // l10n-ignore
+    Box(Modifier.size(disc.px).drawBehind {
+        drawCircle(colors.accent)
+        val em = this.size.width * MARK_LETTER
+        // The ink of the bold G in Unbounded, in ems: 0.038 to 0.91 across, -0.016 to 0.766 over the baseline
+        drawText(letter, topLeft = Offset(center.x - em * .474f, center.y + em * .375f - letter.firstBaseline))
+    })
 }
 
-/** How much of the month's hours is left: the fill's green running into the progress colour. */
-@Composable
-internal fun PlaytimeBar(share: Float, modifier: Modifier = Modifier) {
-    val colors = LocalDelosColors.current
-    Box(modifier.height(8.px).clip(CircleShape).background(colors.text.copy(alpha = .16f))) {
-        Box(Modifier.fillMaxWidth(share).height(8.px).clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.fill, colors.progress))))
-    }
-}
+/** The letter's size as a share of the disc: its ink is a little over half as high. */
+private const val MARK_LETTER = .68f
 
 /** The player's picture, or a person's outline where the account has none, in a circle [side] px across; what comes later fades over what was there. */
 @Composable

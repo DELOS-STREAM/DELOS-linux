@@ -40,12 +40,13 @@ internal fun ReportCodeScreen(code: ReportCode, onBack: () -> Unit) {
 }
 
 /**
- * Tells what a finished report did and goes on ([ReportNext]): the draft in the browser, on a TV its QR code. False when the draft had no
+ * Tells what a finished report did and goes on ([ReportNext]): the draft in the browser, on a TV its QR code ([leave] first). False when the draft had no
  * browser to open in.
  */
-internal suspend fun ShellState.followReport(context: Context, res: ShellText, result: ReportResult): Boolean {
+internal suspend fun ShellState.followReport(context: Context, res: ShellText, result: ReportResult, leave: () -> Unit = {}): Boolean {
     val next = ReportNext.of(result, isTvDevice(context))
     if (next is ReportNext.Code) {
+        leave()
         navigate(Screen.ReportCode(next.code, back = screen))
         return true
     }

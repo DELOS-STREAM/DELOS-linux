@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">Esta sesión la inició otro dispositivo, así que no se puede cerrar. Termina el stream en ese dispositivo o en el PC. (Error %1$d)</string>
     <string name="conn_launch_failed">El PC no ha podido iniciar la app</string>
+    <string name="conn_input_denied_controller">El PC bloquea el mando · cambia los permisos del dispositivo en la interfaz web del servidor</string>
+    <string name="conn_input_denied_touch">El PC bloquea el toque · cambia los permisos del dispositivo en la interfaz web del servidor</string>
+    <string name="conn_input_denied_pen">El PC bloquea el lápiz · cambia los permisos del dispositivo en la interfaz web del servidor</string>
+    <string name="conn_input_denied_mouse">El PC bloquea el ratón · cambia los permisos del dispositivo en la interfaz web del servidor</string>
+    <string name="conn_input_denied_keyboard">El PC bloquea el teclado · cambia los permisos del dispositivo en la interfaz web del servidor</string>
 </resources>

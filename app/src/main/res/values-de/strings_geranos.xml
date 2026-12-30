@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Touch-Steuerung</string>
-    <string name="help_checkbox_geranos">Touch-Steuerung (Beta): ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Controller. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie wird ausgeblendet, solange ein Controller angeschlossen ist; im Stream-Menü lässt sie sich ein- und ausblenden.</string>
+    <string name="help_checkbox_geranos">Touch-Steuerung (Beta): ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Controller. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Im Stream-Menü lässt sie sich ein- und ausblenden.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Nur ohne Controller</string>
+    <string name="help_checkbox_geranos_only_without_controller">Die Touch-Steuerung erscheint, solange kein Controller verbunden ist, weder eingebaut noch über USB oder Bluetooth, und verschwindet, sobald du einen verbindest. Ist dies aus, bleibt sie auch mit Controller. Im Stream-Menü lässt sie sich einblenden, bis wieder ein Controller dazukommt oder wegfällt.</string>
     <string name="title_list_geranos_layout">Layout</string>
     <string name="help_list_geranos_layout">Welche Tasten auf dem Bildschirm sind und wo.</string>
     <string name="geranos_layout_clean">Schlicht</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">Ein Wisch nach oben blickt nach unten und ein Wisch nach unten blickt nach oben.</string>
     <string name="title_seekbar_geranos_dead_zone">Deadzone des Spiels</string>
     <string name="help_seekbar_geranos_dead_zone">Wie weit der Stick sich bewegt, bevor das Spiel reagiert. Erhöhe sie, wenn kleine Wischbewegungen die Kamera nicht drehen, verringere sie, wenn die Kamera zu Beginn eines Wisches springt.</string>
-    <string name="title_seekbar_geranos_size">Tastengröße</string>
-    <string name="help_seekbar_geranos_size">Die Größe der Steuerung. Sie behalten auf jedem Bildschirm dieselbe reale Größe; auf einem sehr kleinen Bildschirm werden sie kleiner, damit sie passen.</string>
+    <string name="title_seekbar_geranos_scale">Tastengröße</string>
+    <string name="help_seekbar_geranos_scale">Die Größe der Steuerung. 100 %% passt zu diesem Bildschirm: auf einem Tablet größer, damit alles in Reichweite bleibt. Auf einem sehr kleinen Bildschirm wird sie kleiner, damit sie passt.</string>
     <string name="title_seekbar_geranos_opacity">Deckkraft</string>
     <string name="help_seekbar_geranos_opacity">Wie sichtbar die Steuerung ist. Eine gedrückte Taste ist immer deutlich zu sehen. Das Stream-Menü hat den gleichen Regler.</string>
     <string name="title_checkbox_geranos_toggle">Beim Tippen LT, LB und L3 halten</string>

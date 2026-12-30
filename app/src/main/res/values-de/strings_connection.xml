@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">Diese Sitzung wurde von einem anderen Gerät gestartet und kann deshalb nicht beendet werden. Beende den Stream auf jenem Gerät oder am PC. (Fehler %1$d)</string>
     <string name="conn_launch_failed">Der PC konnte die App nicht starten</string>
+    <string name="conn_input_denied_controller">Der PC sperrt den Controller · ändere die Geräterechte in der Weboberfläche des Servers</string>
+    <string name="conn_input_denied_touch">Der PC sperrt den Touchscreen · ändere die Geräterechte in der Weboberfläche des Servers</string>
+    <string name="conn_input_denied_pen">Der PC sperrt den Stift · ändere die Geräterechte in der Weboberfläche des Servers</string>
+    <string name="conn_input_denied_mouse">Der PC sperrt die Maus · ändere die Geräterechte in der Weboberfläche des Servers</string>
+    <string name="conn_input_denied_keyboard">Der PC sperrt die Tastatur · ändere die Geräterechte in der Weboberfläche des Servers</string>
 </resources>

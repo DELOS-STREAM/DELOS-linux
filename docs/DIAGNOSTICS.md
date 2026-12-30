@@ -30,7 +30,7 @@ A rolling log in the app's private storage (`files/diagnostics/diag-0.log` and `
   when the queue is full the line is dropped (a later line says how many) instead of blocking the stream, render or input thread. Before
   `DiagLog.init`, or with the switch off, a call does nothing.
 - **Switch:** Settings → About → **Keep diagnostic logs** (default on, device-wide, key `diag_logs_enabled` in the default preferences). Off stops
-  new lines, including the crash file; what is on the disk stays until it is cleared (Debug info → Clear diagnostic logs).
+  new lines, including the crash file; what is on the disk stays until it is cleared (Settings → About → Clear diagnostic logs).
 
 Sources, all into the same sink:
 
@@ -85,15 +85,16 @@ display's size, refresh rate and density, the kind of network (Wi-Fi, Ethernet, 
 the Delos version and build type, and the stream settings: codec, resolution, frame rate, bitrate, PyroWave chroma, HDR, frame pacing and the
 upscaler (mode, sharpness, supersampling). No PC names, addresses, tokens, API keys or game list.
 
-## Sharing from Debug info
+## Sharing from Settings
 
-Settings → About → Debug info → **Diagnostics** (the first section after the device rows). The first device row names the system: Android with
+**Settings → About → Diagnostics** has the rows in every build and on every platform's settings, under *Keep diagnostic logs* (`DiagnosticsActions.kt`). A
+debug build also has **Debug info** there, whose own Diagnostics section holds the same rows and those marked *debug builds* below. Its first device row names the system: Android with
 its version and API level, or on DELOS for Linux the operating system (`Linux`) with the distribution's name and release (`/etc/os-release`
 `PRETTY_NAME`, e.g. `SteamOS 3.7.13`; the kernel has its own row).
 
-- **Diagnostic log**: an info row showing the size and line count of exactly what Share sends (for example `212 KB, 1,904 log lines`); the panel on
-  the right previews the header, the device block and the newest 40 lines of the **scrubbed** text, built when the screen opens and after Clear. While it is being built the row shows a progress bar; the scrubber works line by line and runs a pattern only on lines that can hold it, so a full 2 MB log is ready in seconds. Share waits for that same build.
-- **Report a problem** and **Save the log to Downloads instead**: only in a build that has the report service (`DELOS_REPORTS_URL`). They start the same
+- **Diagnostic log** (debug builds): an info row showing the size and line count of exactly what Share sends (for example `212 KB, 1,904 log lines`); the panel on
+  the right previews the header, the device block and the newest 40 lines of the **scrubbed** text, built when the screen opens and after Clear. While it is being built the row shows a progress bar; the scrubber works line by line and runs a pattern only on lines that can hold it, so a full 2 MB log is ready in seconds. Share waits for that same build there; in Settings the text is made on the press and the row shows the progress.
+- **Report a problem** and **Save the report**: only in a build that has the report service (`DELOS_REPORTS_URL`). They start the same
   report as the card, without a detected problem: the first uploads the cleaned log and opens the GitHub draft with its link, the second saves it to
   Downloads and opens the draft for the user to attach it. The row help of **Report a problem** states what happens (the text of the card below).
 - **Share diagnostic log**: writes that text to `cache/diagnostics/delos-diagnostic-<time>.txt` (older shared files are removed first), and opens
@@ -101,7 +102,7 @@ its version and API level, or on DELOS for Linux the operating system (`Linux`) 
   DELOS for Linux has no share sheet: it saves the file to the Downloads folder (`xdg-user-dir DOWNLOAD`, else `~/Downloads`) and a toast
   names the path, with **Open folder** (the file manager through `xdg-open`); the row's help says so, and a failed save says the log could
   not be saved to Downloads.
-- **Copy diagnostic summary**: the device block and the last 100 lines, scrubbed, to the clipboard (a toast confirms it).
+- **Copy diagnostic summary** (debug builds): the device block and the last 100 lines, scrubbed, to the clipboard (a toast confirms it).
 - **Clear diagnostic logs**: deletes both log files and the shared copy.
 - **Trigger test crash**: only in debug builds (`BuildConfig.DEBUG`, the row is never added otherwise).
 
@@ -116,7 +117,7 @@ report service the log goes to the phone as a QR code (`ReportNext`, `ReportCode
 - **Report a problem** and the card's **Report this problem** upload the log and show the code of a **short GitHub draft**: the form, the area, the
   title and the log's link (`IssueUrl.forCode`, at most 400 characters, so the code stays readable from the sofa; only the title is ever cut). Device, build
   and settings are in the log. When the upload fails the log is saved to Downloads and nothing opens.
-- **Save the log to Downloads instead** saves the file and opens nothing.
+- **Save the report**, on the card **Save the log to Downloads instead**, saves the file and opens nothing.
 
 The texts of the card and of the three rows say this before anything is sent. A build without the report service behaves as on every other device.
 
@@ -175,7 +176,7 @@ the issue draft and the report stay English for the developers.
    `delos-diagnostic-<time>.txt` through `MediaStore.Downloads` (no permission needed); a toast says `Log saved to Downloads as ... Attach it to the issue.`
    after a choice or an old build, `The log was not uploaded (<reason>). Saved to Downloads as ... Attach it to the issue.` after a failed upload (the
    reasons: no connection, no answer in time, the service is busy, the log is too large, the service did not accept it), or that it could not be saved
-   and that Debug info can share it;
+   and that Settings → About → Diagnostics can share it;
 3. after 0.9 s opens the **GitHub new-issue page in the browser** with the `app_report.yml` form filled in through query parameters named after
    the field ids: `title`, `what-happened` (after an upload `Diagnostic log: <link>` on the first line, then what happened and a request to add what the
    user was doing, then a line saying that the log was uploaded, is readable by anyone who has the link and works until its expiry date; after a save
@@ -201,7 +202,7 @@ report flow is the one that saves to Downloads, and the card, the rows and the t
 
 | Fact | Value |
 |---|---|
-| Who starts it | The user, per report, with **Report** on the card or in Debug info. There is no setting that uploads by itself and nothing is uploaded at a crash |
+| Who starts it | The user, per report, with **Report** on the card or in Settings → About. There is no setting that uploads by itself and nothing is uploaded at a crash |
 | What is uploaded | The text that **Save the log to Downloads instead** saves: the report after the scrubber (header, device block, problem section, log), as `text/plain; charset=utf-8`, gzip-compressed. The service accepts 128 KiB (`ReportUploader.MAX_BYTES`, the Worker's `MAX_BYTES`; a test checks that they agree): a larger report keeps the header, the device block and the problem section whole and loses its **oldest** log lines (`ReportUploader.fit`), so the uploaded log can be shorter than the file in Downloads |
 | What the service does with it | Checks it, runs the pattern rules of the scrubber over it again (a JavaScript port, `scrub.js`), replaces a leftover with the same placeholder and stores the result in Workers KV under a random 128-bit id |
 | What it stores | The cleaned text for 30 days (`ReportUploader.KEPT_DAYS`) and a counter of the uploads of the day. The Worker keeps no address, no user agent, no device id and no account, and logs none of them; Cloudflare, which runs it, handles the connection and sees the sender's IP address like any web host |
@@ -266,7 +267,8 @@ Rules, repeated in the comment at the top of both forms:
 | `diag/ReportUploader.kt`, `diag/ReportSubmission.kt`, `diag/ReportOutcomeText.kt` | The upload to the report service, the choice between upload and Downloads, the toasts |
 | `diag/ReportCode.kt`, `shell/screens/ReportCodeScreen.kt` | Where a finished report goes on; the QR code page of an Android TV |
 | `shell/ui/ProblemOfferCard.kt`, `shell/companion/CompanionFlowPages.kt` | The card on the main display and on the second panel |
-| `shell/screens/DebugInfoScreen.kt` | The Debug info rows, including **Report a problem** |
+| `shell/screens/DiagnosticsActions.kt` | The rows of Settings → About → Diagnostics: report, save, share, clear |
+| `shell/screens/DebugInfoScreen.kt` | Debug info (debug builds): the preview, the summary, the test crash |
 | `res/values*/strings_reports.xml` | The texts of the report service, in the ten languages |
 | `tools/report-worker/` | The report service ([README](../tools/report-worker/README.md)) |
 
@@ -280,8 +282,8 @@ Downloads and the draft with the link in `ReportSubmissionTest`; what the server
 
 On a device with a debug build (never while streaming):
 
-1. **Log and share:** Settings → About → Debug info → Diagnostics: the size row shows a count; focus it for the preview; **Share diagnostic log**
-   opens the share sheet; **Copy diagnostic summary** copies; **Clear diagnostic logs** empties (the row reads `Reading…` and then a small count).
+1. **Log and share:** Settings → About → Debug info → Diagnostics: the size row shows a count; focus it for the preview; **Copy diagnostic summary** copies. Settings → About → Diagnostics:
+   **Share diagnostic log** opens the share sheet; **Clear diagnostic logs** empties (the size row then shows a small count).
 2. **Switch:** Settings → About → Keep diagnostic logs off, use the app, the size stays; on again.
 3. **Crash and offer:** Debug info → **Trigger test crash**. Delos closes; start it again: the card appears on the start or home screen, once. A reports
    (a file in Downloads, the browser opens the prefilled form), B dismisses. Starting again shows nothing. In a build with `DELOS_REPORTS_URL`: A uploads, the toast
@@ -300,7 +302,7 @@ On a device with a debug build (never while streaming):
 - How the two issue forms render on GitHub, and that GitHub fills them in from the address, was not checked after the forms changed.
 - The report service was deployed and exercised with `curl` on 2026-11-16 (upload, read, re-scrub, rejects, rate limit; [README](../tools/report-worker/README.md), "Evidence"). Not
   verified: the real KV expiry after 30 days and the Free plan's CPU limit for a 128 KiB report.
-- The upload, the card's second row, the Debug info rows and the toasts were not run on a device or an emulator. Whether the card with its second row fits the shortest
+- The upload, the card's second row, the rows of Settings → About and the toasts were not run on a device or an emulator. Whether the card with its second row fits the shortest
   compact stages was not checked.
 
 ## Related

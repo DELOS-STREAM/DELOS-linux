@@ -83,7 +83,7 @@ The library performance constraints are kept:
 
 ### 1.7 Virtual controls
 
-1. The touch controls ([GERANOS.md](GERANOS.md)) and the key grid use `OscStyle`: thin glass outlines, Figtree capitals and a filled
+1. The touch controls ([GERANOS.md](GERANOS.md)) use `OscStyle`: thin glass outlines, Figtree capitals and a filled
    pressed state.
 2. Debug info provides a preview without starting a stream.
 
@@ -106,7 +106,7 @@ The library performance constraints are kept:
 | B | Goes back. |
 | Select | Opens the side menu. |
 | Start / X | Opens the focused element's context menu (if it has one). |
-| L1 / R1 | Dispatch to `shell.onShoulder` while no layer is open. `SettingsScreen`, `GameSettingsScreen`, `ArtworkScreen`, `PsSettingsScreen` and the start screen register handlers; the start screen selects PC or PlayStation. |
+| L1 / R1 | Dispatch to `shell.onShoulder` while no layer is open. `SettingsScreen`, `GameSettingsScreen`, `ArtworkScreen` and the start screen register handlers; the start screen selects PC or PlayStation. |
 | Y | Opens search. |
 | System HOME / BACK / APP_SWITCH | Remain Android functions. |
 
@@ -237,6 +237,32 @@ too. `ConsoleResultTest` walks these texts in all ten languages.
 
 Launching from Home is specified in [START_AND_HOME.md](START_AND_HOME.md).
 
+### 4.6 Input the PC does not allow
+
+Apollo and Vibepollo give every paired device permissions; with Apollo a device paired after the first one may only list and view. Such
+a host streams but drops the input, without an answer. Its `/serverinfo` names them in `Permission` (`ComputerDetails.permission`).
+
+1. When the player uses an input whose bit is missing, one toast says so and where to change it (`conn_input_denied_*`, 6.5 s, kind
+   warning): "The PC does not allow this device's gamepad · change its permissions in the server's web UI".
+2. It shows once per stream and kind of input, never for an input that is not used. A connected controller, a released key or button
+   and a cancelled touch are no use.
+3. The permission is read from the serverinfo of this start (`NvConnection.startApp`), never from the stored PC. A host that names none
+   (Sunshine, GeForce Experience) is silent. A change on the host during the stream does not take back a notice.
+4. The connection of a PC alone does this (`NvConnection`), so a PlayStation or an XBOX never shows it.
+5. As the other messages of a start it does not show while "Hide connection warnings" (`checkbox_disable_warnings`) is on.
+
+| Input (`HostInput`) | Bit | What counts |
+|---|---|---|
+| Controller | `0x0100` | A button, trigger or stick of a gamepad or of DELOS Geranos |
+| Touch | `0x0200` | A finger put down in the touchscreen mode that sends touches |
+| Pen | `0x0400` | A pen put down |
+| Mouse | `0x0800` | A move, press or scroll of a mouse, or of the touch modes and the gamepad that act as one |
+| Keyboard | `0x1000` | A key press or text, also from the Full keyboard and Send keys |
+
+Where the host has them: Apollo's web interface, page **PIN**, **Device Management**, the device's edit button; Vibepollo's web interface, page
+**Devices**, **Edit device**, **Client permissions** (read in the sources of both, 2026-12-30). The text names no page and no program: a PC
+does not say which one it runs ([LOCALIZATION.md](../LOCALIZATION.md#host-software)).
+
 ## 5. Actions without confirmation
 
 ### 5.1 Deleting a profile
@@ -245,7 +271,7 @@ Deleting a profile asks nothing.
 
 1. The profile disappears at once and the next one takes over. The first-launch screens return when it was the last.
 2. A toast offers **Undo** (`Y` or a tap) for `10 s`.
-3. `ProfileStore` keeps the profile's settings, per-app overrides and control layouts until then.
+3. `ProfileStore` keeps the profile's settings, per-app overrides and imported key combinations until then.
 4. Undo restores them in the old place. The profile is current again unless another profile was chosen meanwhile.
 5. The kept data is purged when the `10 s` end, or at the next start if Delos was closed meanwhile.
 6. A restart never resurrects a deleted profile.
@@ -338,16 +364,17 @@ Input lives in `binding/input`.
 | `GlobalKeys` | Handles input before focus dispatch. |
 | `PcRepository` | Binds the computer service and exposes StateFlows. |
 | `HiddenApps` | The existing preferences that hold hidden apps. |
-| `ProfileStore` | Keeps a deleted profile's settings, per-app overrides and control layouts for the Undo period and restores them. |
+| `ProfileStore` | Keeps a deleted profile's settings, per-app overrides and imported key combinations for the Undo period and restores them. |
 | `StreamMenu` | The configured button combo/edge gesture and the On/Compact/Off overlay cycle (the Statistics page's rows switch through it). |
 | `StreamExit` | Owns the accepted normal exit scene (the portal). |
 | `StreamOutcome` | The path of a stream that ends by itself. |
 | `StreamResult` (`StreamResult.kt`) | The result carried in the intent extras; `StreamResult.take` removes the extras; `describeStreamFailure` maps a failure to title, sentence and details. |
 | `StreamResultLayer` | The result overlay. |
+| `InputPermissionWatch` (`nvstream`), `HostInput` (`nvstream/input`) | Which inputs the PC drops and whether the player was told; the bits and texts. |
 | `ShortcutTrampoline` | Shows the launch scene for shortcut starts, finds and wakes the PC, hands the progress to `StreamLoader`. |
 | `ShortcutSplash` | The launch scene `ShortcutTrampoline` shows; the same `LaunchOverlay` Home shows. |
 | `LaunchOverlay`, `StreamLoader` | One launch scene. |
-| `OscStyle` (`binding/input`) | The style of the touch controls and the key grid. |
+| `OscStyle` (`binding/input`) | The style of the touch controls. |
 | `DelosStreamActivity` | The streaming activity; see [`DelosStreamActivity` structure](#6-delosstreamactivity-structure) for it and its helpers. |
 
 ## Verification
@@ -355,6 +382,7 @@ Input lives in `binding/input`.
 | Test | What it enforces |
 |---|---|
 | `StreamResultTest` | Covers each case of `describeStreamFailure`. |
+| `InputPermissionTest` | The notice of an input the PC does not allow: each bit, once, only when used, silent for a host that names none; a start against a local host. |
 
 Debug info provides a preview of the virtual controls without starting a stream.
 

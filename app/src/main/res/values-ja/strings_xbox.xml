@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">本体を更新</string>
     <string name="xbox_account">Microsoft アカウント</string>
     <string name="xbox_account_none">Microsoft アカウント未サインイン</string>
-    <string name="xbox_side_left">クラウド、今月の残り</string>
+    <string name="xbox_side_left">クラウド残り時間</string>
     <string name="xbox_sign_out">サインアウト</string>
     <string name="xbox_signed_out">Microsoft アカウントからサインアウトしました</string>
     <string name="xbox_problem_off_title">電源が切れた本体は起動できません</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">今月のプレイ時間を使い切りました</string>
     <string name="xbox_problem_playtime">クラウドがストリームを終了しました。自分の本体からは引き続き遊べます。</string>
     <string name="xbox_problem_playtime_action">本体から遊ぶ</string>
-    <string name="xbox_settings_note">この設定はすべての XBOX ストリームに適用されます。ほかの設定は変わりません。</string>
+    <string name="xbox_settings_note">この設定はすべての XBOX ストリームに適用されます。共通の設定はどのプラットフォームでも同じです。</string>
     <string name="xbox_settings_tab_account">アカウント</string>
     <string name="xbox_settings_resolution_help">DELOS が本体に求める映像のサイズです。自動では本体が決めます。1440p には、出力を 1440p または 4K に設定した XBOX Series X または Series S が必要です。</string>
     <string name="xbox_settings_resolution_auto">自動</string>

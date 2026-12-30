@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">Gamepad</string>
+    <string name="settings_page_gyroscope">Gyroskop</string>
+    <string name="settings_page_mouse">Maus und Trackpad</string>
+    <string name="settings_page_keyboard">Tastatur</string>
+    <string name="settings_section_touchscreen">Touchscreen</string>
+    <string name="settings_page_gamepad_help">Tasten, Sticks und die Verbindung eines Gamepads über USB.</string>
+    <string name="settings_page_rumble_help">Spielvibration im Gamepad und in diesem Gerät sowie die Rückmeldung beim Bedienen von DELOS.</string>
+    <string name="settings_page_gyroscope_help">Zielen durch Bewegen des Gamepads oder dieses Geräts.</string>
+    <string name="settings_page_geranos_help">Touch-Steuerung: ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Gamepad.</string>
+    <string name="settings_page_mouse_help">Was eine Berührung des Bildschirms, eine Maus und ein Trackpad tun.</string>
+    <string name="settings_page_keyboard_help">Bildschirmtastatur und physische Tastatur, eigene Tastenkürzel und die Zwischenablage.</string>
+    <string name="settings_page_menu_help">Womit sich das Stream-Menü während des Spiels öffnet.</string>
+    <string name="settings_page_advanced_help">Zeigt Optionen, die die meisten nicht brauchen:</string>
+    <string name="settings_page_now">Jetzt: %1$s</string>
+    <string name="settings_page_line_dead_zone">Deadzone %1$s</string>
+    <string name="settings_page_line_buttons">Tasten wie auf dem Gamepad</string>
+    <string name="settings_page_line_buttons_swapped">A/B und X/Y getauscht</string>
+    <string name="settings_page_line_gamepad">Gamepad: %1$s</string>
+    <string name="settings_page_line_device">Gerät: %1$s</string>
+    <string name="settings_page_line_aiming">Zielen: %1$s</string>
+    <string name="settings_page_line_size">Größe %1$s</string>
+    <string name="settings_page_line_touch">Touch: %1$s</string>
+    <string name="settings_page_line_trackpad">Trackpad %1$s</string>
+    <string name="settings_page_line_mouse">Gamepad als Maus: %1$s</string>
+    <string name="settings_page_line_keyboard_system">Systemtastatur</string>
+    <string name="settings_page_line_keyboard_own">DELOS-Tastatur</string>
+    <string name="settings_page_line_clipboard_on">Zwischenablage: automatisch</string>
+    <string name="settings_page_line_clipboard_off">Zwischenablage: nicht synchronisiert</string>
+    <string name="settings_page_line_menu_buttons">oder %1$s</string>
+    <string name="settings_page_line_menu_swipe">oder nach oben wischen</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d Wert</item>
+        <item quantity="other">%d Werte</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">Die Bildschirmtastatur.</string>
+</resources>

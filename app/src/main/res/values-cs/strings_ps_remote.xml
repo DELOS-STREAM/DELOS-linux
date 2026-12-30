@@ -41,9 +41,9 @@
     <string name="ps_psn_sign_out_confirm_note">Hra přes internet se vypne a při dalším zapnutí se znovu přihlásíš k PSN.</string>
     <string name="ps_psn_sign_out_confirm_action">Odhlásit</string>
     <string name="ps_psn_signed_out">Zařízení je odhlášené z PSN</string>
-    <string name="ps_settings_metered_bitrate_description">Nejvyšší datový tok streamu z PlayStationu v síti označené jako měřená (mobilní data, hotspot), doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
-    <string name="ps_settings_metered_auto_bitrate_title">Automatický datový tok v měřených sítích</string>
-    <string name="ps_settings_metered_auto_bitrate_description">V síti označené jako měřená (mobilní data, hotspot) si konzole volí datový tok sama, nejvýš do datového toku pro měřené sítě, a při potížích sítě ho sníží. Vypnuto: pevný datový tok, nejvýš do této hodnoty. Ostatní sítě se řídí Automatickým datovým tokem.</string>
+    <string name="ps_settings_metered_bitrate_description">Nejvyšší bitrate streamu z PlayStationu v síti označené jako měřená (mobilní data, hotspot), doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
+    <string name="ps_settings_metered_auto_bitrate_title">Automatický bitrate v měřených sítích</string>
+    <string name="ps_settings_metered_auto_bitrate_description">V síti označené jako měřená (mobilní data, hotspot) si konzole volí bitrate sama, nejvýš do bitratu pro měřené sítě, a při potížích sítě ho sníží. Vypnuto: pevný bitrate, nejvýš do této hodnoty. Ostatní sítě se řídí Automatickým bitratem.</string>
     <string-array name="stream_loader_lines_ps_internet_sign_in">
         <item>Ukazuju u dveří průkazku PSN</item>
         <item>Hledám nás na seznamu hostů PSN</item>

@@ -100,7 +100,7 @@ internal class PlaySweep(private val cx: Float, private val cy: Float, colors: I
  */
 internal class LeftShade(width: Float, top: Float, solid: Float, color: Color) {
     private val paint = android.graphics.Paint().apply {
-        val left = android.graphics.LinearGradient(0f, 0f, width * .38f, 0f, color.toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
+        val left = android.graphics.LinearGradient(0f, 0f, width * com.limelight.shell.ui.HeroShade.LEFT, 0f, color.toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
         val below = android.graphics.LinearGradient(0f, top, 0f, solid, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
         shader = android.graphics.ComposeShader(left, below, android.graphics.PorterDuff.Mode.DST_IN)
     }

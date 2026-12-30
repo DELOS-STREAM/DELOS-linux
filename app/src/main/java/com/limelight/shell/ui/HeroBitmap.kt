@@ -1,6 +1,7 @@
 package com.limelight.shell.ui
 
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.shell.platform.LruCache
 import kotlin.math.roundToInt
@@ -13,28 +14,48 @@ data class GameColors(val hues: List<Float>, val saturations: List<Float>)
 
 /**
  * How bright a game background is where, as drawn (blurred and faded, before the theme color under it): a coarse grid of the
- * relative luminance times the coverage ([premultiplied]) and of the coverage ([alpha]), [columns] × [rows] cells over the hero area.
+ * relative luminance times the coverage ([premultiplied]), of the coverage ([alpha]) and of the color ([rgb], premultiplied, 0 to 1), [columns] × [rows] cells over the hero area.
  * Text over the background reads it to stay legible ([Legibility]; owner, 2026-12-21).
  */
-class HeroLuma(val columns: Int, val rows: Int, private val premultiplied: FloatArray, private val alpha: FloatArray) {
+class HeroLuma(val columns: Int, val rows: Int, private val premultiplied: FloatArray, private val alpha: FloatArray, private val rgb: FloatArray) {
     /**
      * The luminance over the hero area's fractions [left]…[right] × [top]…[bottom] with [under] (the luminance of what lies under the
      * background, the theme color) where the background does not cover it, at [opacity].
      */
     fun over(left: Float, top: Float, right: Float, bottom: Float, under: Float, opacity: Float): Float {
+        var p = 0f
+        var a = 0f
+        var n = 0
+        cells(left, top, right, bottom) { i -> p += premultiplied[i]; a += alpha[i]; n++ }
+        val covered = p / n + (1f - a / n) * under
+        return opacity * covered + (1f - opacity) * under
+    }
+
+    /** The color that shows there: the background at [opacity] over [under], the theme color. */
+    fun seen(left: Float, top: Float, right: Float, bottom: Float, under: Color, opacity: Float): Color {
+        val sum = FloatArray(3)
+        var a = 0f
+        var n = 0
+        cells(left, top, right, bottom) { i -> a += alpha[i]; n++; for (k in 0..2) sum[k] += rgb[3 * i + k] }
+        val rest = 1f - opacity * a / n
+        fun mix(k: Int, u: Float) = (opacity * sum[k] / n + rest * u).coerceIn(0f, 1f)
+        return Color(mix(0, under.red), mix(1, under.green), mix(2, under.blue))
+    }
+
+    /** The background's own mean color there; null where it does not cover anything. */
+    fun color(left: Float, top: Float, right: Float, bottom: Float): Color? {
+        val sum = FloatArray(3)
+        var a = 0f
+        cells(left, top, right, bottom) { i -> a += alpha[i]; for (k in 0..2) sum[k] += rgb[3 * i + k] }
+        return if (a <= 0f) null else Color((sum[0] / a).coerceIn(0f, 1f), (sum[1] / a).coerceIn(0f, 1f), (sum[2] / a).coerceIn(0f, 1f))
+    }
+
+    private inline fun cells(left: Float, top: Float, right: Float, bottom: Float, each: (Int) -> Unit) {
         val c0 = (left * columns).toInt().coerceIn(0, columns - 1)
         val c1 = (right * columns).toInt().coerceIn(c0 + 1, columns)
         val r0 = (top * rows).toInt().coerceIn(0, rows - 1)
         val r1 = (bottom * rows).toInt().coerceIn(r0 + 1, rows)
-        var p = 0f
-        var a = 0f
-        for (r in r0 until r1) for (c in c0 until c1) {
-            p += premultiplied[r * columns + c]
-            a += alpha[r * columns + c]
-        }
-        val n = ((r1 - r0) * (c1 - c0)).toFloat()
-        val covered = p / n + (1f - a / n) * under
-        return opacity * covered + (1f - opacity) * under
+        for (r in r0 until r1) for (c in c0 until c1) each(r * columns + c)
     }
 
     companion object {
@@ -47,6 +68,7 @@ class HeroLuma(val columns: Int, val rows: Int, private val premultiplied: Float
             val rows = (height + CELL - 1) / CELL
             val premultiplied = FloatArray(columns * rows)
             val alpha = FloatArray(columns * rows)
+            val rgb = FloatArray(3 * columns * rows)
             val counts = IntArray(columns * rows)
             for (y in 0 until height step 2) for (x in 0 until width step 2) {
                 val argb = pixels[y * width + x]
@@ -54,13 +76,15 @@ class HeroLuma(val columns: Int, val rows: Int, private val premultiplied: Float
                 val cell = (y / CELL) * columns + x / CELL
                 premultiplied[cell] += a * Legibility.luminance(argb ushr 16 and 0xFF, argb ushr 8 and 0xFF, argb and 0xFF)
                 alpha[cell] += a
+                for (k in 0..2) rgb[3 * cell + k] += a * (argb ushr (16 - 8 * k) and 0xFF) / 255f
                 counts[cell]++
             }
             for (i in counts.indices) if (counts[i] > 0) {
                 premultiplied[i] /= counts[i]
                 alpha[i] /= counts[i]
+                for (k in 0..2) rgb[3 * i + k] /= counts[i].toFloat()
             }
-            return HeroLuma(columns, rows, premultiplied, alpha)
+            return HeroLuma(columns, rows, premultiplied, alpha, rgb)
         }
     }
 }

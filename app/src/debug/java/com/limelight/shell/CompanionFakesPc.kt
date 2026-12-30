@@ -83,7 +83,8 @@ internal object CompanionFakesPc {
         "ps_console" -> shell(ConsolePage(console, consoleCalls), side = com.limelight.shell.side.PlatformSide.PLAYSTATION)
         "xbox_console" -> shell(com.limelight.shell.companion.XboxConsolePage("demo-living", "Obývák", com.limelight.shell.ui.Symbols.CONSOLE_XBOX, "XBOX Series X", "Zapnutá", online = true, listOf(
             com.limelight.shell.companion.CompanionAction("Hrát", com.limelight.shell.ui.Symbols.PLAY_ARROW, {}, primary = true),
-            com.limelight.shell.companion.CompanionAction("Nastavení", com.limelight.shell.ui.Symbols.SETTINGS, {}))), side = com.limelight.shell.side.PlatformSide.XBOX)
+            com.limelight.shell.companion.CompanionAction("Nastavení", com.limelight.shell.ui.Symbols.SETTINGS, {}),
+            com.limelight.shell.companion.CompanionAction("Přejmenovat", com.limelight.shell.ui.Symbols.EDIT, {}))), side = com.limelight.shell.side.PlatformSide.XBOX)
         "xbox_card" -> shell(com.limelight.shell.companion.XboxCardPage(XboxFakes("ready").player.value!!), side = com.limelight.shell.side.PlatformSide.XBOX)
         "xbox_step" -> shell(com.limelight.shell.companion.XboxStepPage("Konzole neodpovídá", "Ložnice není připojená ke službám XBOX, nebo má vypnuté vzdálené funkce.", com.limelight.shell.ui.Symbols.SENTIMENT_DISSATISFIED,
             listOf(com.limelight.shell.companion.CompanionAction("Zkusit znovu", com.limelight.shell.ui.Symbols.REFRESH, {}, primary = true))), side = com.limelight.shell.side.PlatformSide.XBOX)

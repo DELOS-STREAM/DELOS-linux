@@ -5,6 +5,8 @@ import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.psDefaultBitrate
+import com.limelight.shell.settings.ConsoleStorage
+import com.limelight.shell.settings.ControlsMigration
 
 /**
  * The PlayStation stream settings, separate from every PC profile: their own preferences file. The classic stream keys
@@ -175,6 +177,15 @@ object PsPrefs {
      */
     const val INTERNET_HANDOVER = "ps_internet_handover"
 
+    /** The internet play switch and the row that signs out of PSN: neither is a setting of the file. */
+    const val INTERNET_PLAY = "ps_internet_play"
+    const val PSN_SIGN_OUT = "ps_psn_sign_out"
+
+    /** What a console's own rows are until the player changes them. */
+    val DEFAULTS: Map<String, Any> get() = mapOf(AUTO_BITRATE to true, UNLOCK_BITRATE to false, METERED_BITRATE to METERED_BITRATE_DEFAULT_KBPS, METERED_AUTO_BITRATE to true,
+        KEYFRAME_ON_LOSS to false, VISIBLE_LOSS to true, VIDEO_QUEUE to "few", SOUND_ON_DEVICE to true, AUDIO_BUFFER to "low", SWAP_CHANNELS to false,
+        MICROPHONE to false, DUALSENSE_USB to true, TOUCHSCREEN_TOUCHPAD to true, GYRO_AIM to "off", GYRO_AIM_H to GYRO_AIM_H_DEFAULT, GYRO_AIM_V to GYRO_AIM_V_DEFAULT)
+
     private const val RESOLUTION = "list_resolution"
     private const val FPS = "list_fps"
     private const val FORMAT = "video_format"
@@ -188,27 +199,32 @@ object PsPrefs {
         consoleId?.let { id -> com.limelight.shell.ps.PsConsoleStore.get(context).consoles.value.firstOrNull { it.id == id } }
             ?.console?.target?.ps5 ?: true
 
+    /** Whether a PS5's ([ps5]) or a PS4's settings were ever opened, by a stream or by the player; asking makes no file. */
+    fun used(context: Context, ps5: Boolean): Boolean =
+        context.applicationContext.getSharedPreferences(if (ps5) FILE else FILE_PS4, Context.MODE_PRIVATE).contains(RESOLUTION)
+
     /**
      * The settings file of a PS5 ([ps5]) or a PS4, with the PlayStation defaults written the first time: 1080p, 60 fps, HEVC and the
      * bitrate DELOS recommends for them (the classic keys' own defaults are a PC's). A PS4's starts as a copy of the PS5's, so
      * the controls, audio and look carry over, with what a PS4 streams: 720p (1080p needs a PS4 Pro), H.264, no HDR (#180).
+     * The rows shared by every platform are the profile's ([ConsoleStorage]).
      */
     fun prefs(context: Context, ps5: Boolean = true): SharedPreferences {
-        if (!ps5) {
-            val ps4 = context.applicationContext.getSharedPreferences(FILE_PS4, Context.MODE_PRIVATE)
-            if (!ps4.contains(RESOLUTION)) seedPs4(prefs(context, true), ps4)
-            return migrate(ps4)
-        }
-        val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        if (!prefs.contains(RESOLUTION)) {
-            prefs.edit()
+        val file = context.applicationContext.getSharedPreferences(if (ps5) FILE else FILE_PS4, Context.MODE_PRIVATE)
+        val fresh = !file.contains(RESOLUTION)
+        if (fresh && ps5) {
+            file.edit()
                 .putString(RESOLUTION, "1920x1080")
                 .putString(FPS, "60")
                 .putString(FORMAT, "forceh265")
                 .putInt(BITRATE, psDefaultBitrate().coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS))
                 .apply()
+        } else if (fresh) {
+            // The PS5's file as it is, carried over first: a value it still keeps for itself comes along
+            prefs(context, true)
+            seedPs4(context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE), file)
         }
-        return migrate(prefs)
+        return ConsoleStorage.open(context, migrate(file), fresh)
     }
 
     /** Writes the PS4's first settings into [ps4]: everything of the PS5's [from], with a PS4's stream (#180). */
@@ -236,7 +252,9 @@ object PsPrefs {
     private fun migrate(prefs: SharedPreferences): SharedPreferences {
         // A handheld's built-in controls may announce themselves as an external pad without a vibrator (the Odin in Xbox mode):
         // the device vibrates for them, so a console's rumble and haptics are felt (owner, 2026-11-23). Written once, a setting.
-        if (!prefs.contains(VIBRATE_FALLBACK)) prefs.edit().putBoolean(VIBRATE_FALLBACK, true).apply()
+        ControlsMigration.migrate(prefs)
+        if (!prefs.contains(PreferenceConfiguration.DEVICE_VIBRATION_PREF_STRING))
+            prefs.edit().putString(PreferenceConfiguration.DEVICE_VIBRATION_PREF_STRING, PreferenceConfiguration.DEVICE_FALLBACK).apply()
         // The single gyro aiming sensitivity became one per axis: its value carries over (the vertical axis keeps its 1.8 boost)
         if (prefs.contains(GYRO_AIM_SENSITIVITY_OLD)) {
             val factor = when (prefs.getString(GYRO_AIM_SENSITIVITY_OLD, "normal")) { "low" -> .5f; "high" -> 2f; else -> 1f }
@@ -285,8 +303,6 @@ object PsPrefs {
     }
 
     private const val PACING = "frame_pacing"
-
-    private const val VIBRATE_FALLBACK = "checkbox_vibrate_fallback"
 
     /**
      * Audio frames (10 ms each) buffered before playback starts, and the most kept before the oldest are dropped; one more of

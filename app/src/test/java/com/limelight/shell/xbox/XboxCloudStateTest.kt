@@ -44,7 +44,7 @@ class XboxCloudStateTest {
         override fun kept(address: String, kind: CloudPicture) = null
         override suspend fun picture(address: String, kind: CloudPicture) = null
         override suspend fun details(id: String): CloudDetails? = null
-        override suspend fun facts(id: String): CloudFacts? = null
+        override suspend fun facts(id: String, early: (CloudFacts?) -> Unit): CloudFacts? = null
         override fun played(id: String): CloudPlayTime? = null
         override suspend fun wait(id: String): Int? = null
         override suspend fun running(): CloudRunning? = null

@@ -61,7 +61,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +78,7 @@ import com.limelight.R
 import com.limelight.shell.LocalFocusTracker
 import com.limelight.shell.LocalShell
 import com.limelight.shell.data.DetailAgeRating
+import com.limelight.shell.covered
 import com.limelight.shell.data.LastStreamed
 import com.limelight.shell.platform.BackHandler
 import com.limelight.shell.platform.LocalConfiguration
@@ -125,10 +128,12 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
     val back = remember(game.id) { tracker.requester }
     val details by rememberCloudDetails(library, game.id)
     var known by remember(game.id) { mutableStateOf<CloudFacts?>(null) }
-    // While the ratings and the time to beat are looked up their places are kept
+    // While the ratings and the time to beat are looked up their places are kept; the ratings come first
     var looking by remember(game.id) { mutableStateOf(true) }
+    var rating by remember(game.id) { mutableStateOf(true) }
     LaunchedEffect(library, game.id) {
-        known = library.facts(game.id)
+        known = library.facts(game.id) { known = it; rating = false }
+        rating = false
         looking = false
     }
 
@@ -206,9 +211,9 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
         focus.alpha.animateTo(1f, if (still) snap() else tween(Motion.FOCUS_RING_IN, easing = EaseOut))
     }
     val ratings = remember(game.id) { Animatable(0f) }
-    LaunchedEffect(looking) {
-        if (looking) return@LaunchedEffect
-        val total = if (still || tv) Motion.FADE else OverviewMotion.RATINGS_TOTAL
+    LaunchedEffect(rating) {
+        if (rating) return@LaunchedEffect
+        val total = if (still || tv) Motion.FADE else MAKES_WAY + OverviewMotion.RATINGS_TOTAL
         ratings.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
     }
     val ringColors = LocalDelosColors.current
@@ -236,20 +241,25 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
     val lead = ways?.let { all -> (all.firstOrNull { it.id == begins && it.open } ?: all.firstOrNull { it.goes } ?: all.first { it.open }).let(::part) } ?: "play"
     val leads by rememberUpdatedState(lead)
     DisposableEffect(state, focus) {
-        val back = { focus.targets[leads]?.requester?.requestFocus() == true }
+        // The part that had it, else where the page begins
+        val back = { (focus.targets[focus.focused] ?: focus.targets[leads])?.requester?.requestFocus() == true }
         state.infoFocus = back
         onDispose { if (state.infoFocus === back) state.infoFocus = null }
     }
-    val opens = ways?.filter { it.open }?.map(::part)
-    val drawn = remember { arrayOf(opens) }
-    DisposableEffect(opens) {
-        // The button that closed is gone by now, and nothing else on the page can lose the focus here
-        if (opens != null && drawn[0] != opens && viewer == null && !leaving && focus.focused.let { it == null || it !in focus.targets }) {
+    // An answer can close the focused button, or lay the buttons out anew (the hours left after a stream take another room): it is gone from the page
+    // then, and its successor registers with the frame that draws it
+    val lost = focus.focused == null
+    val begun = remember(game.id) { booleanArrayOf(false) }
+    LaunchedEffect(lost) {
+        if (!lost) begun[0] = true
+        if (!lost || !begun[0]) return@LaunchedEffect
+        snapshotFlow { viewer == null && !shell.covered }.first { it }
+        repeat(LOST_FRAMES) {
+            if (leaving) return@LaunchedEffect
             feedback.silenceNextFocus()
-            runCatching { focus.targets[lead]?.requester?.requestFocus() }
+            if (runCatching { focus.targets[leads]?.requester?.requestFocus() }.getOrNull() == true) return@LaunchedEffect
+            withFrameNanos { }
         }
-        drawn[0] = opens
-        onDispose { }
     }
     fun go(way: CloudWay) {
         if (way.console != null) {
@@ -313,13 +323,13 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
                     Column(Modifier.fillMaxWidth().onGloballyPositioned { focus.host = it }) {
                         val head = LocalDelosColors.current
                         CompositionLocalProvider(LocalDelosColors provides head.copy(text2 = head.text, text3 = head.text)) {
-                            Header(library, state, game, details, known, looking, fit, layout, area.top, { open.value }, from, play, verdict, answer, ratings::value, still || tv, media.isNotEmpty(),
+                            Header(library, state, game, details, known, looking, rating, fit, layout, area.top, { open.value }, from, play, verdict, answer, ratings::value, still || tv, media.isNotEmpty(),
                                 active = !leaving && viewer == null && shell.layer == null, settled = settled(), onPlaced = { playAt = it }, register = { parts[it] = PartFocus(HEAD) }, onFocused, { hovered = true },
                                 buttons = ways?.let { all -> { WayButtons(all, all.map { wayText(it, account, current, answer, hours) }, account, ::part, lead, play, fit.column, { playAt = it }, { parts[it] = PartFocus(HEAD) }, onFocused, { hovered = true },
                                     active = !leaving && viewer == null && shell.layer == null, settled = settled(), onWay = ::go) } }) { onStart(game) }
                         }
                         Column(Modifier.graphicsLayer { alpha = ((open.value - .5f) * 2f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                            if (fit.compact) Glance(game, details, known, looking, ratings::value, still || tv, fit)
+                            if (fit.compact) Glance(game, details, known, looking, rating, ratings::value, still || tv, fit)
                             if (!fit.compact) Spacer(Modifier.height(SECTION_GAP.px))
                             About(game, details, layout, fit, parts, onFocused) { hovered = true }
                             if (media.isNotEmpty()) {
@@ -329,6 +339,7 @@ internal fun XboxCloudInfo(library: XboxLibrary, game: CloudGame, appearance: Ap
                             Spacer(Modifier.height((area.bottom + END_ROOM).px))
                         }
                     }
+                    focus.wave = com.limelight.shell.ui.rememberFocusWave()
                     Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind {
                         track.firstVisibleItemScrollOffset
                         playAt
@@ -394,7 +405,7 @@ private fun rememberCloudMedia(library: XboxLibrary, game: CloudGame, details: C
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(
-    library: XboxLibrary, state: XboxCloudState, game: CloudGame, details: CloudDetails?, known: CloudFacts?, looking: Boolean, fit: OverviewHeaderFit, layout: XboxCloudLayout, top: Float,
+    library: XboxLibrary, state: XboxCloudState, game: CloudGame, details: CloudDetails?, known: CloudFacts?, looking: Boolean, rating: Boolean, fit: OverviewHeaderFit, layout: XboxCloudLayout, top: Float,
     open: () -> Float, from: androidx.compose.ui.geometry.Rect?, play: FocusRequester, verdict: CloudStart, answer: CloudAnswer?, ratings: () -> Float, reduced: Boolean, media: Boolean, active: Boolean,
     settled: Boolean, onPlaced: (Float) -> Unit, register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, /** The ways to play where there is a choice. */ buttons: (@Composable () -> Unit)?, onStart: () -> Unit,
 ) {
@@ -420,7 +431,7 @@ private fun Header(
                     style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = titleSize(game.name, fit).tpx, lineHeight = 1.12.em, letterSpacing = (-.01).em))
                 Tags(game, details, Modifier.staggerEntrance(2))
                 Column {
-                    if (!fit.compact) Awaited(looking, RATINGS_ROW + 24f) { Ratings(details, known, ratings, reduced, Modifier.padding(bottom = 24.px)) }
+                    if (!fit.compact) Awaited(rating, RATINGS_ROW + 24f, early = true) { Ratings(details, known, rating, ratings, reduced, Modifier.padding(bottom = 24.px)) }
                     if (buttons != null) Box(Modifier.staggerEntrance(4)) { buttons() }
                     else Row(Modifier.onGloballyPositioned { row -> focus?.host?.takeIf { it.isAttached }?.let { onPlaced(it.localPositionOf(row).y) } }.padding(vertical = 14.px).staggerEntrance(4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.px)) {
                         OverviewButton("play", if (verdict.starts) Symbols.PLAY_ARROW else Symbols.INFO, stringResource(if (verdict.starts) R.string.xbox_cloud_start else R.string.xbox_cloud_why_not), primary = true, play, onStart,
@@ -531,31 +542,54 @@ private fun Tags(game: CloudGame, details: CloudDetails?, modifier: Modifier) {
     }
 }
 
-/** Keeps [reserve] free while the [content] is still looked up; what does not come lets its place go softly, so nothing below jumps. */
+/** Keeps [reserve] free while the [content] is still looked up ([early]: a part of it may be there already); what does not come lets its place go softly, so nothing below jumps. */
 @Composable
-private fun Awaited(waiting: Boolean, reserve: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun Awaited(waiting: Boolean, reserve: Float, modifier: Modifier = Modifier, early: Boolean = false, content: @Composable () -> Unit) {
     val still = LocalReducedMotion.current || rememberTv()
     val kept by animateFloatAsState(if (waiting) 1f else 0f, if (still || waiting) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "awaited")
     val k = stageUnit()
     Box(modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
         layout(placeable.width, maxOf(placeable.height, (reserve * k * kept).roundToInt())) { placeable.place(0, 0) }
-    }) { if (!waiting) content() }
+    }) { if (!waiting || early) content() }
 }
 
-/** The critics' and the players' rings from DELOS's metadata and the age rating from the catalogue; only what is known. */
+/**
+ * The critics' and the players' rings from DELOS's metadata and the age rating from the catalogue; only what is known. The age rating is there with
+ * the page's record; ratings that come after it push it aside.
+ */
 @Composable
-private fun Ratings(details: CloudDetails?, known: CloudFacts?, millis: () -> Float, reduced: Boolean, modifier: Modifier) {
+private fun Ratings(details: CloudDetails?, known: CloudFacts?, rating: Boolean, millis: () -> Float, reduced: Boolean, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val critics = known?.critics
     val players = known?.players
     val age = details?.rating
     if (critics == null && players == null && age == null) return
-    RatingsFlow(modifier.graphicsLayer { alpha = (millis() / Motion.FADE).coerceIn(0f, 1f) }) {
-        if (critics != null) critics.count.let { n -> RatingRing(critics.percent.toDouble(), stringResource(R.string.overview_critics), pluralStringResource(R.plurals.overview_reviews, n, groupedNumber(n)), colors.accent, millis, 0, reduced) }
-        if (players != null) players.count.let { n -> RatingRing(players.percent.toDouble(), stringResource(R.string.overview_players), pluralStringResource(R.plurals.overview_ratings, n, groupedNumber(n)), colors.accent2, millis, 1, reduced) }
-        if (age != null) AgeRatingView(DetailAgeRating(age.name.substringBefore(' '), age.name.substringAfter(' '), age.reasons), "", "", age.description.orEmpty(),
-            badgeScale = { OverviewMotion.chip(millis() - 2 * OverviewMotion.RING_STAGGER, reduced) })
+    var first by remember { mutableStateOf(false) }
+    if (rating && age != null) SideEffect { first = true }
+    val alone = remember { Animatable(0f) }
+    LaunchedEffect(first) { if (first) OverviewMotion.RATINGS_TOTAL.let { alone.animateTo(it.toFloat(), tween(it, easing = LinearEasing)) } }
+    val clock = { if (first) alone.value + 2 * OverviewMotion.RING_STAGGER else millis() }
+    // The age rating makes way first, so that it passes over nothing
+    val rings = { if (first && !reduced) (millis() - MAKES_WAY).coerceAtLeast(0f) else millis() }
+    val ring = Modifier.graphicsLayer { alpha = (rings() / Motion.FADE).coerceIn(0f, 1f) }
+    RatingsFlow(modifier) {
+        if (critics != null) critics.count.let { n -> Box(ring) { RatingRing(critics.percent.toDouble(), stringResource(R.string.overview_critics), pluralStringResource(R.plurals.overview_reviews, n, groupedNumber(n)), colors.accent, rings, 0, reduced) } }
+        if (players != null) players.count.let { n -> Box(ring) { RatingRing(players.percent.toDouble(), stringResource(R.string.overview_players), pluralStringResource(R.plurals.overview_ratings, n, groupedNumber(n)), colors.accent2, rings, 1, reduced) } }
+        if (age != null) Box(Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) {
+                val way = coordinates?.positionInParent() ?: Offset.Zero
+                placeable.placeWithLayer(0, 0) {
+                    alpha = (clock() / Motion.FADE).coerceIn(0f, 1f)
+                    // From where it stood by itself to its place after the rings
+                    val left = if (first && !reduced) 1f - Motion.Ease.transform((millis() / Motion.ROW_FOCUS).coerceIn(0f, 1f)) else 0f
+                    translationX = -way.x * left
+                    translationY = -way.y * left
+                }
+            }
+        }) { AgeRatingView(DetailAgeRating(age.name.substringBefore(' '), age.name.substringAfter(' '), age.reasons), "", "", age.description.orEmpty(),
+            badgeScale = { OverviewMotion.chip(clock() - 2 * OverviewMotion.RING_STAGGER, reduced) }) }
     }
 }
 
@@ -582,10 +616,10 @@ private fun Times(game: CloudGame, known: CloudFacts?, looking: Boolean, modifie
 }
 
 @Composable
-private fun Glance(game: CloudGame, details: CloudDetails?, known: CloudFacts?, looking: Boolean, ratings: () -> Float, reduced: Boolean, fit: OverviewHeaderFit) {
+private fun Glance(game: CloudGame, details: CloudDetails?, known: CloudFacts?, looking: Boolean, rating: Boolean, ratings: () -> Float, reduced: Boolean, fit: OverviewHeaderFit) {
     Column(Modifier.padding(start = fit.side.px, end = fit.side.px, bottom = 34.px), verticalArrangement = Arrangement.spacedBy(24.px)) {
         Column {
-            Awaited(looking, RATINGS_ROW + 24f) { Ratings(details, known, ratings, reduced, Modifier.padding(bottom = 24.px)) }
+            Awaited(rating, RATINGS_ROW + 24f, early = true) { Ratings(details, known, rating, ratings, reduced, Modifier.padding(bottom = 24.px)) }
             Times(game, known, looking, Modifier)
         }
     }
@@ -646,6 +680,12 @@ internal fun cloudStory(details: CloudDetails?): String? {
 
 private const val OPENS = 610
 private const val LEAVES = 240
+
+/** After this the age rating is far enough aside for the rings to appear. */
+private const val MAKES_WAY = 360
+
+/** How many frames a button that was built anew may take to be there for the focus. */
+private const val LOST_FRAMES = 120
 
 /** How high the ratings and the times are: the places kept for them. */
 private const val RATINGS_ROW = 104f

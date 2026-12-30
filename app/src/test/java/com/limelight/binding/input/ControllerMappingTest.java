@@ -160,7 +160,7 @@ public class ControllerMappingTest {
         table.put(KeyEvent.KEYCODE_BUTTON_START, ControllerPacket.PLAY_FLAG);
         table.put(KeyEvent.KEYCODE_MENU, ControllerPacket.PLAY_FLAG);
         table.put(KeyEvent.KEYCODE_BUTTON_SELECT, ControllerPacket.BACK_FLAG);
-        // Guide (KEYCODE_BUTTON_MODE) goes through GuideTapHold.pressGuide (guideReachesThePcFromThePress)
+        // Guide (KEYCODE_BUTTON_MODE) goes through GuideTapHold (HomeOnAPcTest)
         table.put(KeyEvent.KEYCODE_DPAD_UP, ControllerPacket.UP_FLAG);
         table.put(KeyEvent.KEYCODE_DPAD_DOWN, ControllerPacket.DOWN_FLAG);
         table.put(KeyEvent.KEYCODE_DPAD_LEFT, ControllerPacket.LEFT_FLAG);
@@ -168,7 +168,7 @@ public class ControllerMappingTest {
         table.put(KeyEvent.KEYCODE_DPAD_UP_LEFT, ControllerPacket.UP_FLAG | ControllerPacket.LEFT_FLAG);
         table.put(KeyEvent.KEYCODE_DPAD_DOWN_RIGHT, ControllerPacket.DOWN_FLAG | ControllerPacket.RIGHT_FLAG);
         table.put(KeyEvent.KEYCODE_DPAD_CENTER, ControllerPacket.A_FLAG);
-        table.put(KeyEvent.KEYCODE_MEDIA_RECORD, ControllerPacket.MISC_FLAG);
+        // Share (KEYCODE_MEDIA_RECORD) is DELOS' own screenshot (ShareIsScreenshotTest)
         table.put(KeyEvent.KEYCODE_BUTTON_1, ControllerPacket.TOUCHPAD_FLAG);
 
         for (Map.Entry<Integer, Integer> row : table.entrySet()) {
@@ -272,19 +272,12 @@ public class ControllerMappingTest {
         assertEquals(0, last().buttons);
     }
 
-    /** Guide is the PC's from the press, a short one too (DELOS-android#320): no stream menu, no hold time. */
-    @Test
-    public void guideReachesThePcFromThePress() {
-        down(KeyEvent.KEYCODE_BUTTON_MODE, T);
-        assertEquals(ControllerPacket.SPECIAL_BUTTON_FLAG, last().buttons);
-        up(KeyEvent.KEYCODE_BUTTON_MODE, T, T + 80);
-        assertEquals(0, last().buttons);
-    }
-
     @Test
     public void aPadWithARealGuideButtonSendsStartAndSelectAsThemselves() {
         down(KeyEvent.KEYCODE_BUTTON_MODE, T);
         up(KeyEvent.KEYCODE_BUTTON_MODE, T, T + 100);
+        // The tap's short Guide press ends by itself
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));
 
         down(KeyEvent.KEYCODE_BUTTON_SELECT, T + 200);
         down(KeyEvent.KEYCODE_BUTTON_START, T + 210);

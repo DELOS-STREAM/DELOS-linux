@@ -249,20 +249,6 @@
     </string-array>
 
 
-    <string-array name="keyboard_axi_names">
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-    </string-array>
-    <string-array name="keyboard_axi_values" translatable="false">
-        <item>OSC_Keyboard</item>
-        <item>OSC_Keyboard_2</item>
-        <item>OSC_Keyboard_3</item>
-        <item>OSC_Keyboard_4</item>
-        <item>OSC_Keyboard_5</item>
-    </string-array>
     <string-array name="mouse_mode_names">
         <item>@string/mouse_mode_multi_touch</item>
         <item>@string/mouse_mode_absolute_touch</item>
@@ -278,17 +264,6 @@
         <item>3</item>
         <item>4</item>
         <item>5</item>
-    </string-array>
-
-    <string-array name="onscreen_keyboard_align_modes">
-        <item>@string/align_left</item>
-        <item>@string/align_center</item>
-        <item>@string/align_right</item>
-    </string-array>
-    <string-array name="onscreen_keyboard_align_values" translatable="false">
-        <item>left</item>
-        <item>center</item>
-        <item>right</item>
     </string-array>
 
     <string-array name="geranos_layout_names">
@@ -330,5 +305,22 @@
     <string-array name="geranos_camera_values" translatable="false">
         <item>stick</item>
         <item>mouse</item>
+    </string-array>
+
+    <!-- This device's own vibration and gyroscope (PreferenceConfiguration.DEVICE_*) -->
+    <string-array name="device_vibration_names">
+        <item>@string/common_off</item>
+        <item>@string/device_vibration_fallback</item>
+        <item>@string/ps_settings_gyro_aim_always</item>
+    </string-array>
+    <string-array name="device_motion_names">
+        <item>@string/common_off</item>
+        <item>@string/device_motion_fallback</item>
+        <item>@string/ps_settings_gyro_aim_always</item>
+    </string-array>
+    <string-array name="device_use_values" translatable="false">
+        <item>off</item>
+        <item>fallback</item>
+        <item>always</item>
     </string-array>
 </resources>

@@ -23,11 +23,15 @@ internal class XboxGameFacts(private val records: GameMetadataStore) {
         return if (ID.matches(record.id)) MetadataSubject("xbox", record.id, { title }, { "games" }, timeOnly = true) { match(title, record, it) } else null
     }
 
-    /** The facts of the game with the full record [record], after asking the sources where that is due; [name], its English name, is then asked for off the main thread. */
-    suspend fun of(record: CloudDetails, name: () -> String): CloudFacts? = subject(record, name)?.let { facts(records.record(it), record) }
+    /** The facts of the game with the full record [record], after asking the sources where that is due; [name], its English name, is then asked for off the main thread. [early]: the ratings, once they are answered. */
+    suspend fun of(record: CloudDetails, early: (CloudFacts?) -> Unit = {}, name: () -> String): CloudFacts? =
+        subject(record, name)?.let { facts(records.record(it) { found -> early(facts(found, record)) }, record) }
 
     /** What the device has of them. */
     suspend fun kept(record: CloudDetails): CloudFacts? = subject(record) { "" }?.let { facts(records.kept(it), record) }
+
+    /** Whether the sources are being asked about it. */
+    fun busy(record: CloudDetails): Boolean = subject(record) { "" }?.let(records::busy) == true
 
     suspend fun forget() = records.forget()
 

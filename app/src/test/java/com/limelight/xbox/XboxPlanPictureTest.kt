@@ -1,8 +1,8 @@
 package com.limelight.xbox
 
 import com.limelight.R
-import com.limelight.shell.xbox.XboxSettingsTab
 import com.limelight.shell.xbox.planHelp
+import com.limelight.shell.xbox.xboxKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,7 +20,7 @@ class XboxPlanPictureTest {
         assertEquals(R.string.xbox_settings_resolution_plan, planHelp(of("XGPSTARTER")))
         assertEquals("nothing better to point at", R.string.xbox_settings_resolution_best_plan, planHelp(of("XGPULTIMATE")))
         assertEquals(R.string.xbox_settings_resolution_any_plan, planHelp(null))
-        fun note(best: XboxPlanPicture?) = XboxSettingsTab.kind(best).bitrate.run { note to noteValue }
+        fun note(best: XboxPlanPicture?) = xboxKind(best).bitrate.run { note to noteValue }
         assertEquals(R.string.xbox_settings_bitrate_plan to 12, note(of("XGPSTARTER")))
         assertEquals(R.string.xbox_settings_bitrate_note to 0, note(null))
     }
@@ -28,7 +28,7 @@ class XboxPlanPictureTest {
     @Test fun withoutTheCloudTheSettingsDoNotSpeakOfIt() {
         for (best in listOf(null, of("XGPSTARTER"), of("XGPULTIMATE"))) {
             assertNull(planHelp(best, cloud = false))
-            assertNull(XboxSettingsTab.kind(best, cloud = false).bitrate.note)
+            assertNull(xboxKind(best, cloud = false).bitrate.note)
         }
     }
 

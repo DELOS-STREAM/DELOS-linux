@@ -3,7 +3,6 @@ package com.limelight.shell
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.limelight.R
-import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.screens.PAD_BACK
@@ -15,7 +14,6 @@ import com.limelight.shell.screens.TutorialPlan
 import com.limelight.binding.video.GpuFit
 import com.limelight.shell.settings.GpuVerdict
 import com.limelight.shell.settings.StreamMenuSettings
-import com.limelight.shell.settings.rememberBackGameBarValue
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.Glyph
@@ -60,8 +58,8 @@ internal fun padKind(family: PadFamily, deck: Boolean, builtIn: Boolean): PadKin
     else -> PadKind.XBOX
 }
 
-/** This device as the tutorial and the hints see it ([TutorialDevice]), for the profile's settings [prefs] and the controller [family] in use. */
-internal fun tutorialDevice(context: com.limelight.shell.platform.Context, prefs: com.limelight.shell.platform.SharedPreferences, family: PadFamily): TutorialDevice {
+/** This device as the tutorial and the hints see it ([TutorialDevice]), for the controller [family] in use. */
+internal fun tutorialDevice(context: com.limelight.shell.platform.Context, family: PadFamily): TutorialDevice {
     val tv = isTvDevice(context)
     val deck = isSteamDeck(context)
     return TutorialDevice(
@@ -70,18 +68,15 @@ internal fun tutorialDevice(context: com.limelight.shell.platform.Context, prefs
         pad = padKind(family, deck, hasBuiltInPad(context)),
         // A system Back the player can press: a phone's gesture, a handheld's key (not a computer's, not a Deck's)
         deviceBack = !tv && com.limelight.shell.platform.SYSTEM_BACK && !deck,
-        windowsBack = prefs.getBoolean(com.limelight.preferences.PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING,
-            com.limelight.preferences.PreferenceConfiguration.DEFAULT_BACK_GAME_BAR),
     )
 }
 
-/** [tutorialDevice] in a composition: it follows the controller in use and the Windows Back preference. */
+/** [tutorialDevice] in a composition: it follows the controller in use. */
 @Composable
-internal fun rememberTutorialDevice(prefs: com.limelight.shell.platform.SharedPreferences): TutorialDevice {
+internal fun rememberTutorialDevice(): TutorialDevice {
     val context = LocalContext.current
-    val windowsBack = rememberBackGameBarValue(prefs).on
     val family = ControllerGlyphs.family
-    return remember(context, prefs, family, windowsBack) { tutorialDevice(context, prefs, family) }
+    return remember(context, family) { tutorialDevice(context, family) }
 }
 
 /** The text of [control]'s hint ([StreamControl.hint]) with its argument: the keyboard shortcut or a TV's buttons. */
@@ -171,21 +166,17 @@ internal fun tourHint(res: ShellText, step: StreamMenuTour.Step, index: Int, cou
 
 /**
  * Back in the game after the stream menu's tour (owner, 2026-12-22: the stream menu taught Guide while Guide did nothing in it): how the
- * input in hand sends Guide to the PC (Guide itself, DELOS-android#320; a handheld's Back too, a tap or, with the Windows Back preference
- * off, a hold; the Deck's L4; on a TV the line that a few TVs keep Guide, where a controller's Back sends it); null for any other input.
+ * input in hand sends Guide to the PC (Guide itself, DELOS-android#320; a handheld's Back too;
+ * the Deck's L4; on a TV the line that a few TVs keep Guide, where a controller's Back sends it); null for any other input.
  */
 internal fun guideHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
     if (input != TutorialInput.CONTROLLER) return null
     val (glyphs, text) = when (device.pad) {
         PadKind.DECK -> listOf(listOf(GUIDE)) to R.string.hint_guide_deck
-        PadKind.HANDHELD -> listOf(listOf(GUIDE), listOf(PAD_BACK)) to if (device.windowsBack) R.string.hint_guide_back else R.string.hint_guide_handheld
+        PadKind.HANDHELD -> listOf(listOf(GUIDE), listOf(PAD_BACK)) to R.string.hint_guide_back
         PadKind.PLAYSTATION, PadKind.OTHER, PadKind.XBOX -> listOf(listOf(GUIDE)) to R.string.hint_guide_pc
     }
-    val note = when {
-        device.pad == PadKind.HANDHELD -> R.string.hint_windows_back.takeIf { !device.windowsBack }
-        device.tv -> R.string.hint_guide_note_tv
-        else -> null
-    }
+    val note = if (device.tv && device.pad != PadKind.HANDHELD) R.string.hint_guide_note_tv else null
     // A handheld's Back is one of the ways it teaches: Back reaches the stream then and ends the hint (FirstUseHints.key)
     return HintContent(res.getString(R.string.hint_guide_title), rows = listOf(HintRow(res.getString(text), glyphs = glyphs)),
         note = note?.let(res::getString), card = true, backIsAction = device.pad == PadKind.HANDHELD)
@@ -238,6 +229,3 @@ internal fun playStationHint(res: ShellText, input: TutorialInput, device: Tutor
 /** The first XBOX stream: a handheld's Back is the XBOX button there; null where nothing has such a Back (a pad's own Guide needs no hint). */
 internal fun xboxHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? =
     if (input == TutorialInput.CONTROLLER && device.pad == PadKind.HANDHELD) HintContent(res.getString(R.string.hint_xbox_back), glyphs = listOf(listOf(PAD_BACK)), icon = Symbols.XBOX_MARK) else null
-
-/** The profile's settings, for the hints outside the shell (the stream window). */
-internal fun hintPrefs(context: com.limelight.shell.platform.Context) = ProfileStore.currentSettings(context)

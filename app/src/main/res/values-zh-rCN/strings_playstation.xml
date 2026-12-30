@@ -49,9 +49,7 @@
     <string name="ps_settings_model">%1$s 设置</string>
     <string name="ps_model_ps5_meta">HEVC 和 HDR</string>
     <string name="ps_model_ps4_meta">H.264，无 HDR</string>
-    <string name="ps_settings_note">这些设置适用于每次 PlayStation 串流。电脑的设置保持不变。</string>
-    <string name="ps_settings_tab_picture">画面</string>
-    <string name="ps_settings_tab_network">网络</string>
+    <string name="ps_settings_note">这些设置适用于每次 PlayStation 串流。全局设置在所有平台上相同。</string>
     <string name="ps_settings_keyframe_title">丢包后请求完整帧</string>
     <string name="ps_settings_keyframe_description">每当丢失一帧时，向主机请求一个完整的新帧。画面恢复更快，但会短暂增加数据量。</string>
     <string name="ps_menu_create">创建</string>
@@ -121,6 +119,9 @@
     <string name="ps_help_video_format_forceh265">HEVC在相同带宽下画质更好，HDR也必须使用它。本设备能流畅解码HEVC时的最佳选择。</string>
     <string name="ps_help_frame_pacing_fast_vsync">将画面呈现同步到串流帧率与屏幕刷新率中较低者。想要规律的时序又不想有“最流畅”的缓冲时可以试试。</string>
     <string name="ps_help_checkbox_sgsr">在此设备上用我们自己开发的超分 DELOS Pearl 放大较低分辨率的串流。我们亲自训练的小型神经网络 Nacre 会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。会占用 GPU。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
+    <string name="ps_help_checkbox_auto_orientation">根据你握持此设备的方式，以竖屏或横屏开始串流。</string>
+    <string name="ps_help_checkbox_gamepad_motion_sensors">使用已连接手柄的陀螺仪（如果有）：用于陀螺仪瞄准和读取动作的游戏。需要 Android 12 或更高版本。如果没有游戏使用动作，关闭可略微省电。</string>
+    <string name="ps_help_checkbox_gamepad_motion_other_pads">关闭：只有 PlayStation 手柄发送动作。开启：也使用其他手柄（如 XBOX 手柄或 Steam Deck）的陀螺仪。</string>
     <string name="ps_help_list_sgsr_supersampling_level">对于已适合屏幕的串流，在本设备上以更大的内部尺寸渲染后再缩小。这可以让边缘更精细，但会占用更多GPU时间和内存。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
     <string name="ps_help_list_sgsr_supersampling_level_1">将屏幕尺寸的串流按宽高各 1.33 倍渲染后再缩小：1080p 变为 2560x1440。想要更精细的细节且 GPU 开销低于 2 倍时选择。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>
     <string name="ps_help_list_sgsr_supersampling_level_2">将屏幕尺寸的串流按宽高各两倍渲染后再缩小：1080p 变为 3840x2160。GPU 时间和显存充足时选择，可获得更精细的细节。串流菜单中的更改会保存到这些设置中，适用于所有游戏。</string>

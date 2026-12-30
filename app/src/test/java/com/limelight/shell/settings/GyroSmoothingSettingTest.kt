@@ -27,8 +27,7 @@ class GyroSmoothingSettingTest {
     private lateinit var context: Context
     private lateinit var catalog: SettingsCatalog
     private val key = "seekbar_gyro_smoothing"
-    private val motionKeys = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads", "checkbox_gamepad_motion_fallback",
-        "checkbox_force_device_motion", key)
+    private val motionKeys = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads", "list_device_motion", key)
 
     @Before fun setUp() {
         context = ApplicationProvider.getApplicationContext()
@@ -52,10 +51,10 @@ class GyroSmoothingSettingTest {
         assertEquals(100, s.max)
         assertEquals("Gyro smoothing", s.label)
         assertEquals(SettingsTab.CONTROLS, s.tab)
-        assertEquals(spec("checkbox_force_device_motion").section, s.section)
+        assertEquals(spec("list_device_motion").section, s.section)
         val order = catalog.all.map { it.key }
         assertEquals(motionKeys, order.filter { it in motionKeys })
-        assertEquals(order.indexOf("checkbox_force_device_motion") + 1, order.indexOf(key))
+        assertEquals(order.indexOf("list_device_motion") + 1, order.indexOf(key))
     }
 
     @Test fun theStoredValueIsReadAndClampedAndDefaultsToOff() {
@@ -85,26 +84,25 @@ class GyroSmoothingSettingTest {
         assertFalse(key in SettingsCapabilities.motionHiddenKeys(30, hasDeviceSensors = true))
         assertFalse(key in SettingsCapabilities.motionHiddenKeys(33, hasDeviceSensors = false))
         assertEquals(motionKeys.toSet(), SettingsCapabilities.motionHiddenKeys(30, hasDeviceSensors = false))
-        assertTrue("checkbox_gamepad_motion_fallback" !in SettingsCapabilities.motionHiddenKeys(33, hasDeviceSensors = true))
+        assertTrue("list_device_motion" !in SettingsCapabilities.motionHiddenKeys(33, hasDeviceSensors = true))
     }
 
     @Test fun theRowIsDisabledWhileNoMotionSourceIsOn() {
         assertTrue(gyroSourceEnabled(33, emptyMap<String, Any>()))
         assertFalse(gyroSourceEnabled(33, mapOf("checkbox_gamepad_motion_sensors" to false)))
-        assertTrue(gyroSourceEnabled(33, mapOf("checkbox_gamepad_motion_sensors" to false, "checkbox_gamepad_motion_fallback" to true)))
+        assertTrue(gyroSourceEnabled(33, mapOf("checkbox_gamepad_motion_sensors" to false, "list_device_motion" to "fallback")))
         assertFalse(gyroSourceEnabled(30, mapOf("checkbox_gamepad_motion_sensors" to true)))
-        assertTrue(gyroSourceEnabled(30, mapOf("checkbox_gamepad_motion_fallback" to true)))
+        assertTrue(gyroSourceEnabled(30, mapOf("list_device_motion" to "fallback")))
         assertFalse(gyroSourceEnabled(31, emptyMap<String, Any>()))
     }
 
     @Test fun theMotionRowsHaveTheirUnderstandableNamesAndTheOldNamesStillFindThem() {
         assertEquals("External gamepad gyroscope", spec("checkbox_gamepad_motion_sensors").label)
-        assertEquals("Built-in device gyroscope", spec("checkbox_gamepad_motion_fallback").label)
-        assertEquals("Prefer built-in gyroscope", spec("checkbox_force_device_motion").label)
+        assertEquals("Device gyroscope", spec("list_device_motion").label)
         assertTrue("checkbox_gamepad_motion_sensors" in search("allow use of gamepad motion sensors"))
-        assertTrue("checkbox_gamepad_motion_fallback" in search("emulate gamepad motion"))
-        assertTrue("checkbox_force_device_motion" in search("always use device's motion sensors"))
-        assertTrue(listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", key)
+        assertTrue("list_device_motion" in search("emulate gamepad motion"))
+        assertTrue("list_device_motion" in search("always use device's motion sensors"))
+        assertTrue(listOf("checkbox_gamepad_motion_sensors", "list_device_motion", key)
             .all { it in search("motion sensors") })
         assertTrue(key in search("gyro smoothing"))
     }

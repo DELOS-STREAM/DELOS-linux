@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.binding.input.geranos.GeranosControls
 import com.limelight.binding.input.geranos.GeranosSettings
-import com.limelight.binding.input.keyboard.KeyBoardController
 import com.limelight.shadows.ShadowMoonBridge
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.Appearance
@@ -41,20 +40,17 @@ class OscStyleTest {
         return bitmap.getPixel(30, 30)
     }
 
-    private val controls = mapOf<String, (PlatformSide) -> Unit>(
-        "DELOS Geranos" to { side -> GeranosControls(null, frame, context, GeranosSettings(), false, side, 60, null) },
-        "the keys" to { side -> KeyBoardController(null, frame, context, side) },
-    )
+    private fun create(side: PlatformSide) { GeranosControls(null, frame, context, GeranosSettings(), false, side, 60, null) }
 
     @Test
     fun pressedControlsWearTheStreamsPlatform() {
         val palette = delosColors(Appearance(dark = true, palette = Palette.IRIS), null).accent.toArgb()
         val expected = PlatformSide.entries.associateWith { if (it == PlatformSide.PC) palette else it.colors(Appearance(dark = true), null).accent.toArgb() }
         assertEquals("every platform has its own", PlatformSide.entries.size, expected.values.toSet().size)
-        for ((name, create) in controls) for (before in PlatformSide.entries) for (side in PlatformSide.entries) {
+        for (before in PlatformSide.entries) for (side in PlatformSide.entries) {
             create(before)
             create(side)
-            assertEquals("$name, $side after $before", expected.getValue(side), pressed())
+            assertEquals("$side after $before", expected.getValue(side), pressed())
         }
     }
 }

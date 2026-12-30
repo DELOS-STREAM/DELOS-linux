@@ -147,8 +147,6 @@ class ShellDeviceActions internal constructor(
 
     override fun testLink(pc: Pc, startKbps: Int) {
         if (shell.portal != null) return
-        // The portal holds the focus; the row that started the test gets it back afterwards
-        val returnTo = tracker.requester
         portalJob = scope.launch {
             val id = ++portals
             val context = linkTester.context
@@ -183,10 +181,6 @@ class ShellDeviceActions internal constructor(
             } finally {
                 shell.portal = null
                 shell.portalBurst = false
-                returnTo?.let {
-                    feedback.silenceNextFocus()
-                    runCatching { it.requestFocus() }
-                }
             }
         }
     }

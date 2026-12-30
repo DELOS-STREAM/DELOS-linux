@@ -52,6 +52,7 @@ internal object CompanionPreview {
 
     fun from(intent: Intent): (@Composable () -> Unit)? {
         if (intent.getStringExtra("preview_screen") != "companion") return null
+        PreviewFixtures.film = intent.getBooleanExtra("preview_film", false)
         val state = intent.getStringExtra("preview_state") ?: "shell"
         val sheet = intent.getStringExtra("preview_sheet")
         return {
@@ -66,7 +67,10 @@ internal object CompanionPreview {
      * The state a real companion window shows instead of the owner's, for testing on a real second display with the shell on the main
      * one: `--es companion_fake <state>` on the launch of `ShellActivity` (the states of `preview_state`; null without the extra).
      */
-    fun fakeState(intent: Intent): CompanionState? = intent.getStringExtra("companion_fake")?.let { companionState(it) }
+    fun fakeState(intent: Intent): CompanionState? = intent.getStringExtra("companion_fake")?.let {
+        PreviewFixtures.film = intent.getBooleanExtra("preview_film", false)
+        companionState(it)
+    }
 
     /**
      * The shell of the screen preview that is running (`preview_screen settings` and the others run the real [Shell][com.limelight.shell.Shell]
@@ -87,7 +91,9 @@ internal object CompanionPreview {
         genres = genres, completionSeconds = 19 * 3600L, hdr = NativeHdr.HDR, playtime = Playtime(14 * 3_600_000L, System.currentTimeMillis() - 86_400_000L),
         onAction = { android.util.Log.i("CompanionPreview", "button $it") },
         pcName = "GAMING-PC",
-    )
+    ).let {
+        if (!PreviewFixtures.film) it else it.copy(name = "Emberwake Saga", year = 2026, studio = "Lumen Works", summary = PreviewFixtures.FILM_SUMMARY, genres = listOf("Adventure", "Fantasy"), completionSeconds = 42 * 3600L)
+    }
 
     /** The prototype's worst case: a six-sentence help. */
     private const val WORST_HELP = "Requests a larger picture from the host. More pixels need more network bandwidth. A higher resolution can preserve fine detail. " +

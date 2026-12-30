@@ -1,9 +1,15 @@
 package com.limelight.shell.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +21,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,32 +35,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import com.limelight.shell.platform.LocalContext
+import androidx.compose.ui.unit.em
 import com.limelight.R
 import com.limelight.shell.data.Pc
 import com.limelight.shell.data.Playtime
+import com.limelight.shell.data.PlaytimeFormat
 import com.limelight.shell.data.PlaytimeStore
 import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.ShellText
+import com.limelight.shell.platform.stringResource
 import com.limelight.shell.ui.Figtree
-import com.limelight.shell.ui.rememberEffectLoop
-import com.limelight.shell.ui.dotGlow
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.SIDE_MENU_PADDING
+import com.limelight.shell.ui.SideMenuStyle
 import com.limelight.shell.ui.Unbounded
+import com.limelight.shell.ui.dotGlow
 import com.limelight.shell.ui.px
-import com.limelight.shell.ui.sideMenuWidth
+import com.limelight.shell.ui.rememberEffectLoop
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
+import com.limelight.shell.xbox.ScoreMark
 
 /** The live state of the PC whose library is open, as the side menu's header shows it: a dot and a word ([label]). */
 enum class SidePcState(val label: Int) {
@@ -86,58 +100,109 @@ fun rememberProfilePlaytime(profiles: ProfileStore): Playtime {
     return remember(store, current, changes, resumes) { store.total(ProfileStore.currentId(context)) }
 }
 
-/**
- * The width the header's stat card needs for its texts on one line at their full size, stage pixels from the card's outer edges (its
- * margin included): the side menu widens to it (`ui/Layers.kt · sideMenuWidth`) instead of shrinking or cutting the streaming time.
- */
+/** The card's first reading: its amount, each number strong with its quieter unit after it, over a small [caption]. */
+@Immutable
+internal data class SideLead(val caption: String, val amount: List<PlaytimeFormat.Parts>)
+
+/** The card's second reading: a short text over its [caption]; with [score] the Gamerscore's mark stands before it. */
+@Immutable
+internal data class SideAside(val caption: String, val text: String, val score: Boolean = false)
+
+/** What the header's card says: two readings beside each other, one alone, or no card at all. */
+@Immutable
+internal data class SideStats(val lead: SideLead?, val aside: SideAside?)
+
+/** The profile's whole streaming time and its last stream: the card of the PC and PlayStation sides. */
 @Composable
-fun sideMenuHeaderNeed(playtime: Playtime): Float {
+internal fun playtimeStats(playtime: Playtime): SideStats {
     val texts = rememberPlaytimeTexts(playtime, rememberResumes())
+    val time = stringResource(R.string.playtime_eyebrow_time)
+    val last = stringResource(R.string.playtime_eyebrow_last)
+    return remember(texts, time, last) { SideStats(SideLead(time, listOf(texts.full)), SideAside(last, texts.last)) }
+}
+
+/** Between a number and its unit, between two amounts of one reading, and the Gamerscore's mark: stage pixels. */
+private const val UNIT_GAP = 8f
+private const val AMOUNT_GAP = 12f
+private const val SCORE_MARK = 26f
+private const val MARK_GAP = 10f
+
+/** The card (owner, 2026-12-30, prototype `build/statistiky-1`, 1): its margin and air, between the two readings, and between a value and its caption. */
+private const val CARD_MARGIN = 12f
+private const val CARD_SIDE = 28f
+private const val CARD_AIR = 22f
+private const val READINGS_GAP = 28f
+private const val CAPTION_GAP = 5f
+private const val VALUE = 28f
+private const val CAPTION = 22f
+
+@Composable
+private fun numberStyle(quiet: Boolean = false) = LocalDelosColors.current.let {
+    TextStyle(color = if (quiet) it.text2 else it.text, fontFamily = Figtree, fontWeight = if (quiet) FontWeight.Medium else FontWeight.SemiBold, fontSize = VALUE.tpx, lineHeight = 1.15.em, fontFeatureSettings = "tnum")
+}
+
+@Composable
+private fun captionStyle() = TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontSize = CAPTION.tpx, lineHeight = 1.2.em)
+
+/** How wide the two readings are on one line each at their full size, stage pixels; 0 for one that is not there. */
+@Composable
+private fun readingWidths(stats: SideStats): Pair<Float, Float> {
     val measurer = rememberTextMeasurer()
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
-    val colors = LocalDelosColors.current
-    val eyebrow = eyebrowStyle(colors.text3, shadow = null)
-    val number = valueStyle(colors.text, 31, FontWeight.Bold, shadow = null)
-    val unit = valueStyle(colors.text2, 21, FontWeight.SemiBold, shadow = null)
-    val last = valueStyle(colors.text2, 24, FontWeight.SemiBold, shadow = null)
+    val number = numberStyle()
+    val unit = numberStyle(quiet = true)
+    val caption = captionStyle()
+    // One more for the rounding of the measured widths
     fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width / k
-    val time = maxOf(w(texts.eyebrowTime, eyebrow) + eyebrowTrail(), w(texts.full.number, number) + 8f + w(texts.full.unit, unit))
-    val lastWidth = maxOf(w(texts.eyebrowLast, eyebrow) + eyebrowTrail(), w(texts.last, last))
-    // margin 12 + padding 24 on each side, the two gaps of 28 around the 2 px divider; +1 for rounding of the measured widths
-    return 2 * (12f + 24f) + time + 28f + 2f + 28f + lastWidth + 1f
+    val lead = stats.lead?.let { s ->
+        maxOf(w(s.caption, caption), s.amount.map { w(it.number, number) + UNIT_GAP + w(it.unit, unit) }.sum() + AMOUNT_GAP * (s.amount.size - 1)) + 1f
+    } ?: 0f
+    val aside = stats.aside?.let { s -> maxOf(w(s.caption, caption), w(s.text, number) + if (s.score) stage.textPx(SCORE_MARK) + MARK_GAP else 0f) + 1f } ?: 0f
+    return lead to aside
 }
 
 /**
- * The size of the card's two eyebrows, stage pixels, on a stage whose panel stops growing [over] stage pixels before their texts fit
- * ([sideMenuWidth]; Thor's lower screen, the Pocket Micro): what is left of the smallest text [size] at which they are [width] wide together,
- * never under their design size. Null: they fit.
- */
-internal fun sideMenuEyebrow(size: Float, width: Float, over: Float): Float? =
-    if (over <= 0f) null else maxOf(EYEBROW_SIZE, size * (1f - over / width))
-
-/** The PC in the side menu's header: its name and live state. */
-data class SidePc(val name: String, val state: SidePcState)
-
-/**
- * The side menu's header (prototype A, "Status card", `.a-head` / `.a-card`): the profile's [avatar] and [name], under the name the PC with
- * its live dot and state (or "Not connected"), then a card in the stat-block language of the home screen with the profile's whole
- * streaming time ([playtime]) and its last stream, and the rule above the rows.
+ * The width the header's stat card needs for its readings beside each other at their full size, stage pixels from the card's outer edges (its
+ * margin included): the side menu widens to it (`ui/SideMenuStyle.kt · sideMenuWidth`) instead of shrinking or cutting a reading. 0 without a card.
  */
 @Composable
-fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: SidePc?, playtime: Playtime) {
+internal fun sideMenuHeaderNeed(stats: SideStats): Float {
+    val (lead, aside) = readingWidths(stats)
+    if (lead == 0f && aside == 0f) return 0f
+    return 2 * (CARD_MARGIN + CARD_SIDE) + lead + (if (lead > 0f && aside > 0f) READINGS_GAP else 0f) + aside
+}
+
+/**
+ * How wide the first reading's column is in a card with [room] for both: half of it, as wide as its text where that is more, and never so wide
+ * that the second one would not fit. Null: they do not fit beside each other and stand one under the other.
+ */
+internal fun sideLeadColumn(room: Float, lead: Float, aside: Float): Float? {
+    val free = room - READINGS_GAP
+    return if (lead + aside > free) null else maxOf(lead, minOf(free / 2f, free - aside))
+}
+
+/** The line under the header's name: [text], with a [state] its live dot before it, and what the dot means after it where [text] does not say it. */
+data class SideLine(val text: String, val state: SidePcState? = null, val label: String? = null)
+
+/** The open [pc]'s line: its name and live state, or that none is connected. */
+internal fun pcLine(res: ShellText, pc: Pc?, connecting: Boolean): SideLine {
+    val state = SidePcState.of(pc ?: return SideLine(res.getString(R.string.shell_side_not_connected)), connecting)
+    return SideLine(pc.name, state, res.getString(state.label))
+}
+
+/**
+ * The side menu's header on every side (prototype A, "Status card", `.a-head` / `.a-card`; the XBOX side too, owner, 2026-12-30): the
+ * [avatar] and [name], under the name a [line] with its live dot, then a card in the stat-block language of the home screen with the two
+ * readings of [stats], and the rule above the rows. A reading that comes while the menu is open opens its room; one that is there stands.
+ */
+@Composable
+internal fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, line: SideLine, stats: SideStats) {
     val colors = LocalDelosColors.current
-    val res = textResources()
-    val texts = rememberPlaytimeTexts(playtime, rememberResumes())
-    val stage = LocalStage.current
-    val measurer = rememberTextMeasurer()
-    val eyebrowStyle = eyebrowStyle(colors.text3, shadow = null)
-    val eyebrowsWidth = (measurer.measure(texts.eyebrowTime, eyebrowStyle).size.width + measurer.measure(texts.eyebrowLast, eyebrowStyle).size.width) /
-        (stage.dpPerPx * LocalDensity.current.density)
-    val need = sideMenuHeaderNeed(playtime)
-    val eyebrow = sideMenuEyebrow(stage.textPx(EYEBROW_SIZE), eyebrowsWidth, need - (sideMenuWidth(need, stage.stageWidth, 0f) - 2 * SIDE_MENU_PADDING))
-    val pcText = pc?.let { "${it.name} · ${res.getString(it.state.label)}" } ?: res.getString(R.string.shell_side_not_connected)
-    val spoken = "$name, $pcText, ${texts.eyebrowTime} ${texts.full.number} ${texts.full.unit}, ${texts.eyebrowLast} ${texts.last}"
+    val lead = stats.lead
+    val aside = stats.aside
+    val spoken = listOfNotNull(name, listOfNotNull(line.text, line.label).joinToString(" · "), // l10n-ignore: the status lines' separator
+        lead?.let { (listOf(it.caption) + it.amount.flatMap { a -> listOf(a.number, a.unit) }).joinToString(" ") }, aside?.let { "${it.caption} ${it.text}" }).joinToString()
     Column(Modifier.staggerEntrance().fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
         Row(
             Modifier.padding(horizontal = 12.px),
@@ -150,58 +215,91 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
                     name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                PcLine(pc)
+                StatusLine(line)
             }
         }
-        Row(
-            Modifier
-                .padding(start = 12.px, end = 12.px, top = 22.px, bottom = 24.px)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.px))
-                .background(colors.surface)
-                .border(1.px, colors.line, RoundedCornerShape(24.px))
-                .padding(horizontal = 24.px, vertical = 18.px),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(28.px),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
-                Eyebrow(texts.eyebrowTime, colors.accentText, shadow = null, size = eyebrow)
-                Row(Modifier.height(StatLines.value.px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
-                    BasicText(texts.full.number, Modifier.alignByBaseline(), style = valueStyle(colors.text, 31, FontWeight.Bold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
-                    BasicText(texts.full.unit, Modifier.alignByBaseline(), style = valueStyle(colors.text2, 21, FontWeight.SemiBold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
-                }
-            }
-            StatDivider()
-            Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
-                Eyebrow(texts.eyebrowLast, colors.text3, shadow = null, size = eyebrow)
-                Box(Modifier.height(StatLines.value.px), contentAlignment = Alignment.CenterStart) {
-                    BasicText(
-                        texts.last, style = valueStyle(colors.text2, 24, FontWeight.SemiBold, shadow = null),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        val still = LocalReducedMotion.current
+        AnimatedVisibility(
+            lead != null || aside != null,
+            enter = if (still) EnterTransition.None else fadeIn(tween(Motion.FADE, easing = Motion.Ease)) + expandVertically(tween(Motion.FADE, easing = Motion.Ease)),
+            exit = ExitTransition.None,
+        ) { StatCard(stats, still) }
+        Box(Modifier.height(28.px))
         Box(Modifier.fillMaxWidth().height(1.px).background(colors.line))
         Box(Modifier.height(14.px))
     }
 }
 
-/** The PC's dot, name and state, or "Not connected" (`.a-pc`): 21 px, the name in the second text color, the state in the third. */
+/** The card with the readings of [stats]; one that comes later opens its room beside the other, at once with [still]. */
 @Composable
-private fun PcLine(pc: SidePc?) {
+private fun StatCard(stats: SideStats, still: Boolean) {
     val colors = LocalDelosColors.current
-    val res = textResources()
+    val stage = LocalStage.current
+    val (lead, aside) = readingWidths(stats)
+    val room = SideMenuStyle.frame(stage, sideMenuHeaderNeed(stats)).width - 2 * (SIDE_MENU_PADDING + CARD_MARGIN + CARD_SIDE)
+    val both = stats.lead != null && stats.aside != null
+    val column = if (both) sideLeadColumn(room, lead, aside) else null
+    val enter = if (still) EnterTransition.None else fadeIn(tween(Motion.FADE, easing = Motion.Ease)) + expandHorizontally(tween(Motion.FADE, easing = Motion.Ease))
+    val card = Modifier
+        .padding(start = CARD_MARGIN.px, end = CARD_MARGIN.px, top = 24.px)
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(24.px))
+        .background(colors.surface)
+        .border(1.px, colors.line, RoundedCornerShape(24.px))
+        .padding(horizontal = CARD_SIDE.px, vertical = CARD_AIR.px)
+    val first: @Composable () -> Unit = {
+        AnimatedVisibility(stats.lead != null, enter = enter, exit = ExitTransition.None) { stats.lead?.let { LeadReading(it, if (column == null) Modifier else Modifier.width((column + READINGS_GAP).px)) } }
+    }
+    val second: @Composable () -> Unit = {
+        AnimatedVisibility(stats.aside != null, enter = enter, exit = ExitTransition.None) { stats.aside?.let { AsideReading(it) } }
+    }
+    if (both && column == null) Column(card, verticalArrangement = Arrangement.spacedBy(16.px)) { first(); second() }
+    else Row(card) { first(); second() }
+}
+
+@Composable
+private fun LeadReading(lead: SideLead, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(CAPTION_GAP.px)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AMOUNT_GAP.px)) {
+            lead.amount.forEach { amount ->
+                Row(horizontalArrangement = Arrangement.spacedBy(UNIT_GAP.px)) {
+                    BasicText(amount.number, style = numberStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+                    BasicText(amount.unit, style = numberStyle(quiet = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+                }
+            }
+        }
+        BasicText(lead.caption, style = captionStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun AsideReading(aside: SideAside) {
+    Column(verticalArrangement = Arrangement.spacedBy(CAPTION_GAP.px)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MARK_GAP.px)) {
+            if (aside.score) ScoreMark(SCORE_MARK)
+            BasicText(aside.text, style = numberStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BasicText(aside.caption, style = captionStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The dot and the texts of [line] (`.a-pc`): 21 px, the text in the second text color, its label in the third, as a line without a dot is. */
+@Composable
+private fun StatusLine(line: SideLine) {
+    val colors = LocalDelosColors.current
     val style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
-    if (pc == null) {
-        BasicText(res.getString(R.string.shell_side_not_connected), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val state = line.state
+    if (state == null) {
+        BasicText(line.text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
-        SidePcDot(pc.state)
-        BasicText(pc.name, Modifier.weight(1f, fill = false), style = style.copy(color = colors.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText("·", style = style, maxLines = 1) // l10n-ignore
-        BasicText(res.getString(pc.state.label), style = style, maxLines = 1, softWrap = false)
+        SidePcDot(state)
+        BasicText(line.text, Modifier.weight(1f, fill = false), style = style.copy(color = colors.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (line.label != null) {
+            BasicText("·", style = style, maxLines = 1) // l10n-ignore
+            BasicText(line.label, style = style, maxLines = 1, softWrap = false)
+        }
     }
 }
 

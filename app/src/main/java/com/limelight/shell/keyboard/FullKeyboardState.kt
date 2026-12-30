@@ -68,7 +68,8 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
     var input by mutableStateOf(InputMode.TOUCH)
         private set
 
-    var prefs by mutableStateOf(KeyboardPrefs())
+    /** `seekbar_keyboard_axi_opacity`, percent. */
+    var opacityPercent by mutableIntStateOf(90)
 
     /** The key the controller focus is on, null before the first controller input. */
     var focus by mutableStateOf<KeyPos?>(null)
@@ -466,11 +467,6 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
     private fun hasController(): Boolean = InputDevice.getDeviceIds().any { id ->
         val device = InputDevice.getDevice(id)
         device != null && !device.isVirtual && (device.sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-    }
-
-    /** Applies the size settings (Java side of [KeyboardPrefs]). */
-    fun setPrefs(autoFitDisabled: Boolean, heightDp: Int, widthDp: Int, alignMode: String?, opacityPercent: Int) {
-        prefs = KeyboardPrefs(autoFitDisabled, heightDp, widthDp, KeyboardAlign.parse(alignMode), opacityPercent.coerceIn(0, 100))
     }
 
     private companion object {

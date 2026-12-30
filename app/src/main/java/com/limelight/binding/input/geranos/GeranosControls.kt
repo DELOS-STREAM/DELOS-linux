@@ -63,6 +63,12 @@ class GeranosControls(
      */
     fun makeRoom(top: Float, least: Float, glide: Boolean) = view.makeRoom(top, least, glide)
 
+    /**
+     * Whether the first finger, at ([x], [y]) in the window, begins the stream menu's swipe; the lowest [dead] px of the edge are the system's. It is
+     * then no finger of these controls: it moves neither the stick nor the camera. Null while they are hidden.
+     */
+    fun beginsMenuSwipe(x: Float, y: Float, dead: Float): Boolean? = view.beginsMenuSwipe(x, y, dead)
+
     init { OscStyle.refresh(context, side) }
 
     private fun here(settings: GeranosSettings) = if (playStation) settings.copy(camera = GeranosCamera.STICK, touchpad = true) else settings
@@ -75,21 +81,27 @@ class GeranosControls(
         view.layOut()
     }
 
-    /** Whether the player wants them visible, unaffected by a temporary hide. */
+    /** Whether they are to be visible, unaffected by a temporary hide. */
     val isShown get() = wanted
 
-    fun show() {
-        wanted = true
+    /** Takes their place in the frame, among what lies on the stream already, before they show. */
+    fun attach() {
         if (view.parent == null) frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        view.visibility = View.VISIBLE
-        view.findPlaces()
     }
 
-    /** Hides them; a [temporary] hide (Picture-in-Picture) keeps [isShown]. */
-    fun hide(temporary: Boolean) {
+    /** Shows them; [animated]: they grow out of their places, as a button of the drawer does. */
+    @JvmOverloads
+    fun show(animated: Boolean = false) {
+        wanted = true
+        attach()
+        view.enter(animated)
+    }
+
+    /** Hides them, everything held let go first; a [temporary] hide (Picture-in-Picture) keeps [isShown]. [animated]: the way of [show] back. */
+    @JvmOverloads
+    fun hide(temporary: Boolean, animated: Boolean = false) {
         view.release()
-        view.visibility = View.GONE
-        view.findPlaces()
+        view.leave(animated)
         if (!temporary) wanted = false
     }
 
@@ -115,6 +127,10 @@ class GeranosControls(
         /** How visible each control is, 0 to 1: a hidden button grows out of its place. */
         private var visible = FloatArray(0)
 
+        /** They are there or on their way in; how far, 0 to 1, for all of them. On their way out they take no finger and no room. */
+        private var up = false
+        private var entered = 0f
+
         /** What [makeRoom] was asked for. */
         private var topRoom = 0f
         private var leastRoom = 0f
@@ -130,6 +146,10 @@ class GeranosControls(
         private val sent = PadState()
         private val state = PadState()
         private var resend = 0
+
+        /** The next first finger is the stream menu's ([beginsMenuSwipe]). */
+        private var menus = false
+        private val place = IntArray(2)
 
         /** The finger the console knows on its touchpad. */
         private var padSent = false
@@ -148,6 +168,7 @@ class GeranosControls(
         }
 
         init {
+            visibility = GONE
             isHapticFeedbackEnabled = true
             contentDescription = "DELOS Geranos" // l10n-ignore: product name
             ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets -> layOut(); insets }
@@ -168,7 +189,24 @@ class GeranosControls(
             touch = next
             visible = FloatArray(layout.controls.size) { if (next.shown(layout.controls[it])) 1f else 0f }
             findPlaces(anew = true)
-            invalidate()
+            if (entered != entry) wake() else invalidate()
+        }
+
+        private val entry get() = if (up) 1f else 0f
+
+        fun enter(animated: Boolean) {
+            up = true
+            if (!animated) entered = 1f
+            visibility = VISIBLE
+            findPlaces()
+            wake()
+        }
+
+        fun leave(animated: Boolean) {
+            up = false
+            if (!animated || touch == null) entered = 0f
+            if (entered == 0f) visibility = GONE else wake()
+            findPlaces()
         }
 
         fun makeRoom(top: Float, least: Float, glide: Boolean) {
@@ -182,7 +220,7 @@ class GeranosControls(
             touch.moveTo(next)
             if (places(next).contentEquals(drawn)) return
             from = drawn
-            glided = if (glide && visibility == VISIBLE) 0f else 1f
+            glided = if (glide && up) 0f else 1f
             findPlaces(anew = true)
             wake()
         }
@@ -205,7 +243,7 @@ class GeranosControls(
             val touch = touch ?: return
             val controls = touch.layout.controls
             var now = 0
-            if (visibility == VISIBLE) for (i in controls.indices) if (touch.shown(controls[i])) now = now or (1 shl i)
+            if (up) for (i in controls.indices) if (touch.shown(controls[i])) now = now or (1 shl i)
             if (now == placed && !anew) return
             placed = now
             if (now == 0) return watcher.changed(emptyList())
@@ -226,7 +264,7 @@ class GeranosControls(
 
         /** The controls' room, the drawer's included: it opens without anything else moving. */
         fun addBounds(out: MutableList<RectF>) {
-            val touch = touch?.takeIf { visibility == VISIBLE } ?: return
+            val touch = touch?.takeIf { up } ?: return
             val layout = touch.layout
             val stick = GeranosLayout.STICK * layout.scale
             for (control in layout.controls) out += box(control.x, control.y, control.radius)
@@ -255,10 +293,12 @@ class GeranosControls(
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            val touch = touch ?: return false
+            val touch = touch?.takeIf { up } ?: return false
             val now = event.eventTime
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> event.actionIndex.let { touch.down(event.getPointerId(it), mmX(event.getX(it)), mmY(event.getY(it)), now) }
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> event.actionIndex.let {
+                    if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || !menus) touch.down(event.getPointerId(it), mmX(event.getX(it)), mmY(event.getY(it)), now)
+                }
                 MotionEvent.ACTION_MOVE -> {
                     for (h in 0 until event.historySize) for (p in 0 until event.pointerCount)
                         touch.move(event.getPointerId(p), mmX(event.getHistoricalX(p, h)), mmY(event.getHistoricalY(p, h)), event.getHistoricalEventTime(h))
@@ -273,6 +313,13 @@ class GeranosControls(
             findPlaces()
             wake()
             return true
+        }
+
+        fun beginsMenuSwipe(x: Float, y: Float, dead: Float): Boolean? {
+            val touch = touch?.takeIf { up } ?: return null
+            getLocationInWindow(place)
+            menus = touch.layout.beginsMenuSwipe(mmX(x - place[0]), mmY(y - place[1]), dead / pxPerMm, touch::shown)
+            return menus
         }
 
         private fun mmX(x: Float) = (x - insetLeft) / pxPerMm
@@ -296,6 +343,12 @@ class GeranosControls(
             findPlaces()
             var moving = glided < 1f
             if (moving) glided = (glided + seconds * 1000 / Motion.FADE).coerceAtMost(1f)
+            if (entered != entry) {
+                moving = true
+                entered += (entry - entered) * (seconds * REVEAL).coerceAtMost(1f)
+                if (abs(entry - entered) < .01f) entered = entry
+                if (entered == 0f) visibility = GONE
+            }
             touch.layout.controls.forEachIndexed { i, control ->
                 val goal = if (touch.shown(control)) 1f else 0f
                 if (visible[i] != goal) {
@@ -374,7 +427,7 @@ class GeranosControls(
             canvas.save()
             canvas.translate(insetLeft.toFloat(), 0f)
             touch.layout.controls.forEachIndexed { i, control ->
-                val shown = visible[i]
+                val shown = visible[i] * entered
                 if (shown <= 0f) return@forEachIndexed
                 val on = touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open) || (control.button == GeranosButton.TOUCHPAD && touch.padHeld)
                 val x = onTheWay(i * 3, control.x) * pxPerMm
@@ -400,13 +453,13 @@ class GeranosControls(
 
         /** [at]: the stick's place among [places]; a held one is where the thumb has it. */
         private fun stick(canvas: Canvas, stick: GeranosStick, at: Int) {
-            val radius = onTheWay(at + 2, GeranosLayout.STICK * (touch?.layout?.scale ?: 1f)) * pxPerMm
+            val radius = onTheWay(at + 2, GeranosLayout.STICK * (touch?.layout?.scale ?: 1f)) * pxPerMm * (.7f + .3f * entered)
             val reach = hypot(stick.x, stick.y)
             val k = if (reach > 1f) 1f / reach else 1f
             val cx = (if (stick.held) stick.baseX else onTheWay(at, stick.baseX)) * pxPerMm
             val cy = (if (stick.held) stick.baseY else onTheWay(at + 1, stick.baseY)) * pxPerMm
             OscStyle.drawStick(canvas, cx, cy, radius, cx + stick.x * k * GeranosStick.TRAVEL * pxPerMm, cy + stick.y * k * GeranosStick.TRAVEL * pxPerMm,
-                radius / 2, stick.held, opacity, density)
+                radius / 2, stick.held, opacity * entered, density)
         }
 
         /** What a button says; null for the cross, which gets an arrow. */
@@ -431,6 +484,15 @@ class GeranosControls(
     }
 
     companion object {
+        /** [GeranosLayout.base] of the device's own screen, for sizes stored before it counted ([GeranosMigration]). */
+        @JvmStatic
+        @Suppress("DEPRECATION")
+        fun base(context: Context): Float {
+            val display = context.getSystemService(android.view.WindowManager::class.java)?.defaultDisplay ?: return 1f
+            val real = android.util.DisplayMetrics().also(display::getRealMetrics)
+            return GeranosLayout.base(minOf(real.widthPixels, real.heightPixels) / real.density * (panelMmPerDp(context) ?: (25.4f / 160f)))
+        }
+
         private const val RESENDS = 3
 
         /** Away from the fingers of a pad's own touchpad, of the stream (both from 0) and of the companion screen (from 0x70). */

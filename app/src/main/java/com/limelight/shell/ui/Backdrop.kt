@@ -122,8 +122,8 @@ fun Backdrop(appearance: Appearance, colors: DelosColors, hero: GameArt?, modifi
             // the full-screen layer (and its extra render pass on every frame, in every glass pill that blurs the background too)
             val fade = remember(colors.bg) {
                 Brush.composite(
-                    Brush.verticalGradient(0f to Color.Transparent, .42f to Color.Transparent, 1f to colors.bg),
-                    Brush.horizontalGradient(0f to colors.bg, .38f to colors.bg.copy(alpha = 0f)),
+                    Brush.verticalGradient(0f to Color.Transparent, HeroShade.BOTTOM to Color.Transparent, 1f to colors.bg),
+                    Brush.horizontalGradient(0f to colors.bg, HeroShade.LEFT to colors.bg.copy(alpha = 0f)),
                     BlendMode.SrcOver,
                 )
             }
@@ -131,8 +131,8 @@ fun Backdrop(appearance: Appearance, colors: DelosColors, hero: GameArt?, modifi
             // about 40 ms a frame (measured on the TCL TV; docs/gui/PERFORMANCE.md)
             // (kept, as the two below: a modifier made anew bakes its bitmap again, on the CPU, at every move)
             Box(Modifier.fillMaxSize().then(remember(tv, fade) {
-                if (tv) Modifier.smallBaked({ .9f }) { drawRect(fade) }
-                else Modifier.drawBehind { drawRect(fade, alpha = .9f) }
+                if (tv) Modifier.smallBaked({ HeroShade.STAGE }) { drawRect(fade) }
+                else Modifier.drawBehind { drawRect(fade, alpha = HeroShade.STAGE) }
             }))
         }
         // The animated background takes on the main color of the game's background image (with the setting on)

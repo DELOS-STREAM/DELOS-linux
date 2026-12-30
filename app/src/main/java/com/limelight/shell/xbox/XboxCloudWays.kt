@@ -36,9 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +49,7 @@ import com.limelight.R
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.stringResource
+import com.limelight.shell.screens.LetterPicker
 import com.limelight.shell.ui.*
 import com.limelight.xbox.CloudGame
 import com.limelight.xbox.CloudTime
@@ -212,6 +211,10 @@ private fun WayRow(way: CloudWay, text: WayText, asking: Boolean, busy: Boolean,
     val corner = 26f
     val k = stageUnit()
     val touch = ControllerGlyphs.kind == InputKind.TOUCH
+    val stage = LocalStage.current
+    val wave = rememberFocusWave()
+    val ownLayer = if (wave != null) Modifier.graphicsLayer() else Modifier
+    LaunchedEffect(look) { if (look) wave?.arrive(null) }
     val ink = if (way.open) colors.text else colors.text2
     val label = @Composable { wide: Modifier -> BasicText(text.title, wide, maxLines = 2, style = WayStyle.label.copy(color = ink, fontSize = WayStyle.LABEL.tpx)) }
     val tint = if (text.warn) StatusColors.warnText(colors.dark) else ink
@@ -235,10 +238,11 @@ private fun WayRow(way: CloudWay, text: WayText, asking: Boolean, busy: Boolean,
             drawRoundRect(colors.text.copy(alpha = .05f), cornerRadius = round)
             if (lit > 0f && !touch) {
                 drawRoundRect(colors.fill.copy(alpha = .34f * lit), cornerRadius = round)
-                val band = 4f * k
-                drawRoundRect(colors.accent.copy(alpha = lit), Offset(band / 2, band / 2), Size(size.width - band, size.height - band), CornerRadius(round.x - band / 2), style = Stroke(band))
             }
         }
+        .then(ownLayer)
+        .drawBehind { if (lit > 0f && !touch) drawFocusRing(LetterPicker.KEY_RING, corner * k, lit, colors, stage, wave = wave) }
+        .then(ownLayer)
         .heightIn(min = (if (fit.low) 76f else 108f).px)
         .padding(start = (if (fit.low) 14 else 20).px, end = (if (fit.low) 24 else 26).px, top = (if (fit.low) 8 else 14).px, bottom = (if (fit.low) 8 else 14).px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.px)) {

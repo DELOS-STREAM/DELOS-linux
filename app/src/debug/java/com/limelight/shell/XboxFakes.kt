@@ -36,6 +36,8 @@ internal class XboxFakes(private val state: String?, private val walk: Boolean =
         "one" -> CONSOLES.take(1).map(::keep)
         "four" -> (CONSOLES + MORE.first()).map(::keep)
         "loading" -> emptyList()
+        // The player's own names, as long as one can be
+        "renamed" -> CONSOLES.zip(listOf("Velká televize v obýváku", "Herna", "WWWWWWWWWWWWWWWWWWWWWWWW")) { c, own -> XboxKept(c.id, c.name, c.type, own) }
         else -> CONSOLES.map(::keep)
     })
     override val player = MutableStateFlow(if (state == "loading") null else playerOf(state))
@@ -63,6 +65,7 @@ internal class XboxFakes(private val state: String?, private val walk: Boolean =
         return { account.value = before.first; kept.value = before.second; player.value = before.third }
     }
     override fun add(console: XboxConsole) { if (kept.value.none { it.id == console.id }) kept.value += keep(console) }
+    override fun rename(id: String, name: String) { kept.value = kept.value.map { if (it.id != id) it else XboxKept(it.id, it.given, it.type, name.trim().ifEmpty { null }) } }
     override fun remove(id: String): () -> Unit = kept.value.let { before -> kept.value = before.filter { it.id != id }; { kept.value = before } }
 
     companion object {

@@ -208,7 +208,7 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
                 GeranosFinger.UP -> StreamTouchSwipe.Kind.RELEASE
             }
             if (step == GeranosFinger.DOWN) stream.input.pressSeen(touch = true)
-            stream.input.touch(kind, down, at.x, at.y, height, density)
+            stream.input.touch(kind, down, at.x, at.y, height, density, controls)
         })) {
             StreamVideo(stream, video, hdr)
             // Under the touch controls, which it keeps clear of

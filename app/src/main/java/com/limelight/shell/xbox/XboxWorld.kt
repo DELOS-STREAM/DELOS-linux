@@ -110,6 +110,8 @@ internal interface XboxSource {
     /** Signs out; the returned function takes it back. */
     fun signOut(): () -> Unit
     fun add(console: XboxConsole)
+    /** Names a console in DELOS; a blank name brings Microsoft's back. */
+    fun rename(id: String, name: String)
     /** Takes a console off the start screen; the returned function puts it back. */
     fun remove(id: String): () -> Unit
 }
@@ -148,6 +150,7 @@ private class LiveXbox(context: Context) : XboxSource {
     override fun unreached(id: String) = owner.startFailed(id, XboxFailure.CONSOLE_OFFLINE)
     override fun signOut() = owner.signOut()
     override fun add(console: XboxConsole) = store.add(console)
+    override fun rename(id: String, name: String) = store.rename(id, name)
     override fun remove(id: String) = store.remove(id)
 }
 

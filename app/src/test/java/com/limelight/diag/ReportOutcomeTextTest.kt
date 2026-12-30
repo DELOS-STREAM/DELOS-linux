@@ -26,14 +26,14 @@ class ReportOutcomeTextTest {
 
     @Test fun aSaveByChoiceIsTheOldToast() {
         assertEquals("Log saved to Downloads as f.txt. Attach it to the issue.", ReportOutcomeText.text(res, ReportResult.Saved("u", "f.txt", null)))
-        assertEquals("The log could not be saved. Share it from Settings → About → Debug info.", ReportOutcomeText.text(res, ReportResult.NotSaved("u", null)))
+        assertEquals("The log could not be saved. Share it from Settings → About → Diagnostics.", ReportOutcomeText.text(res, ReportResult.NotSaved("u", null)))
     }
 
     @Test fun aFailedUploadNamesTheReasonAndWhatWasDoneInstead() {
         val saved = ReportOutcomeText.text(res, ReportResult.Saved("u", "f.txt", UploadFailure.OFFLINE))
         assertEquals("The log was not uploaded (no connection). Saved to Downloads as f.txt. Attach it to the issue.", saved)
         val notSaved = ReportOutcomeText.text(res, ReportResult.NotSaved("u", UploadFailure.RATE_LIMITED))
-        assertEquals("The log was not uploaded (the report service is busy, try again later) and could not be saved. Share it from Settings → About → Debug info.", notSaved)
+        assertEquals("The log was not uploaded (the report service is busy, try again later) and could not be saved. Share it from Settings → About → Diagnostics.", notSaved)
     }
 
     @Test fun everyFailureHasAReasonInHumanWords() {

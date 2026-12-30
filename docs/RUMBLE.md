@@ -21,7 +21,7 @@ DualSense does not forward the stop. Select a DualShock 4 profile on the host un
 
 ## Rumble feel (Settings)
 
-**Settings → Controls → Gamepad** (next to *Enable Rumble*) has a **Rumble feel** row with four choices.
+**Settings → Controls → Rumble** (next to *Enable Rumble*) has a **Rumble feel** row with four choices.
 On Android it is shown only where the other vibration settings are (not on a device without a vibration motor); DELOS for
 Linux shows it once SDL reads the controllers, whose motors play it (`DesktopControllers.rumble`). It is
 dimmed while *Enable Rumble* is off. It applies from the next stream, is profile-scoped like the rumble
@@ -42,7 +42,7 @@ preset that no longer exists; picking a choice replaces it. The stored identitie
 
 ## Rumble laboratory
 
-Open **Settings → About → Debug info**, then scroll to **Rumble laboratory**.
+In a debug build open **Settings → About → Debug info**, then scroll to **Rumble laboratory**.
 Use up/down to focus a preset and A to select it; B returns. Touch works through the
 same setting rows. Selection saves all parameters, marks the active row, and immediately
 plays the same short **Test** sample: a 60 ms tap, 1 second of steady 50% input, a ramp,
@@ -59,7 +59,7 @@ a per-app override. It also affects external pads using those Android paths when
 
 ## Rumble feel in Settings and in the stream
 
-**Settings:** Controls > Gamepad > **Rumble feel** (see [SETTINGS.md](SETTINGS.md)).
+**Settings:** Controls > Rumble > **Rumble feel** (see [SETTINGS.md](SETTINGS.md)).
 
 The touch controls list the same row among their own, in Settings and in the stream menu ([gui/GERANOS.md](gui/GERANOS.md)).
 
@@ -74,7 +74,7 @@ A on a preset applies and saves it exactly like the laboratory (same `RumblePref
 event, so the new preset is used from the next rumble the game sends (the previous output is canceled
 when the preset changes; a rumble the game keeps holding stays silent until its next update).
 
-The Debug laboratory (Settings > About > Debug info) stays as a developer tool for tuning the parameters.
+The Debug laboratory (debug builds: Settings > About > Debug info) stays as a developer tool for tuning the parameters.
 
 ## Presets
 
@@ -252,7 +252,7 @@ reports that route, so the voice coils are not attenuated; app sound remains on 
 
 PlayStation haptics enter the same voice-coil output through `PsConnection`. When that output does not
 consume the PCM, `ps/PsStream.kt` converts its per-channel strength into rumble and clears it after silence.
-`ps/PsPrefs.kt` initializes `checkbox_vibrate_fallback` to true when unset, allowing device vibration
+`ps/PsPrefs.kt` initializes `list_device_vibration` to `fallback` when unset, allowing device vibration
 when controller motors are unavailable. The PlayStation USB setting is `ps_dualsense_usb`; the PC
 setting is `checkbox_dualsense_usb`. See [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md).
 

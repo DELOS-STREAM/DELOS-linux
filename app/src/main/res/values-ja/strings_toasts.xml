@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_report_saved">ログをダウンロードフォルダに%1$sとして保存しました。Issueに添付してください。</string>
-    <string name="shell_report_save_failed">ログを保存できませんでした。設定 → バージョン情報 → デバッグ情報から共有してください。</string>
+    <string name="shell_report_save_failed">ログを保存できませんでした。設定 → バージョン情報 → 診断から共有してください。</string>
     <string name="shell_report_no_browser">利用できるブラウザがありません</string>
     <string name="shell_retry_unreachable">%1$sに接続できません</string>
     <string name="shell_retry_game_missing">%1$sは%2$sで利用できません</string>
@@ -22,5 +22,6 @@
     <string name="toast_description">%1$s。%2$s</string>
     <!-- %1$s: the kind word, %2$s: the message, %3$s: the label of the toast's action button -->
     <string name="toast_description_action">%1$s。%2$s。%3$s</string>
+    <string name="stream_screenshot_saved">スクリーンショットを保存しました</string>
     <string name="stream_screenshot_failed">スクリーンショットを保存できませんでした</string>
 </resources>

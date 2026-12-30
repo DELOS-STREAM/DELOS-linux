@@ -6,16 +6,9 @@
     <string name="scut_game_running">%1$s уже запущено · спершу заверши її в DELOS</string>
     <string name="scut_other_game_running">Інший застосунок уже запущено · спершу заверши його в DELOS</string>
 
-    <string name="configuration_mode_move_buttons">Режим переміщення кнопок</string>
-    <string name="configuration_mode_resize_buttons">Режим зміни розміру кнопок</string>
-    <string name="configuration_mode_disable_enable_buttons">Режим вмикання/вимикання кнопок</string>
-    <string name="configuration_mode_exiting">Вихід із режиму налаштування</string>
     <string name="help_loading_title">Перегляд довідки</string>
     <string name="help_loading_msg">Завантаження довідки…</string>
 
-    <string name="align_left">Ліворуч</string>
-    <string name="align_center">По центру</string>
-    <string name="align_right">Праворуч</string>
 
     <string name="nettest_title_waiting">Перевірка мережі</string>
     <string name="nettest_text_waiting">DELOS перевіряє твоє мережеве з’єднання, щоб з’ясувати, чи не заблоковано потрібні порти.\n\nЦе може тривати кілька секунд…</string>
@@ -33,8 +26,6 @@
     <string name="conn_metered">Увага: активне мережеве з’єднання з обмеженим трафіком!</string>
     <string name="conn_starting">Запуск</string>
 
-    <string name="yes">Так</string>
-    <string name="no">Ні</string>
     <string name="help">Довідка</string>
     <string name="slow_connection_msg">Повільне з’єднання з ПК\nЗнизь бітрейт</string>
     <string name="poor_connection_msg">Погане з’єднання з ПК</string>
@@ -94,8 +85,13 @@
     <string name="category_gamepad_settings">Налаштування контролера</string>
     <string name="title_checkbox_multi_controller">Автовизначення контролерів</string>
     <string name="summary_checkbox_multi_controller">Якщо зняти позначку, контролер завжди вважатиметься підключеним</string>
-    <string name="title_checkbox_vibrate_fallback">Запасна вібрація пристрою</string>
-    <string name="summary_checkbox_vibrate_fallback">Вібрує пристрій, щоб емулювати вібрацію, якщо контролер її не підтримує</string>
+    <string name="title_trackpad_speed">Швидкість трекпада</string>
+    <string name="title_screen_trackpad_speed">Швидкість екранного трекпада</string>
+    <string name="title_touch_sensitivity_level">Чутливість дотику</string>
+    <string name="title_device_vibration">Вібрація пристрою</string>
+    <string name="title_device_motion">Гіроскоп пристрою</string>
+    <string name="device_vibration_fallback">Коли контролер не вміє</string>
+    <string name="device_motion_fallback">Коли контролер його не має</string>
     <string name="title_seekbar_vibrate_fallback_strength">Сила вібрації пристрою</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Посили або послаб вібрацію пристрою</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -116,10 +112,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">Дозволяє ПК читати гіроскоп і акселерометр підключеного зовнішнього контролера, якщо вони є. Потрібен Android 12 або новіший. Вимкни, якщо жоден застосунок не використовує рух, щоб трохи заощадити заряд і трафік.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Гіроскоп інших контролерів</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">Надсилає також гіроскоп контролера, який не є контролером PlayStation, наприклад контролера XBOX або Steam Deck. Тоді ПК бачить цей контролер як контролер PlayStation, а ігри показують кнопки PlayStation.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Вбудований гіроскоп пристрою</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Використовує власний гіроскоп і акселерометр пристрою (вбудовані датчики консолі), коли підключений контролер їх не має або твоя версія Android не може їх читати.\nУвага: тоді ПК може бачити контролер як PlayStation.</string>
-    <string name="title_checkbox_force_device_motion">Перевага вбудованому гіроскопу</string>
-    <string name="summary_checkbox_force_device_motion">Використовує власні датчики пристрою, навіть якщо зовнішній контролер повідомляє про робочі.</string>
     <string name="title_seekbar_gyro_smoothing">Згладжування гіроскопа</string>
     <string name="summary_seekbar_gyro_smoothing">Стабілізує гіроскоп перед надсиланням на ПК. 0 — вимкнено; вищі значення прибирають більше тремтіння, але трохи затримують повільне прицілювання. Різкі рухи залишаються чутливими. Діє з наступного стріму; меню стріму (Ще) змінює це наживо.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -132,8 +124,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">Увімкнення може зламати правий клік на деяких пристроях із помилками</string>
 
     <string name="title_checkbox_vibrate_keyboard">Вібрація під час натискання</string>
-    <string name="dialog_title_reset_osc">Скинути розташування</string>
-    <string name="dialog_text_reset_osc">Точно видалити збережене розташування екранних елементів керування?</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Налаштування інтерфейсу</string>
@@ -258,10 +248,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">Імпортувати розкладку клавіатури</string>
-    <string name="title_export_keyboard_layout">Експортувати розкладку клавіатури</string>
-    <string name="summary_import_keyboard_layout">Це замінить поточну розкладку.</string>
-    <string name="summary_export_keyboard_layout">Експортувати поточну розкладку клавіатури</string>
     <string name="title_manual_enter_bitrate">Власний бітрейт</string>
     <string name="summary_manual_enter_bitrate">Введи бітрейт вручну.\nМоже перевищувати максимум повзунка.</string>
     <string name="dialog_manual_enter_bitrate">Введи бітрейт у Mbps. Округлюється до 0.5.</string>
@@ -285,29 +271,11 @@
     <string name="title_auto_orientation">Орієнтація як у пристрою</string>
     <string name="summary_auto_orientation">Екран стріму відображається відповідно до орієнтації пристрою на початку стріму.</string>
     <string name="title_import_special_button">Імпортувати власні клавіші</string>
-    <string name="summary_import_special_button">Доступні в меню «Назад» і спеціальних клавішах.\nУвага: імпорт замінить поточну конфігурацію, зроби резервну копію.</string>
-    <string name="title_special_key_layout">Розкладка спеціальних клавіш</string>
-    <string name="title_show_virtual_key">Показувати віртуальні клавіші на екрані</string>
-    <string name="summary_show_virtual_key">Показувати шар віртуальних спеціальних клавіш на сенсорному екрані.</string>
-    <string name="title_default_layout_scheme">Типовий профіль розкладки</string>
-    <string name="summary_default_layout_scheme">Спочатку кожен профіль розкладки однаковий (створений на основі файлу keyboards.json), ти можеш видаляти й змінювати їх самостійно</string>
+    <string name="summary_import_special_button">Доступні в меню стріму, «Надіслати клавіші».\nУвага: імпорт замінить поточну конфігурацію, зроби резервну копію.</string>
     <string name="summary_vibrate_keyboard">Натискання екранної кнопки вмикає вібромотор телефона.</string>
-    <string name="title_square_buttons">Звичайні кнопки квадратні</string>
-    <string name="summary_square_buttons">Віртуальні кнопки мають квадратну форму, типово вони круглі.</string>
-    <string name="title_reset_keyboard_layout">Скинути віртуальну розкладку клавіатури</string>
-    <string name="summary_reset_keyboard_layout">Ініціалізувати розкладку спеціальних клавіш (скинути вибрану типову схему розкладки)</string>
     <string name="title_joyconfix">Виправлення Joy-Con</string>
     <string name="summary_joyconfix">Якщо JoyCon не працює або кнопки розпізнаються неправильно, спробуй увімкнути цю функцію. Для Android 10 і новіших</string>
     <string name="title_keyboard_opacity">Непрозорість клавіатури</string>
-    <string name="title_onscreen_keyboard_autofit">Ручний розмір клавіатури</string>
-    <string name="title_onscreen_keyboard_height">Висота клавіатури</string>
-    <string name="title_onscreen_keyboard_width">Ширина клавіатури</string>
-    <string name="title_onscreen_keyboard_align_mode">Положення клавіатури</string>
-    <string name="summary_onscreen_keyboard_height">Зміни висоту віртуальної повної клавіатури</string>
-    <string name="summary_onscreen_keyboard_autofit">Не змінювати розмір і позицію клавіатури автоматично та дозволити власний розмір</string>
-    <string name="summary_onscreen_keyboard_width">Зміни ширину віртуальної повної клавіатури</string>
-    <string name="summary_onscreen_keyboard_align_mode">Як віртуальна повна клавіатура вирівнюється відносно області перегляду</string>
-    <string name="title_key_grid_free_stick">Плаваючі стіки</string>
     <string name="title_fullexdisplay_mode">Режим зовнішнього екрана</string>
     <string name="summary_fullexdisplay_mode">Дозволяє повністю занурений режим додаткового екрана з автоматичним підбором частоти оновлення й роздільної здатності. Ручні налаштування в цьому режимі не діють. Може працювати не на кожному пристрої чи екрані.</string>
     <string name="title_top_center_display">Вирівняти картинку вгору</string>
@@ -318,24 +286,10 @@
     <string name="summary_global_touch_sensitivity">Типово не вибрано: діє лише на правій половині екрана (зручно для Genshin Impact); якщо вибрано — на всьому екрані.</string>
     <string name="title_auto_touch_sensitivity">Центрування на краю екрана</string>
     <string name="summary_auto_touch_sensitivity">За високої чутливості короткий свайп виходить за межі й рух зупиняється — тоді вибери цю опцію.</string>
-    <string name="title_touch_sensitivity_x">Чутливість дотику, по горизонталі</string>
-    <string name="summary_touch_sensitivity_x">Режим мультитачу: у деяких іграх чутливості може бракувати; цією опцією можна змінити чутливість огляду.</string>
-    <string name="title_touch_sensitivity_y">Чутливість дотику, по вертикалі</string>
-    <string name="summary_touch_sensitivity_y">Режим мультитачу: у деяких іграх чутливості може бракувати; цією опцією можна змінити чутливість огляду.</string>
     <string name="title_debug_info">Налагодження</string>
     <string name="summary_debug_info">Перевірка вібрації контролера та інше.</string>
-    <string name="title_touchpad_sensitivity_x">Швидкість екранного трекпада, по горизонталі</string>
-    <string name="summary_touchpad_sensitivity_x">Для режиму тачпада миші й керування тачпадом віртуальних спеціальних кнопок;\nОбидва використовують одне значення чутливості, але поведінка може відрізнятися.\nЧи хтось використовує обидва разом?</string>
-    <string name="title_touchpad_sensitivity_y">Швидкість екранного трекпада, по вертикалі</string>
-    <string name="summary_touchpad_sensitivity_y">Для режиму тачпада миші й керування тачпадом віртуальних спеціальних кнопок;\nОбидва використовують одне значення чутливості, але поведінка може відрізнятися.\nЧи хтось використовує обидва разом?</string>
-    <string name="title_device_rumble">Завжди вібрувати пристроєм</string>
-    <string name="summary_device_rumble">Якщо вібрація підключеного контролера тебе не влаштовує, увімкни цю опцію.\nНе діє, коли примусово використовується вбудований USB-драйвер DELOS</string>
     <string name="title_clear_default_special_button">Ховати вбудовані комбінації клавіш</string>
     <string name="summary_clear_default_special_button">Якщо вбудовані команди в меню «Назад» тобі не потрібні, вимкни їх і користуйся імпортованими.</string>
-    <string name="title_trackpad_sensitivity_x">Швидкість трекпада, по горизонталі</string>
-    <string name="summary_trackpad_sensitivity_x">Чутливість трекпада по осі X; від’ємне значення інвертує напрямок</string>
-    <string name="title_trackpad_sensitivity_y">Швидкість трекпада, по вертикалі</string>
-    <string name="summary_trackpad_sensitivity_y">Чутливість трекпада по осі Y; від’ємне значення інвертує напрямок</string>
     <string name="title_trackpad_drag_drop_vibration">Вібрація під час перетягування на трекпаді</string>
     <string name="summary_trackpad_drag_drop_vibration">Вмикає вібровідгук для перетягування на пристроях із трекпадом Samsung.</string>
     <string name="title_trackpad_drag_drop_threshold">Час утримання перед перетягуванням</string>
@@ -370,14 +324,13 @@
     <string name="title_checkbox_system_text_keyboard">Завжди використовувати системну клавіатуру</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Липкі клавіші-модифікатори</string>
     <string name="summary_checkbox_system_text_keyboard">Текстові поля в DELOS відкривають клавіатуру пристрою навіть із контролером.</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Використовувати липкі клавіші-модифікатори на віртуальній повній клавіатурі та власній екранній клавіатурі.</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Використовувати липкі клавіші-модифікатори на повній екранній клавіатурі.</string>
     <string name="mouse_mode_multi_touch">Мультитач</string>
     <string name="mouse_mode_absolute_touch">Миша йде за пальцем</string>
     <string name="mouse_mode_track_pad_natural">Трекпад (подвійний дотик, щоб тягнути)</string>
     <string name="mouse_mode_track_pad_gaming">Трекпад для ігор (утримуй, щоб тягнути)</string>
     <string name="mouse_mode_disabled">Вимкнено</string>
     <string name="mouse_mode_absolute_touch_swapped">Миша йде за пальцем (кнопки поміняно)</string>
-    <string name="keyboard_layout_set_1">Профіль 1</string>
     <string name="clipboard_sync_unsupported">Цей сервер не підтримує синхронізацію буфера обміну. Встанови або онови сервер до останньої версії Apollo.</string>
     <string name="send_clipboard_failed">Не вдалося надіслати буфер обміну</string>
     <string name="external_display_info">Підключено зовнішній екран: %1$dx%2$d, %3$.1fHz</string>
@@ -386,19 +339,8 @@
     <string name="get_clipboard_failed">Не вдалося отримати буфер обміну</string>
     <string name="send_clipboard_success">Буфер обміну успішно надіслано</string>
     <string name="get_clipboard_success">Буфер обміну успішно отримано</string>
-    <string name="cancel">Скасувати</string>
     <string name="unlocking_or_starting">Сервер запускається або ПК розблоковується, зачекай…</string>
 
-    <string name="keyboard_clear_all">Очистити все</string>
-    <string name="keyboard_clear_all_restore">Відновити</string>
-    <string name="keyboard_add_keys">Додати клавіші</string>
-    <string name="keyboard_select_keys">Вибери клавіші для додавання</string>
-    <string name="keyboard_keys_added">Успішно додано клавіш: %d</string>
-    <string name="keyboard_duplicates_skipped">Пропущено дублікатів: %d</string>
-    <string name="keyboard_configure_movable">Тепер ти можеш перемістити кнопку налаштувань.</string>
-    <string name="keyboard_load_error">Помилка завантаження конфігурації клавіатури: %s</string>
-    <string name="keyboard_add">Додати</string>
-    <string name="keyboard_key_custom">%s (власна)</string>
 
     <string name="title_enable_commit_text">Свайп і голосове введення</string>
     <string name="summary_enable_commit_text">Передавати багатосимвольний текст з екранних клавіатур (свайп-набір, підказки, голосовий ввід). Може зламати ігри, що очікують клавіші по одній.</string>

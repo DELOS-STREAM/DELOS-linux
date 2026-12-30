@@ -37,7 +37,16 @@ object FocusSpacing {
  * Sizes in stage pixels.
  */
 @Immutable
-data class FocusLook(val scale: Float, val outset: Float = 0f, val band: Float = 0f, val ringScales: Boolean = true) {
+data class FocusLook(val scale: Float, val outset: Float = 0f, val band: Float = 0f, val ringScales: Boolean = true, val drops: Float = Mercury.fitting(band)) {
+    /** Its ring, as [focusEffects] and the hosts draw it. */
+    val ring: FocusRing get() = FocusRing(band, outset, drops)
+
+    /**
+     * The [reach] with the border's highest drop on it ([Mercury]): it runs into the focus air, but leaves at least [Mercury.AIR] of it, and in
+     * a dense group touches neither a neighbour nor the list's clip ([drops]: the share of a whole drop's height).
+     */
+    fun tip(size: Float): Float = reach(size) + if (band > 0f) Mercury.past((if (ringScales) scale else 1f) * band, drops) else 0f
+
     /** The reach toward a neighbour of an element [size] long along that axis (an inset ring: negative). */
     fun reach(size: Float): Float {
         val ring = if (band > 0f) outset + band else 0f

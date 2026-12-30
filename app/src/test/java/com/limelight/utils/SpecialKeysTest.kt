@@ -15,6 +15,15 @@ class SpecialKeysTest {
         assertArrayEquals(shortArrayOf(0x1B), options[1].keys)
     }
 
+    /** Until 1.7 the key grid held a "sticky" shortcut down; a file that says so still imports, and Send keys presses it once like any other. */
+    @Test
+    fun aStickyShortcutIsOneLikeAnyOther() {
+        val options = ArrayList<SpecialKeys.Combination>()
+        SpecialKeys.imported("""{"data":[{"id":"a","name":"Run","sticky":true,"keys":["VK_LSHIFT","0x57"]},{"id":"b","name":"Walk","sticky":false,"keys":["0x57"]}]}""", options)
+        assertEquals(listOf("Run", "Walk"), options.map { it.label })
+        assertArrayEquals(shortArrayOf(0xA0, 0x57), options[0].keys)
+    }
+
     @Test
     fun aShortcutWithAnUnknownKeyStopsTheImportAfterTheOnesBeforeIt() {
         val options = ArrayList<SpecialKeys.Combination>()

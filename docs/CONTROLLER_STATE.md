@@ -84,8 +84,23 @@ Delos changes (b) and (c).
    input events are queued, never dropped, by the looper.
 
 What gyro changes in the client is therefore only: the announced type and capabilities, `needsClickpadEmulation`, and the sensor
-traffic. `needsClickpadEmulation` turns Select+LB (inputMap exactly BACK|LB, or BACK pressed within 100 ms of an LB release)
-into the touchpad flag (`:3087`, release at `:2878`); it cannot touch RB.
+traffic. `needsClickpadEmulation` moves Select (next section); it cannot touch RB.
+
+### Select with motion on (owner, 2026-12-30)
+
+A controller's left menu button must be the game's left menu, with the gyroscope and without. For a pad that is not a PlayStation one and sends
+motion a PC emulates a DualSense or DualShock 4; Select arrives there as Create / Share, which PC games ignore, while their map or menu is on the
+touchpad's press. So on a PC stream with `needsClickpadEmulation` (`InputDeviceContext.hostButtons`, test `SelectIsTouchpadTest`):
+
+| Pressed | The PC gets |
+|---|---|
+| Select, alone or with anything but L1 | the touchpad's press, from the press to the release |
+| Select + L1, no other button | Create (`BACK_FLAG`) until Select is let go; L1 is kept back until its own release. Until 1.8 this was the touchpad |
+
+`inputMap` keeps the buttons as they are down on the pad and `hostButtons` translates them as they are sent, so the stream menu, the Full keyboard, a lost
+pad and a pad driven over USB (`reportControllerState`) need nothing of their own. Unchanged: a PlayStation pad, a pad without motion (Select is
+`BACK_FLAG`), DELOS Geranos (it announces no motion), an XBOX console, and a PlayStation console, where Select + L1 is still the touchpad and
+`PsConnection` decides what Select is.
 
 **No code path was found in the client that drops, delays or reorders a button release when the sensors are on.** The cause is
 therefore not proven from the client code. The chain above is why the diagnostics below log what is handed to the connection:
@@ -122,8 +137,8 @@ a `try/catch`; none reads a platform setting or calls an API that can throw `Sec
 | the same, ending in `identical=50` | every 50th call identical to the previous packet | counts identical calls |
 | `InputDeviceContext arrival pad N 'name' (device id): detected type X, reported to the host as Y, capabilities 0x…, supported buttons …, motion sensors from built-in device / input device / none, clickpad emulation true/false` | a controller is announced to the host | proves what type the PC is told and where the sensors come from |
 | `InputDeviceContext migrated device id 'name' (context a -> b) controller N: held before the change buttons=0x… lt rt, buttons carried=0x… lt rt [(held state NOT carried over)], motion sensors old -> new` | Android reports the input device as changed | see "Latent defects" |
-| `ClickpadEmu injected TOUCHPAD and swallowed BACK+LB on pad N (buttons now 0x…)` | the Select+LB combo became the touchpad flag | the only way the emulation alters button state |
-| `ClickpadEmu released the emulated TOUCHPAD on pad N (BACK down …, LB down …, buttons now 0x…)` | the combo was let go | |
+| `ClickpadEmu injected TOUCHPAD and swallowed BACK+LB on pad N (buttons now 0x…)` | PlayStation console: the Select+LB combo became the touchpad flag | on a PC the `ControllerSend` line itself shows `0x100000` for Select |
+| `ClickpadEmu released the emulated TOUCHPAD on pad N (BACK down …, LB down …, buttons now 0x…)` | PlayStation console: the combo was let go | |
 | `MotionSend gyro 198/s accel 199/s pad 0 (sensor callbacks gyro 200/s accel 199/s, refused gyro 0 accel 0)` | once per second while a motion listener is registered | motion events handed to the connection per second; callbacks are the sensor's own rate; `refused` are events the connection did not accept (host without motion support, queue full). The connection merges queued events, so the wire rate is at most this. A silent sensor shows as `0/s` |
 
 Tests: `ControllerHandlerSendTest` (the real handler: the press and release packets and their `ControllerSend` lines),

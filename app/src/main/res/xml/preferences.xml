@@ -363,23 +363,18 @@
             seekbar:min="0"
             seekbar:step="5"
             app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
+        <ListPreference
+            android:defaultValue="off"
             android:dependency="checkbox_enable_rumble"
-            android:key="checkbox_vibrate_fallback"
-            android:summary="@string/summary_checkbox_vibrate_fallback"
-            android:title="@string/title_checkbox_vibrate_fallback"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:dependency="checkbox_vibrate_fallback"
-            android:key="checkbox_enable_device_rumble"
-            android:summary="@string/summary_device_rumble"
-            android:title="@string/title_device_rumble"
+            android:entries="@array/device_vibration_names"
+            android:entryValues="@array/device_use_values"
+            android:key="list_device_vibration"
+            android:summary="@string/help_list_device_vibration"
+            android:title="@string/title_device_vibration"
             app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="100"
-            android:dependency="checkbox_vibrate_fallback"
+            android:dependency="list_device_vibration"
             android:key="seekbar_vibrate_fallback_strength"
             android:max="200"
             android:summary="@string/summary_seekbar_vibrate_fallback_strength"
@@ -399,18 +394,13 @@
             android:summary="@string/summary_checkbox_gamepad_motion_other_pads"
             android:title="@string/title_checkbox_gamepad_motion_other_pads"
             app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_gamepad_motion_fallback"
-            android:summary="@string/summary_checkbox_gamepad_motion_fallback"
-            android:title="@string/title_checkbox_gamepad_motion_fallback"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_force_device_motion"
-            android:summary="@string/summary_checkbox_force_device_motion"
-            android:title="@string/title_checkbox_force_device_motion"
-            android:dependency="checkbox_gamepad_motion_fallback"
+        <ListPreference
+            android:defaultValue="off"
+            android:entries="@array/device_motion_names"
+            android:entryValues="@array/device_use_values"
+            android:key="list_device_motion"
+            android:summary="@string/help_list_device_motion"
+            android:title="@string/title_device_motion"
             app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="0"
@@ -489,19 +479,9 @@
             android:defaultValue="100"
             android:key="seekbar_trackpad_sensitivity_x"
             android:max="200"
-            android:summary="@string/summary_trackpad_sensitivity_x"
+            android:summary="@string/help_seekbar_trackpad_sensitivity_x"
             android:text="%"
-            android:title="@string/title_trackpad_sensitivity_x"
-            app:iconSpaceReserved="false"
-            seekbar:min="-200"
-            seekbar:step="10" />
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="100"
-            android:key="seekbar_trackpad_sensitivity_y"
-            android:max="200"
-            android:summary="@string/summary_trackpad_sensitivity_y"
-            android:text="%"
-            android:title="@string/title_trackpad_sensitivity_y"
+            android:title="@string/title_trackpad_speed"
             app:iconSpaceReserved="false"
             seekbar:min="-200"
             seekbar:step="10" />
@@ -613,42 +593,6 @@
             android:summary="@string/summary_checkbox_system_text_keyboard"
             android:title="@string/title_checkbox_system_text_keyboard"
             app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="onscreen_keyboard_autofit"
-            android:summary="@string/summary_onscreen_keyboard_autofit"
-            android:title="@string/title_onscreen_keyboard_autofit"
-            app:iconSpaceReserved="false" />
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="200"
-            android:dependency="onscreen_keyboard_autofit"
-            android:key="seekbar_onscreen_keyboard_height"
-            android:max="400"
-            android:summary="@string/summary_onscreen_keyboard_height"
-            android:text="dp"
-            android:title="@string/title_onscreen_keyboard_height"
-            app:iconSpaceReserved="false"
-            seekbar:min="150"
-            seekbar:step="10" />
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="1000"
-            seekbar:min="150"
-            android:max="1000"
-            android:dependency="onscreen_keyboard_autofit"
-            android:key="seekbar_onscreen_keyboard_width"
-            android:summary="@string/summary_onscreen_keyboard_width"
-            android:text="dp"
-            android:title="@string/title_onscreen_keyboard_width"
-            app:iconSpaceReserved="false"
-            seekbar:step="10" />
-        <ListPreference
-            android:defaultValue="center"
-            android:entries="@array/onscreen_keyboard_align_modes"
-            android:entryValues="@array/onscreen_keyboard_align_values"
-            android:key="list_onscreen_keyboard_align_mode"
-            android:summary="@string/summary_onscreen_keyboard_align_mode"
-            android:title="@string/title_onscreen_keyboard_align_mode"
-            app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="90"
             android:key="seekbar_keyboard_axi_opacity"
@@ -664,6 +608,18 @@
             android:title="@string/title_checkbox_enable_sticky_modifier_key_virtual_keyboard"
             android:summary="@string/summary_checkbox_enable_sticky_modifier_key_virtual_keyboard"
             android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_vibrate_keyboard"
+            android:summary="@string/summary_vibrate_keyboard"
+            android:title="@string/title_checkbox_vibrate_keyboard"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_enable_clear_default_special_button"
+            android:summary="@string/summary_clear_default_special_button"
+            android:title="@string/title_clear_default_special_button"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
@@ -737,6 +693,12 @@
             android:summary="@string/help_checkbox_geranos"
             android:title="@string/title_checkbox_geranos"
             app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_geranos_only_without_controller"
+            android:summary="@string/help_checkbox_geranos_only_without_controller"
+            android:title="@string/title_checkbox_geranos_only_without_controller"
+            app:iconSpaceReserved="false" />
         <ListPreference
             android:defaultValue="clean"
             android:entries="@array/geranos_layout_names"
@@ -799,12 +761,12 @@
             seekbar:step="1" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="100"
-            android:dialogMessage="@string/help_seekbar_geranos_size"
-            android:key="seekbar_geranos_size"
+            android:dialogMessage="@string/help_seekbar_geranos_scale"
+            android:key="seekbar_geranos_scale"
             android:max="130"
-            android:summary="@string/help_seekbar_geranos_size"
+            android:summary="@string/help_seekbar_geranos_scale"
             android:text="@string/suffix_osc_opacity"
-            android:title="@string/title_seekbar_geranos_size"
+            android:title="@string/title_seekbar_geranos_scale"
             app:iconSpaceReserved="false"
             seekbar:min="80"
             seekbar:step="5" />
@@ -836,95 +798,6 @@
             android:key="checkbox_geranos_rumble"
             android:summary="@string/help_checkbox_geranos_rumble"
             android:title="@string/title_checkbox_geranos_rumble"
-            app:iconSpaceReserved="false" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="category_special_key_layout"
-        android:title="@string/title_special_key_layout"
-        app:initialExpandedChildrenCount="1"
-        app:iconSpaceReserved="false">
-
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_enable_keyboard"
-            android:summary="@string/summary_show_virtual_key"
-            android:title="@string/title_show_virtual_key"
-            app:iconSpaceReserved="false" />
-
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_enable_clear_default_special_button"
-            android:summary="@string/summary_clear_default_special_button"
-            android:title="@string/title_clear_default_special_button"
-            app:iconSpaceReserved="false" />
-
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_vibrate_keyboard"
-            android:summary="@string/summary_vibrate_keyboard"
-            android:title="@string/title_checkbox_vibrate_keyboard"
-            app:iconSpaceReserved="false" />
-
-        <ListPreference
-            android:defaultValue="OSC_Keyboard"
-            android:dependency="checkbox_enable_keyboard"
-            android:entries="@array/keyboard_axi_names"
-            android:entryValues="@array/keyboard_axi_values"
-            android:key="keyboard_axi_list"
-            android:summary="@string/summary_default_layout_scheme"
-            android:title="@string/title_default_layout_scheme"
-            app:iconSpaceReserved="false" />
-
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:dependency="checkbox_enable_keyboard"
-            android:key="checkbox_enable_keyboard_square"
-            android:summary="@string/summary_square_buttons"
-            android:title="@string/title_square_buttons"
-            app:iconSpaceReserved="false" />
-
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="90"
-            android:dependency="checkbox_enable_keyboard"
-            android:key="seekbar_key_grid_opacity"
-            android:max="100"
-            android:summary="@string/help_seekbar_key_grid_opacity"
-            android:text="%"
-            android:title="@string/title_seekbar_geranos_opacity"
-            app:iconSpaceReserved="false"
-            seekbar:min="0"
-            seekbar:step="1" />
-
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:dependency="checkbox_enable_keyboard"
-            android:key="checkbox_key_grid_free_stick"
-            android:summary="@string/help_checkbox_key_grid_free_stick"
-            android:title="@string/title_key_grid_free_stick"
-            app:iconSpaceReserved="false" />
-
-        <com.limelight.preferences.ConfirmDeleteKeyboardPreference
-            android:dependency="checkbox_enable_keyboard"
-            android:dialogMessage="@string/dialog_text_reset_osc"
-            android:dialogTitle="@string/dialog_title_reset_osc"
-            android:key="option_reset_osc"
-            android:negativeButtonText="@string/no"
-            android:positiveButtonText="@string/yes"
-            android:summary="@string/summary_reset_keyboard_layout"
-            android:title="@string/title_reset_keyboard_layout"
-            app:iconSpaceReserved="false" />
-
-        <Preference
-            android:key="import_keyboard_file"
-            android:summary="@string/summary_import_keyboard_layout"
-            android:title="@string/title_import_keyboard_layout"
-            app:iconSpaceReserved="false" />
-
-        <Preference
-            android:key="export_keyboard_file"
-            android:summary="@string/summary_export_keyboard_layout"
-            android:title="@string/title_export_keyboard_layout"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -962,21 +835,9 @@
             android:dependency="checkbox_enable_touch_sensitivity"
             android:key="seekbar_touch_sensitivity_opacity_x"
             android:max="300"
-            android:summary="@string/summary_touch_sensitivity_x"
+            android:summary="@string/help_seekbar_touch_sensitivity_opacity_x"
             android:text="%"
-            android:title="@string/title_touch_sensitivity_x"
-            app:iconSpaceReserved="false"
-            seekbar:min="10"
-            seekbar:step="10" />
-
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="100"
-            android:dependency="checkbox_enable_touch_sensitivity"
-            android:key="seekbar_touch_sensitivity_opacity_y"
-            android:max="300"
-            android:summary="@string/summary_touch_sensitivity_y"
-            android:text="%"
-            android:title="@string/title_touch_sensitivity_y"
+            android:title="@string/title_touch_sensitivity_level"
             app:iconSpaceReserved="false"
             seekbar:min="10"
             seekbar:step="10" />
@@ -985,23 +846,13 @@
             android:defaultValue="100"
             android:key="seekbar_touchpad_sensitivity_opacity"
             android:max="300"
-            android:summary="@string/summary_touchpad_sensitivity_x"
+            android:summary="@string/help_seekbar_touchpad_sensitivity_opacity"
             android:text="%"
-            android:title="@string/title_touchpad_sensitivity_x"
+            android:title="@string/title_screen_trackpad_speed"
             app:iconSpaceReserved="false"
             seekbar:min="10"
             seekbar:step="10" />
 
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="100"
-            android:key="seekbar_touchpad_sensitivity_y_opacity"
-            android:max="300"
-            android:summary="@string/summary_touchpad_sensitivity_y"
-            android:text="%"
-            android:title="@string/title_touchpad_sensitivity_y"
-            app:iconSpaceReserved="false"
-            seekbar:min="10"
-            seekbar:step="10" />
     </PreferenceCategory>
 
     <PreferenceCategory

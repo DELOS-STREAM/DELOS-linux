@@ -1,5 +1,7 @@
 package com.limelight.shell
 
+import com.limelight.shell.settings.SettingsTab
+import com.limelight.shell.side.PlatformSide
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,9 +28,30 @@ class SettingsBackTest {
     fun playStationSearchGoesBackToTheTabAndRowItWasOpenedFrom() {
         val state = ShellState(Screen.Start)
         state.navigate(Screen.PsSettings(true))
-        state.navigate(Screen.PsSettingsSearch(true, "NETWORK", "ps_video_queue"))
+        val at = state.settings(PlatformSide.PLAYSTATION)
+        at.open("ps_video_queue")
+        state.navigate(Screen.PsSettingsSearch(true))
         state.back()
-        assertEquals(Screen.PsSettings(true, "NETWORK", "ps_video_queue"), state.screen)
+        assertEquals(Screen.PsSettings(true), state.screen)
+        assertEquals("ps_video_queue", at.focus)
+    }
+
+    @Test
+    fun aConsolesSettingsComeBackToTheRowAScreenWasOpenedFromAndStartAnewFromTheStartScreen() {
+        val state = ShellState(Screen.Start)
+        state.navigate(Screen.XboxSettings())
+        val at = state.settings(PlatformSide.XBOX)
+        at.open("checkbox_usb_bind_all")
+        assertEquals(SettingsTab.CONTROLS to true, at.tab to at.place.advanced)
+        state.navigate(Screen.DeviceBenchmark(back = Screen.XboxSettings()))
+        state.navigate(Screen.XboxSettings())
+        assertEquals("checkbox_usb_bind_all", at.focus)
+        state.navigate(Screen.XboxSettings("xbox_sign_in"))
+        assertEquals(SettingsTab.ACCOUNT, at.tab)
+        assertEquals("another platform's settings stand where they stood", SettingsTab.STREAM, state.settings(PlatformSide.PC).tab)
+        state.back()
+        state.navigate(Screen.XboxSettings())
+        assertEquals(SettingsTab.STREAM to null, at.tab to at.focus)
     }
 
     @Test

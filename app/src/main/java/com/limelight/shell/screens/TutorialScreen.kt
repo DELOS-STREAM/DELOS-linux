@@ -52,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import com.limelight.R
 import com.limelight.shell.*
 import com.limelight.shell.ui.*
-import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.FirstUseHintStore
 import com.limelight.shell.settings.TutorialStore
 import com.limelight.shell.settings.StreamMenuKeyboard
@@ -105,8 +104,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, o
     val tutorialStore = remember(context) { TutorialStore(context) }
     val hintStore = remember(context) { FirstUseHintStore(context) }
     val benchmarkNext = remember(context) { TutorialPreview.benchmarkNext ?: (!screen.replay && com.limelight.shell.deviceBenchmarkDue(context)) }
-    val profileSettings = remember(context) { ProfileStore.currentSettings(context) }
-    val device = rememberTutorialDevice(profileSettings)
+    val device = rememberTutorialDevice()
     var input by rememberSaveable {
         mutableStateOf(TutorialPreview.input?.let { name -> TutorialInput.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
             ?: TutorialPlan.startInput(device, currentTutorialInput()))

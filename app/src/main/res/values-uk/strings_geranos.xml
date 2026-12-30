@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Сенсорне керування</string>
-    <string name="help_checkbox_geranos">Сенсорне керування (бета): стік і кнопки на екрані для гри без контролера. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно ховається, доки підключено контролер; показати або сховати його можна в меню стріму.</string>
+    <string name="help_checkbox_geranos">Сенсорне керування (бета): стік і кнопки на екрані для гри без контролера. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Показати або сховати його можна в меню стріму.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Лише без контролера</string>
+    <string name="help_checkbox_geranos_only_without_controller">Сенсорне керування з’являється, доки не підключено жодного контролера, ні вбудованого, ні через USB чи Bluetooth, і зникає, щойно його підключиш. Якщо це вимкнути, воно лишається і з контролером. У меню стріму його можна показати, доки контролер знову не підключиться чи не відключиться.</string>
     <string name="title_list_geranos_layout">Розташування</string>
     <string name="help_list_geranos_layout">Які кнопки на екрані й де.</string>
     <string name="geranos_layout_clean">Чисте</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">Свайп вгору дивиться вниз, а свайп униз дивиться вгору.</string>
     <string name="title_seekbar_geranos_dead_zone">Мертва зона гри</string>
     <string name="help_seekbar_geranos_dead_zone">Як далеко гра дозволяє стіку рухатися, перш ніж відреагує. Підвищуй, коли маленькі свайпи не повертають камеру, знижуй, коли камера стрибає на початку свайпа.</string>
-    <string name="title_seekbar_geranos_size">Розмір кнопок</string>
-    <string name="help_seekbar_geranos_size">Розмір керування. Воно має той самий реальний розмір на кожному екрані; на дуже маленькому стає меншим, щоб уміститися.</string>
+    <string name="title_seekbar_geranos_scale">Розмір кнопок</string>
+    <string name="help_seekbar_geranos_scale">Розмір керування. 100 %% пасує до цього екрана: на планшеті воно більше, щоб усе було під рукою. На дуже маленькому екрані стає меншим, щоб уміститися.</string>
     <string name="title_seekbar_geranos_opacity">Непрозорість</string>
     <string name="help_seekbar_geranos_opacity">Наскільки видимі елементи керування. Натиснута кнопка завжди чітко видна. У меню стріму є такий самий повзунок.</string>
     <string name="title_checkbox_geranos_toggle">Утримувати LT, LB і L3 дотиком</string>

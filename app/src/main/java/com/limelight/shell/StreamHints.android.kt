@@ -103,14 +103,11 @@ internal class StreamHints(private val game: DelosStreamActivity) {
 
     private fun show() {
         val input = currentTutorialInput()
-        val device = tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family)
+        val device = tutorialDevice(game, ControllerGlyphs.family).copy(menuSwipe = game.isMenuSwipeOn)
         val res = game.resources
         val due = buildList {
-            // On a console the Back key of a handheld is the console's own button, so the hint does not name it for the menu
-            val side = game.intent.streamSide()
-            val xbox = side == PlatformSide.XBOX
-            val shown = if (side == PlatformSide.PC) device else device.copy(windowsBack = true)
-            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, shown))
+            val xbox = game.intent.streamSide() == PlatformSide.XBOX
+            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, device))
             if (game.conn is com.limelight.ps.PsConnection && store.shows(HintKind.PLAYSTATION)) playStationHint(res, input, device)?.let { add(HintKind.PLAYSTATION to it) }
             if (xbox && store.shows(HintKind.XBOX)) xboxHint(res, input, device)?.let { add(HintKind.XBOX to it) }
         }
@@ -161,7 +158,7 @@ internal class StreamHints(private val game: DelosStreamActivity) {
         game.lifecycleScope.launch {
             delay(GUIDE_DELAY_MS)
             if (game.isFinishing || game.isStreamMenuOpen() || shown.any { it.first == HintKind.GUIDE }) return@launch
-            val content = guideHint(game.resources, guideInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
+            val content = guideHint(game.resources, guideInput(), tutorialDevice(game, ControllerGlyphs.family))
                 ?: return@launch
             present(listOf(HintKind.GUIDE to content))
         }

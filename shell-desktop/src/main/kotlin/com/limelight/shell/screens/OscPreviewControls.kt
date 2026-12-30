@@ -19,6 +19,6 @@ internal fun OscPreviewControls(modifier: Modifier) {
         val prefs = PreferenceConfiguration.readPreferences(context)
         GeranosControls(null, context, prefs.geranosSettings, ShellSide.active.value, prefs.geranosOpacity, null).apply { show() }
     }
-    DisposableEffect(controls) { onDispose { controls.remove() } }
+    DisposableEffect(controls) { onDispose { controls.hide() } }
     Box(modifier.fingers(controls)) { controls.Picture() }
 }

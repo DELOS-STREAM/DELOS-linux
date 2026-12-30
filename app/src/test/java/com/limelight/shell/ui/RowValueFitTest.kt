@@ -104,4 +104,9 @@ class RowValueFitTest {
         assertEquals(at.height / 2f, at.blockTop + 34f, 1f)
         assertEquals(at.height / 2f, at.valueTop + 20f, 1f)
     }
+
+    @Test fun aResetPillLosesItsWordBeforeItLiesOverTheText() {
+        assertTrue(RowValueFit.wholeReset(room = 600, text = 420, gap = 14, pill = 166))
+        assertFalse(RowValueFit.wholeReset(room = 600, text = 421, gap = 14, pill = 166))
+    }
 }

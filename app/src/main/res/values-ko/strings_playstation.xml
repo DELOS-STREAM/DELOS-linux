@@ -49,9 +49,7 @@
     <string name="ps_settings_model">%1$s 설정</string>
     <string name="ps_model_ps5_meta">HEVC 및 HDR</string>
     <string name="ps_model_ps4_meta">H.264, HDR 없음</string>
-    <string name="ps_settings_note">이 설정은 모든 PlayStation 스트림에 적용돼요. PC 설정은 그대로예요.</string>
-    <string name="ps_settings_tab_picture">화면</string>
-    <string name="ps_settings_tab_network">네트워크</string>
+    <string name="ps_settings_note">이 설정은 모든 PlayStation 스트림에 적용돼요. 공통 설정은 모든 플랫폼에서 같아요.</string>
     <string name="ps_settings_keyframe_title">손실 후 전체 프레임</string>
     <string name="ps_settings_keyframe_description">프레임이 손실될 때마다 본체에 완전한 새 프레임을 요청해요. 화면이 더 빨리 회복되지만 잠시 데이터가 늘어나요.</string>
     <string name="ps_menu_create">만들기</string>
@@ -121,6 +119,9 @@
     <string name="ps_help_video_format_forceh265">HEVC는 같은 대역폭에서 더 좋은 화질을 제공하며, HDR에 필요해요. 이 기기가 HEVC를 잘 디코딩한다면 가장 좋은 선택이에요.</string>
     <string name="ps_help_frame_pacing_fast_vsync">스트림 FPS와 디스플레이 주사율 중 낮은 쪽에 화면 표시를 동기화해요. ‘가장 부드럽게’의 버퍼링 없이 규칙적인 타이밍을 원할 때 사용해 보세요.</string>
     <string name="ps_help_checkbox_sgsr">저희가 직접 만든 업스케일러 DELOS Pearl로 이 기기에서 낮은 해상도의 스트림을 키워요. 저희가 직접 학습시킨 작은 신경망 Nacre가 화면의 각 부분과 스트림의 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. GPU를 더 써요. 스트림 메뉴에서 바꾼 내용은 이 설정에 저장되며 모든 게임에 적용돼요.</string>
+    <string name="ps_help_checkbox_auto_orientation">이 기기를 든 방향에 맞춰 세로 또는 가로로 스트림을 시작해요.</string>
+    <string name="ps_help_checkbox_gamepad_motion_sensors">연결된 게임패드에 자이로스코프가 있으면 사용해요. 자이로 조준과 움직임을 읽는 게임에 쓰여요. Android 12 이상이 필요해요. 움직임을 쓰는 게임이 없다면 꺼서 전력을 조금 아낄 수 있어요.</string>
+    <string name="ps_help_checkbox_gamepad_motion_other_pads">끔: PlayStation 컨트롤러만 움직임을 보내요. 켬: XBOX 컨트롤러나 Steam Deck 같은 다른 게임패드의 자이로스코프도 사용해요.</string>
     <string name="ps_help_list_sgsr_supersampling_level">이미 화면에 맞는 스트림을 이 기기에서 더 큰 내부 크기로 렌더링한 뒤 축소해요. 가장자리가 더 매끄러워질 수 있지만 GPU 시간과 메모리를 더 사용해요. 스트림 메뉴에서 바꾼 내용은 이 설정에 저장되며 모든 게임에 적용돼요.</string>
     <string name="ps_help_list_sgsr_supersampling_level_1">화면 크기의 스트림을 가로세로 1.33배로 렌더링한 뒤 축소해요. 1080p는 2560 × 1440이 돼요. 2×보다 적은 GPU 부담으로 더 세밀한 화질을 원할 때 선택하세요. 스트림 메뉴에서 바꾼 내용은 이 설정에 저장되며 모든 게임에 적용돼요.</string>
     <string name="ps_help_list_sgsr_supersampling_level_2">화면 크기의 스트림을 가로세로 두 배로 렌더링한 뒤 축소해요. 1080p는 3840 × 2160이 돼요. GPU 시간과 메모리에 여유가 있을 때 더 세밀한 화질을 원하면 선택하세요. 스트림 메뉴에서 바꾼 내용은 이 설정에 저장되며 모든 게임에 적용돼요.</string>

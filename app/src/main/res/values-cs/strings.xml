@@ -7,17 +7,10 @@
     <string name="scut_game_running">Hra %1$s už běží · nejdřív ji ukonči v aplikaci DELOS</string>
     <string name="scut_other_game_running">Už běží jiná aplikace · nejdřív ji ukonči v aplikaci DELOS</string>
 
-    <string name="configuration_mode_move_buttons">Režim přesouvání tlačítek</string>
-    <string name="configuration_mode_resize_buttons">Režim změny velikosti tlačítek</string>
-    <string name="configuration_mode_disable_enable_buttons">Režim zapínání a vypínání tlačítek</string>
-    <string name="configuration_mode_exiting">Ukončuji režim úprav</string>
     <string name="help_loading_title">Nápověda</string>
     <string name="help_loading_msg">Načítám nápovědu…</string>
 
     <!-- Alignments -->
-    <string name="align_left">Vlevo</string>
-    <string name="align_center">Na střed</string>
-    <string name="align_right">Vpravo</string>
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Testování síťového připojení</string>
@@ -40,8 +33,6 @@
     <string name="conn_starting">Spouštění</string>
 
     <!-- General strings -->
-    <string name="yes">Ano</string>
-    <string name="no">Ne</string>
     <string name="help">Nápověda</string>
     <string name="slow_connection_msg">Pomalé připojení k PC\nSniž bitrate</string>
     <string name="poor_connection_msg">Špatné připojení k PC</string>
@@ -103,8 +94,13 @@
     <string name="category_gamepad_settings">Nastavení gamepadu</string>
     <string name="title_checkbox_multi_controller">Automatická detekce gamepadů</string>
     <string name="summary_checkbox_multi_controller">Když to vypneš, bude gamepad hlášen jako připojený vždy</string>
-    <string name="title_checkbox_vibrate_fallback">Náhradní vibrace zařízení</string>
-    <string name="summary_checkbox_vibrate_fallback">Pokud tvůj gamepad vibrace nepodporuje, zavibruje místo něj zařízení</string>
+    <string name="title_trackpad_speed">Rychlost trackpadu</string>
+    <string name="title_screen_trackpad_speed">Rychlost trackpadu na obrazovce</string>
+    <string name="title_touch_sensitivity_level">Citlivost dotyku</string>
+    <string name="title_device_vibration">Vibrace zařízení</string>
+    <string name="title_device_motion">Gyroskop zařízení</string>
+    <string name="device_vibration_fallback">Když to gamepad neumí</string>
+    <string name="device_motion_fallback">Když ho gamepad nemá</string>
     <string name="title_seekbar_vibrate_fallback_strength">Síla vibrací zařízení</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Zesílí nebo zeslabí vibrace tvého zařízení</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -125,10 +121,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">Umožní PC číst gyroskop a akcelerometr připojeného externího gamepadu, pokud je má. Vyžaduje Android 12 nebo novější. Pokud žádná aplikace pohyb nepoužívá, vypni to – ušetříš trochu energie a síťového provozu.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Gyroskop ostatních gamepadů</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">Posílá i gyroskop gamepadu, který není ovladač PlayStation, třeba ovladače XBOX nebo Steam Decku. PC pak ten gamepad vidí jako ovladač PlayStation a hry ukazují tlačítka PlayStation.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Vestavěný gyroskop zařízení</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Použije vlastní gyroskop a akcelerometr tohoto zařízení (vestavěné senzory handheldu), když připojený gamepad žádné nemá nebo je tvoje verze Androidu neumí číst.\nPoznámka: PC pak může tvůj gamepad vidět jako gamepad PlayStation.</string>
-    <string name="title_checkbox_force_device_motion">Upřednostnit vestavěný gyroskop</string>
-    <string name="summary_checkbox_force_device_motion">Použije senzory zařízení, i když externí gamepad hlásí funkční vlastní.</string>
     <string name="title_seekbar_gyro_smoothing">Vyhlazení gyra</string>
     <string name="summary_seekbar_gyro_smoothing">Stabilizuje gyroskop před odesláním do PC. 0 je vypnuto; vyšší hodnoty odstraní víc chvění, ale lehce zpozdí pomalé míření. Rychlé švihy zůstávají citlivé. Platí od příštího streamu; v menu streamu (Více) to jde měnit za chodu.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -141,8 +133,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">Zapnutí může na některých vadných zařízeních rozbít pravé tlačítko myši</string>
 
     <string name="title_checkbox_vibrate_keyboard">Vibrovat při stisku</string>
-    <string name="dialog_title_reset_osc">Obnovit rozložení</string>
-    <string name="dialog_text_reset_osc">Opravdu chceš smazat uložené rozložení ovládání na obrazovce?</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Nastavení rozhraní</string>
@@ -272,10 +262,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">Importovat rozložení klávesnice</string>
-    <string name="title_export_keyboard_layout">Exportovat rozložení klávesnice</string>
-    <string name="summary_import_keyboard_layout">Přepíše aktuální rozložení.</string>
-    <string name="summary_export_keyboard_layout">Exportuje aktuální rozložení klávesnice</string>
     <string name="title_manual_enter_bitrate">Vlastní bitrate</string>
     <string name="summary_manual_enter_bitrate">Zadej bitrate ručně.\nMůže překročit maximální rozsah posuvníku.</string>
     <string name="dialog_manual_enter_bitrate">Zadej bitrate v Mbps, zaokrouhlený na 0,5.</string>
@@ -299,29 +285,11 @@
     <string name="title_auto_orientation">Podle orientace zařízení</string>
     <string name="summary_auto_orientation">Obraz streamu se zobrazí podle orientace zařízení v okamžiku zahájení streamu.</string>
     <string name="title_import_special_button">Importovat vlastní klávesy</string>
-    <string name="summary_import_special_button">Dostupné v menu Zpět a ve speciálních klávesách.\nPoznámka: Import přepíše aktuální konfiguraci, případně ji předtím zálohuj.</string>
-    <string name="title_special_key_layout">Rozložení speciálních kláves</string>
-    <string name="title_show_virtual_key">Zobrazit virtuální klávesy na obrazovce</string>
-    <string name="summary_show_virtual_key">Zobrazí vrstvu virtuálních speciálních kláves na dotykové obrazovce.</string>
-    <string name="title_default_layout_scheme">Výchozí profil rozložení</string>
-    <string name="summary_default_layout_scheme">Každý profil rozložení je zpočátku stejný (vygenerovaný ze souboru keyboards.json), můžeš ho smazat a upravit podle sebe</string>
+    <string name="summary_import_special_button">Dostupné v menu streamu pod Odeslat klávesy.\nPoznámka: Import přepíše aktuální konfiguraci, případně ji předtím zálohuj.</string>
     <string name="summary_vibrate_keyboard">Po klepnutí na tlačítko na obrazovce zavibruje motor telefonu.</string>
-    <string name="title_square_buttons">Běžná tlačítka jsou čtvercová</string>
-    <string name="summary_square_buttons">Virtuální tlačítka mají čtvercový tvar, ve výchozím stavu jsou kulatá.</string>
-    <string name="title_reset_keyboard_layout">Obnovit rozložení virtuální klávesnice</string>
-    <string name="summary_reset_keyboard_layout">Inicializuje rozložení speciálních kláves (obnoví výchozí vybrané schéma rozložení)</string>
     <string name="title_joyconfix">Oprava Joy-Conů</string>
     <string name="summary_joyconfix">Pokud tvůj JoyCon nefunguje nebo má potíže s rozpoznáním kláves, zkus tuto funkci zapnout. Určeno pro Android 10 a novější</string>
     <string name="title_keyboard_opacity">Neprůhlednost klávesnice</string>
-    <string name="title_onscreen_keyboard_autofit">Ruční velikost klávesnice</string>
-    <string name="title_onscreen_keyboard_height">Výška klávesnice</string>
-    <string name="title_onscreen_keyboard_width">Šířka klávesnice</string>
-    <string name="title_onscreen_keyboard_align_mode">Poloha klávesnice</string>
-    <string name="summary_onscreen_keyboard_height">Upraví výšku plné virtuální klávesnice</string>
-    <string name="summary_onscreen_keyboard_autofit">Nepřizpůsobovat velikost a polohu klávesnice automaticky a povolit vlastní velikost</string>
-    <string name="summary_onscreen_keyboard_width">Upraví šířku plné virtuální klávesnice</string>
-    <string name="summary_onscreen_keyboard_align_mode">Jak se plná virtuální klávesnice zarovná k oblasti zobrazení</string>
-    <string name="title_key_grid_free_stick">Plovoucí sticky</string>
     <string name="title_fullexdisplay_mode">Režim externího displeje</string>
     <string name="summary_fullexdisplay_mode">Umožní plný imerzivní režim na druhé obrazovce s automaticky přizpůsobenou obnovovací frekvencí a rozlišením. V tomto režimu se ruční nastavení neuplatní. Nemusí fungovat na každém zařízení nebo displeji.</string>
     <string name="title_top_center_display">Zarovnat obraz nahoru</string>
@@ -332,24 +300,10 @@
     <string name="summary_global_touch_sensitivity">Ve výchozím stavu vypnuto: platí jen pro pravou polovinu obrazovky (vhodné pro hraní Genshin Impact). Po zapnutí platí na celé obrazovce.</string>
     <string name="title_auto_touch_sensitivity">Vycentrovat na okraji obrazovky</string>
     <string name="summary_auto_touch_sensitivity">Při vysoké citlivosti se malým pohybem prstu snadno překročí hranice a nejde se dál pohybovat. V takovém případě tuto možnost zapni.</string>
-    <string name="title_touch_sensitivity_x">Citlivost dotyku, vodorovně</string>
-    <string name="summary_touch_sensitivity_x">V režimu multitouch nemusí některým hrám vyhovovat standardní citlivost; touto volbou můžeš upravit citlivost zorného pole.</string>
-    <string name="title_touch_sensitivity_y">Citlivost dotyku, svisle</string>
-    <string name="summary_touch_sensitivity_y">V režimu multitouch nemusí některým hrám vyhovovat standardní citlivost; touto volbou můžeš upravit citlivost zorného pole.</string>
     <string name="title_debug_info">Informace pro ladění</string>
     <string name="summary_debug_info">Test vibrací gamepadu a další věci.</string>
-    <string name="title_touchpad_sensitivity_x">Rychlost trackpadu na obrazovce, vodorovně</string>
-    <string name="summary_touchpad_sensitivity_x">Pro režim touchpadu myši a ovládání touchpadem pomocí virtuálních speciálních tlačítek;\nOba sdílejí jednu hodnotu citlivosti, ale chování citlivosti se může lišit.\nPoužívá někdo obojí zároveň?</string>
-    <string name="title_touchpad_sensitivity_y">Rychlost trackpadu na obrazovce, svisle</string>
-    <string name="summary_touchpad_sensitivity_y">Pro režim touchpadu myši a ovládání touchpadem pomocí virtuálních speciálních tlačítek;\nOba sdílejí jednu hodnotu citlivosti, ale chování citlivosti se může lišit.\nPoužívá někdo obojí zároveň?</string>
-    <string name="title_device_rumble">Vždy vibrovat zařízením</string>
-    <string name="summary_device_rumble">Pokud ti nevyhovují vibrace připojeného gamepadu, můžeš tuto volbu zapnout.\nNeplatí při vynuceném použití vestavěného USB ovladače aplikace DELOS</string>
     <string name="title_clear_default_special_button">Skrýt vestavěné kombinace kláves</string>
     <string name="summary_clear_default_special_button">Pokud ti vestavěné příkazy v menu Zpět nejsou k ničemu, můžeš je vypnout a používat ty, které sis naimportoval.</string>
-    <string name="title_trackpad_sensitivity_x">Rychlost trackpadu, vodorovně</string>
-    <string name="summary_trackpad_sensitivity_x">Citlivost trackpadu na ose X, záporná hodnota obrátí směr</string>
-    <string name="title_trackpad_sensitivity_y">Rychlost trackpadu, svisle</string>
-    <string name="summary_trackpad_sensitivity_y">Citlivost trackpadu na ose Y, záporná hodnota obrátí směr</string>
     <string name="title_trackpad_drag_drop_vibration">Vibrovat při tažení na trackpadu</string>
     <string name="summary_trackpad_drag_drop_vibration">Zapne vibrační odezvu při přetahování na zařízeních s trackpadem Samsung.</string>
     <string name="title_trackpad_drag_drop_threshold">Doba podržení před tažením</string>
@@ -384,14 +338,13 @@
     <string name="title_checkbox_system_text_keyboard">Vždy používat systémovou klávesnici</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Trvalé modifikační klávesy</string>
     <string name="summary_checkbox_system_text_keyboard">Textová pole v aplikaci DELOS otevřou klávesnici zařízení i s ovladačem.</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Používá trvalé modifikační klávesy na plné virtuální klávesnici a na vlastní klávesnici na obrazovce.</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Používá trvalé modifikační klávesy na celé klávesnici na obrazovce.</string>
     <string name="mouse_mode_multi_touch">Multitouch</string>
     <string name="mouse_mode_absolute_touch">Myš sleduje prst</string>
     <string name="mouse_mode_track_pad_natural">Trackpad (dvojklepnutím táhneš)</string>
     <string name="mouse_mode_track_pad_gaming">Trackpad pro hry (podržením táhneš)</string>
     <string name="mouse_mode_disabled">Vypnuto</string>
     <string name="mouse_mode_absolute_touch_swapped">Myš sleduje prst (prohozená tlačítka)</string>
-    <string name="keyboard_layout_set_1">Profil 1</string>
     <string name="clipboard_sync_unsupported">Tento server nepodporuje synchronizaci schránky. Nainstaluj nebo aktualizuj server na nejnovější verzi Apollo.</string>
     <string name="send_clipboard_failed">Odeslání schránky se nezdařilo</string>
     <string name="external_display_info">Externí displej připojen: %1$dx%2$d, %3$.1f Hz</string>
@@ -400,21 +353,8 @@
     <string name="get_clipboard_failed">Získání schránky se nezdařilo</string>
     <string name="send_clipboard_success">Schránka byla úspěšně odeslána</string>
     <string name="get_clipboard_success">Schránka byla úspěšně získána</string>
-    <string name="cancel">Zrušit</string>
     <string name="unlocking_or_starting">Server se spouští nebo se PC odemyká, počkej prosím…</string>
 
-
-    <!-- Keyboard -->
-    <string name="keyboard_clear_all">Smazat vše</string>
-    <string name="keyboard_clear_all_restore">Obnovit</string>
-    <string name="keyboard_add_keys">Přidat klávesy</string>
-    <string name="keyboard_select_keys">Vyber klávesy k přidání</string>
-    <string name="keyboard_keys_added">Počet úspěšně přidaných kláves: %d</string>
-    <string name="keyboard_duplicates_skipped">Počet přeskočených duplicit: %d</string>
-    <string name="keyboard_configure_movable">Teď můžeš přesunout tlačítko nastavení.</string>
-    <string name="keyboard_load_error">Chyba při načítání konfigurace klávesnice: %s</string>
-    <string name="keyboard_add">Přidat</string>
-    <string name="keyboard_key_custom">%s (vlastní)</string>
 
     <string name="title_enable_commit_text">Psaní tahem a hlasem</string>
     <string name="summary_enable_commit_text">Předává víceznakový text ze softwarových klávesnic (psaní gesty, návrhy slov, hlasové diktování). Může rozbít hry, které spoléhají na vstup po jednotlivých klávesách.</string>

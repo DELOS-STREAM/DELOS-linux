@@ -162,12 +162,12 @@ internal class StreamTouch(
 
     /**
      * StreamPointerHandler.getStreamViewRelativeSensitivityXY: with the touch sensitivity on and not 100 %, a finger's motion reaches
-     * the PC scaled by touchSensitivityX and Y, on the right half of the picture only unless it is global (Android measures the half on
+     * the PC scaled by touchSensitivity, on the right half of the picture only unless it is global (Android measures the half on
      * the screen; the picture is centred in the window here). A finger that goes down starts afresh; one that leaves the half forgets
      * its offset, so it does not jump when it comes back.
      */
     private fun sensitive(action: Action, finger: Finger): Pair<Float, Float> {
-        if (!prefs.enableTouchSensitivity || prefs.touchSensitivityX == 100 && prefs.touchSensitivityY == 100) return finger.x to finger.y
+        if (!prefs.enableTouchSensitivity || prefs.touchSensitivity == 100) return finger.x to finger.y
         if (action == Action.DOWN || action == Action.POINTER_DOWN) sensitivity.remove(finger.id)
         if (!prefs.touchSensitivityGlobal && finger.x < area.widthPx / 2f) {
             sensitivity.remove(finger.id)
@@ -178,8 +178,8 @@ internal class StreamTouch(
         if (action == Action.MOVE) {
             val last = sensitivity.getOrPut(finger.id) { Sensitivity() }
             if (last.lastAbsoluteX != -1f) {
-                x = last.lastX + (finger.x - last.lastAbsoluteX) * 0.01f * prefs.touchSensitivityX
-                y = last.lastY + (finger.y - last.lastAbsoluteY) * 0.01f * prefs.touchSensitivityY
+                x = last.lastX + (finger.x - last.lastAbsoluteX) * 0.01f * prefs.touchSensitivity
+                y = last.lastY + (finger.y - last.lastAbsoluteY) * 0.01f * prefs.touchSensitivity
             }
             if (prefs.touchSensitivityRotationAuto) {
                 if (x >= area.widthPx) x = area.widthPx / 2f

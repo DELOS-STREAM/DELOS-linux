@@ -41,11 +41,7 @@
     <string name="settings_actions_import_failed">Import se nezdařil</string>
     <string name="settings_actions_file_open_failed">Soubor se nepodařilo otevřít</string>
     <string name="settings_actions_file_too_large">Soubor je příliš velký</string>
-    <string name="settings_actions_layout_not_text">Rozložení musí obsahovat textové hodnoty</string>
     <string name="settings_actions_no_shortcut_data">Soubor neobsahuje data zkratek</string>
-    <string name="settings_actions_exported">Rozložení exportováno</string>
-    <string name="settings_actions_export_failed">Export se nezdařil</string>
-    <string name="settings_actions_keyboard_reset">Rozložení klávesnice obnoveno</string>
     <string name="settings_actions_no_file_picker">Není k dispozici výběr souborů</string>
     <string name="settings_actions_no_app_for_link">Žádná aplikace tento odkaz neotevře</string>
     <string name="settings_actions_save">Uložit</string>
@@ -58,7 +54,9 @@
     <string name="settings_native_section_stream_menu">Menu streamu</string>
     <string name="settings_native_section_statistics">Statistiky</string>
     <string name="settings_native_section_startup">Spouštění</string>
-    <string name="settings_native_section_paired_pcs">Spárovaná PC</string>
+    <string name="settings_native_section_paired_devices">Spárovaná zařízení</string>
+    <string name="settings_console_add_description">Otevře hledání konzole, stejně jako první dlaždice na úvodní obrazovce.</string>
+    <string name="settings_native_section_xbox_account">Účet XBOX</string>
     <string name="settings_native_section_diagnostics">Diagnostika</string>
     <string name="settings_native_section_game_data">Data her</string>
     <string name="settings_native_no_browser_toast">Není k dispozici žádný prohlížeč</string>
@@ -107,10 +105,10 @@
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Další tlačítko pro menu streamu</string>
-    <string name="settings_native_menu_buttons_description">Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu; otevře ho i krátký stisk Zpět. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno. Guide jde do PC, pošle ho tam i podržení Zpět.</string>
+    <string name="settings_native_menu_buttons_description">Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno.</string>
     <string name="settings_native_menu_buttons_record">Nahrát tlačítka</string>
     <string name="settings_native_menu_swipe_title">Přejetí nahoru otevře menu</string>
-    <string name="settings_native_menu_swipe_description">Otevře menu streamu přejetím nahoru od spodního okraje. Dotyky začínající v této oblasti okraje jsou vyhrazeny pro gesto a do hry se nedostanou. Vypni to, pokud to ruší dotykové ovládání.</string>
+    <string name="settings_native_menu_swipe_description">Otevře menu streamu přejetím nahoru od středu spodního okraje. Vedle dotykového ovládání se prst, který tam začne, do hry nedostane. Vypni to, pokud ti to překáží.</string>
     <string name="settings_native_stats_position_title">Pozice statistik</string>
     <string name="settings_native_stats_position_description">Vybere roh pro úplný panel statistik během streamování. Přesuň ho mimo důležité herní informace. Kompaktní řádek statistik zůstává vždy nahoře uprostřed.</string>
     <string name="settings_native_stats_top_left">Vlevo nahoře</string>
@@ -160,12 +158,10 @@
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Verze</string>
     <string name="settings_native_version_description">Zobrazí nainstalovanou verzi aplikace DELOS. Při hlášení problému ji uveď, aby šlo identifikovat dotčené sestavení.</string>
-    <string name="settings_native_based_title">Vychází z</string>
-    <string name="settings_native_based_description">Uvádí open-source projekty pro streamování her, na kterých je aplikace DELOS založena. Jejich kód je šířen pod licencí GNU General Public License verze 3.</string>
     <string name="settings_native_welcome_title">Zopakovat uvítání</string>
     <string name="settings_native_welcome_description">Znovu přehraje úvod a tutoriál pro gamepad. Použij ho, když si chceš připomenout pokyny k navigaci; profily, nastavení ani spárovaná PC se neresetují.</string>
     <string name="settings_native_diag_logs_title">Ukládat diagnostické záznamy</string>
-    <string name="settings_native_diag_logs_description">Zaznamenává nedávné události a chyby do malého místního logu pro řešení problémů. Nic se automaticky neodesílá. Vypnutím se přestanou ukládat nové záznamy; log můžeš v případě potřeby sdílet sám v Informacích pro ladění.</string>
+    <string name="settings_native_diag_logs_description">Zaznamenává nedávné události a chyby do malého místního logu pro řešení problémů. Nic se automaticky neodesílá. Vypnutím se přestanou ukládat nové záznamy; log můžeš v případě potřeby sdílet pomocí řádků níž.</string>
     <string name="settings_native_igdb_title">Metadata her · IGDB</string>
     <string name="settings_native_igdb_description">Uvádí IGDB jako zdroj informací o hrách a žánrů zobrazených v aplikaci DELOS. Tyto údaje popisují hru, ne možnosti tvého aktuálního streamu.</string>
     <string name="settings_native_pcgw_title">Technická data · PCGamingWiki</string>
@@ -240,22 +236,19 @@
     <string name="settings_game_saved_note">Ukládá se automaticky · platí od příštího streamu</string>
     <string name="settings_native_section_displays">Displeje</string>
     <string name="settings_native_second_display_title">Druhý displej</string>
-    <string name="settings_native_second_display_description">Určuje, zda se druhá obrazovka bere jako externí monitor, nebo jako vestavěný doprovodný panel. Nech automatickou detekci, pokud „Ladicí informace“ neurčují obrazovku chybně.</string>
+    <string name="settings_native_second_display_description">Určuje, zda se druhá obrazovka bere jako externí monitor, nebo jako vestavěný doprovodný panel. Nech automatickou detekci, pokud si je DELOS neplete.</string>
     <string name="settings_native_second_display_automatic">Automaticky</string>
     <string name="settings_native_second_display_external">Externí displej</string>
     <string name="settings_native_second_display_built_in">Součást zařízení</string>
-    <string name="settings_native_help_second_display_automatic">Automaticky rozliší monitor nebo TV od panelu vestavěného v zařízení. Nech vybráno, pokud „Ladicí informace“ hlásí druhou obrazovku správně.</string>
-    <string name="settings_native_help_second_display_external">Určí druhou obrazovku jako monitor nebo TV, takže na ni může streamovat režim externího displeje. Vyber, pokud „Ladicí informace“ chybně označují tvůj monitor za vestavěný panel.</string>
-    <string name="settings_native_help_second_display_built_in">Určí druhou obrazovku jako součást tohoto zařízení, nikdy jako externí cíl streamu. Vyber, pokud „Ladicí informace“ chybně označují vestavěný panel za monitor nebo TV.</string>
+    <string name="settings_native_help_second_display_automatic">Automaticky rozliší monitor nebo TV od panelu vestavěného v zařízení. Nech vybráno, pokud si je DELOS neplete.</string>
+    <string name="settings_native_help_second_display_external">Určí druhou obrazovku jako monitor nebo TV, takže na ni může streamovat režim externího displeje. Vyber, pokud DELOS tvůj monitor mylně bere jako vestavěný panel.</string>
+    <string name="settings_native_help_second_display_built_in">Určí druhou obrazovku jako součást tohoto zařízení, nikdy jako externí cíl streamu. Vyber, pokud DELOS vestavěný panel mylně bere jako monitor nebo TV.</string>
     <string name="settings_native_main_screen_title">Hlavní obrazovka</string>
     <string name="settings_native_main_screen_description">Vybírá, který vestavěný panel na zařízení se dvěma obrazovkami zobrazuje knihovnu a streamovanou hru. Druhý panel nabízí doprovodné ovládání a informace; nejde o nastavení externího monitoru.</string>
     <string name="settings_native_main_screen_automatic">Automaticky</string>
     <string name="settings_native_main_screen_swapped">Prohozeno</string>
     <string name="settings_native_help_main_screen_automatic">Použije větší vestavěný panel pro knihovnu aplikací a stream. Druhý panel slouží jako doprovodná obrazovka. Vyber pro běžné uspořádání dvou obrazovek.</string>
     <string name="settings_native_help_main_screen_swapped">Použije menší vestavěný panel pro knihovnu aplikací a stream. Větší panel se stane doprovodnou obrazovkou. Vyber pro obrácení běžného uspořádání dvou obrazovek.</string>
-    <string name="settings_back_game_bar_title">Zpět jako Guide a Task View</string>
-    <string name="settings_back_game_bar_description">Při streamu z PC je krátký stisk Zpět Guide (Overlay služby Steam, Game Bar) a podržení otevře Task View ve Windows. Vypnuto: krátký stisk otevře menu streamu a podržení je Guide. Na PlayStation je Zpět vždy tlačítko PS.</string>
-    <string name="settings_menu_buttons_windows_back_description">Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno.</string>
     <string name="settings_section_video">Kvalita videa</string>
     <string name="settings_section_timing">Časování a dekódování</string>
     <string name="settings_section_network">Síť</string>
@@ -263,12 +256,9 @@
     <string name="settings_section_enhancement">Vylepšení obrazu</string>
     <string name="settings_section_refresh">Obnovovací frekvence</string>
     <string name="settings_section_rumble">Vibrace</string>
-    <string name="settings_section_motion">Pohybové senzory</string>
-    <string name="settings_section_mouse">Myš a dotyk</string>
     <string name="settings_section_physical_keyboard">Fyzická klávesnice</string>
     <string name="settings_section_onscreen_keyboard">Klávesnice na obrazovce</string>
     <string name="settings_section_send_keys">Odeslat klávesy</string>
-    <string name="settings_section_controllers">Gamepady</string>
     <string name="settings_section_stream_audio">Zvuk streamu</string>
     <string name="settings_section_clipboard">Schránka</string>
     <string name="settings_section_colors">Motiv a barvy</string>
@@ -281,4 +271,22 @@
     <string name="discord_presence_pairing">Páruje zařízení</string>
     <string name="discord_presence_setup">Nastavuje aplikaci DELOS</string>
     <string name="discord_presence_via">přes DELOS</string>
+    <string name="settings_scope_global">Globální</string>
+    <string name="settings_scope_two">%1$s a %2$s</string>
+    <string name="settings_scope_three">%1$s, %2$s i %3$s</string>
+    <string name="settings_scope_for">Platí pro %1$s.</string>
+    <string name="settings_scope_same_for">Stejné pro %1$s.</string>
+    <string name="settings_scope_only_for">Platí jen pro %1$s.</string>
+    <string name="settings_scope_nowhere_else">Jinde tahle volba není.</string>
+    <string name="settings_scope_only_in">Je jen v nastavení %1$s.</string>
+    <string name="settings_scope_has_own">%1$s má svoji hodnotu.</string>
+    <string name="settings_scope_have_own">%1$s mají svoji hodnotu.</string>
+    <string name="settings_scope_hold">Podržením {A} ji použiješ i tam.</string>
+    <string name="settings_scope_hold_touch">Podržením řádku ji použiješ i tam.</string>
+    <string name="settings_scope_mixed">Něco platí jen pro %1$s, něco pro všechny.</string>
+    <string name="settings_scope_use_for">Použít %1$s i pro</string>
+    <string name="settings_scope_everywhere">Použít všude</string>
+    <string name="settings_scope_now">teď %1$s</string>
+    <string name="settings_scope_refuses">%1$s nenabízí %2$s</string>
+    <string name="settings_scope_copied">%1$s: %2$s i pro %3$s</string>
 </resources>

@@ -92,7 +92,7 @@ class TvStageTest {
     }
 
     @Test fun theSideMenuFloatsInsideTheFrame() {
-        val box = SideMenuStyle.of(tv = true, tv).frame(tv, need = 0f)
+        val box = SideMenuStyle.frame(tv, need = 0f)
         at(179.58f, box.left, "left"); at(179.58f, box.top, "top"); at(179.58f, tv.stageHeight - box.bottom, "bottom")
     }
 

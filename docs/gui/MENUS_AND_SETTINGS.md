@@ -442,14 +442,14 @@ The tabs of settings, per-app settings and artwork are `TabPill` in `screens/Set
 
 ### 9.0 Header row and tab text
 
-Settings, the PlayStation settings and the per-game settings share ONE header row (owner, 2026-12-18; `screens/SettingsHeader.kt ·
+Settings, the consoles' settings and the per-game settings share ONE header row (owner, 2026-12-18; `screens/SettingsHeader.kt ·
 SettingsHeader`, Apple `SettingsHeader.swift`), at the content area's top on every shape:
 
 | Element | Value |
 |---|---|
-| Title | Left, exactly flush with the content's left edge (the margin: 150 on 16:9, 48 + cutout compact); Unbounded SemiBold 34 (was 46 on its own row). Per game: the eyebrow over the game's name (34), which keeps at least 240 px when the tabs need the room |
+| Title | Left, exactly flush with the content's left edge (the margin: 150 on 16:9, 48 + cutout compact); Unbounded SemiBold 34 (was 46 on its own row). Per game: the eyebrow over the game's name (34), which keeps at least 240 px when the tabs need the room. On a subpage: the tab's name (per game "the game · the tab") over the page's, in the same look, always whole |
 | Tabs | The L1 / R1 row between the title (32 px after it) and the button: centred on the stage while that keeps them in their room, else flush against the button; scrolling inside their room where wider |
-| Button | A round icon button (`CircleIconButton`, the tab row's height, 64 at least), exactly flush with the content's right edge: Search (Settings and the PlayStation settings; Y), per game Reset all with the custom count on it |
+| Button | A round icon button (`CircleIconButton`, the tab row's height, 64 at least), exactly flush with the content's right edge: Search (Settings; Y), per game Reset all with the custom count on it |
 | Breathing | While the button has the focus the tabs give way toward the start (`SettingsLayout.circleGive`) |
 | Row height | 76 (the tab row's); the list starts 30 px under it (compact 8), the help panel level with the list |
 
@@ -457,11 +457,10 @@ The tabs keep their text. A row wider than its room scrolls there with fades at 
 the room cannot show three labelled tabs even scrolling (`SettingsHeaderLayout.collapses`: the 4 in 4:3 handheld in the longest languages)
 do the unselected tabs show their icons alone; a phone never does. Artwork's compact tabs follow the same rule.
 
-The PlayStation settings' search (`Screen.PsSettingsSearch`) is the PC settings' search on the console's rows of every shown tab; a result
-opens its tab with the row focused, B returns to the row it was opened from.
+The search covers every row the platform has; a result opens its tab and page with the row focused, B returns to the row it was opened from.
 
 The global list follows the Android section order in [Settings](../SETTINGS.md#tabs), shared by native and
-XML-backed rows through `SettingsLayout.kt`. Section headings are read-only, omitted from focus order and hidden
+XML-backed rows through `SettingsLayout.kt`. Section headings ([Settings heading](../DESIGN_SYSTEM.md#settings-heading)) are read-only, omitted from focus order and hidden
 when their last applicable row is absent. Search uses the same section titles and ordered rows; Japanese and
 Chinese letter pickers include readings for the localized headings. Grouping never changes dependency or visibility
 rules; a dependent row stays after its parent. Apple must port this grouping 1:1, not infer groups from legacy XML categories.
@@ -476,32 +475,36 @@ Space to the end of the keys, the keys as large as the room allows down to the 6
 small, the keys keep their size and scroll up and down in their box (owner, 2026-12-15, prototype `build/audit-protos/search`,
 "B, then C"; `LetterPicker.fit`). The compact picker (two rows scrolling sideways) is unchanged.
 
-### PlayStation settings tabs
+### Subpages of Controls
 
-`screens/ConsoleSettings.kt` is the settings screen of every console platform; `shell/ps/PsSettingsScreen.kt` gives it the PlayStation's rows.
-Its tabs are Stream, Picture, Network, Controls, Audio and Appearance (Ambient mode, and Edge blur: the profile's one value, the
-same row as in Settings → Appearance); L1/R1 switch them.
-Its rows use the same localized, non-focusable section heading as global Settings; the ordered sections are in
-[Settings](../SETTINGS.md#playstation-settings). `PsSettingsLayout.kt` gives every classic, automatic-bitrate and
-console-only row exactly one section. Hidden and unavailable rows keep their existing rules.
-Frame pacing offers four choices on every console: Lowest latency, Balanced, Smoothest video and Fast V-Sync. The search finds a
-console's row only by the choices that row offers (`PsSettingsLogic.searchTerms`).
-Storage and console-specific rows: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
+Controls is a list of entries, each opening its own page (owner, 2026-12-31; [Settings subpage](../DESIGN_SYSTEM.md#settings-subpage)): Gamepad, Rumble,
+Gyroscope, DELOS Geranos, Mouse and trackpad (a PC's alone), Keyboard, Stream menu. `settings/ControlsPages.kt` is the
+one table; which row stands where: [Settings](../SETTINGS.md#controls).
 
-### XBOX settings tabs
-
-`shell/xbox/XboxSettingsScreen.kt`, on the same screen; the status bar's badge says "XBOX settings". The rows are the PlayStation's (owner,
-2026-12-28): `consoleRows` builds both, `ConsoleSettingsKind` holds what differs, and `XboxPrefsTest` fails when a PlayStation row is
-missing without being listed in `LEFT_OUT`. The values are the console's own (`XboxPrefs`); the keys both consoles have keep their `ps_` name.
-
-| Tab | Rows |
+| Event | What happens |
 |---|---|
-| Stream | Resolution (Automatic, 720p, 1080p, 1440p), frame rate (30, 60), bitrate, automatic bitrate, format (information: H.264, SDR), the two rows for metered networks, frame pacing (PlayStation's four choices) |
-| Picture, Appearance | As on PlayStation |
-| Network | With the cloud: **Server**; then as on PlayStation, without internet play |
-| Controls | As on PlayStation, without the USB DualSense and the touchscreen as a touchpad; gyro aiming names LT |
-| Audio | Sound on this device, audio buffer, swap left and right |
-| Account | With the cloud: plan and hours left; the signed-in account; sign in or out. Always the last tab |
+| A or a tap on an entry | The page comes in from the right, the focus on its first row |
+| B on a page | Back to the entries, the focus on the page's entry; B there leaves the screen |
+| L1 / R1, a tab, a swipe | The next tab; Controls opens at its entries again |
+| Advanced | Its rows open under it, the focus stays on the switch |
+| A search result | Its page at the row, Advanced open when the row is one of its rows |
+| Settings opened anew | The entries |
+
+### One screen for PC, PlayStation and XBOX
+
+`screens/SettingsScreen.kt` is the settings of every platform (owner, 2026-12-30): the same tabs, sections, pages and order (`SettingsLayout`), each platform with
+the rows it has (`SettingScopes`; [Settings](../SETTINGS.md#one-value-or-one-per-platform)). The status bar's badge says whose they are; the PC's, PlayStation's
+and XBOX's colours stay their own. The consoles' own rows are made in `shell/ps/ConsoleSettingsRows.kt` (`consoleSettings`; what differs between them is
+`ConsoleSettingsKind`) and `shell/xbox/XboxSettingsRows.kt`. A console's settings open on their first tab; back from a screen opened there, they stand where they stood.
+
+| On a row | |
+|---|---|
+| Badge | Behind the name (and BETA), a line lower only where the name leaves no room: the platform's mark and name, or a globe and "Global"; on a page's entry one or both, in the search results too |
+| Help | Under the name, with the mark: whose value it is and who has a value of their own |
+| Holding A, holding the row, Options | The row's list, then "Use … also for" with one line per other place: what it holds now (A gives it the value, with Undo in the toast), the check where it is the same, dimmed where the value is not offered; "Use everywhere" first when two or more would change. For a slider the list has Adjust instead of values |
+
+Frame pacing offers four choices on every console: Lowest latency, Balanced, Smoothest video and Fast V-Sync. The search finds a
+console's row only by the choices that row offers (`PsSettingsLogic.searchTerms`). An XBOX's keys that a PlayStation has too keep their `ps_` name.
 
 The bitrate goes from 2 to 30 Mbit/s with PlayStation's three zones (`ConsoleBitrate`; numbers `XboxPrefs.sureKbps` and `reportedKbps`). What limits an XBOX is the
 quality tier of the chosen size, and DELOS asks for the high quality one of 720p and 1080p (`XboxQuality.tier`), for a game of the cloud too.
@@ -570,7 +573,7 @@ dies, reads "Unavailable" too, without the toast; on the PlayStation side its ro
    icon, and a collapsed tab shows its label while focused. On every other device rules 1 to 7 hold unchanged.
 9. The start screen's `PC | PlayStation` switch on the status bar's line follows rules 1 to 8 like every tab row: L1 / R1, a
    tap or a click switch it and the D-pad never stops on it; Up from the circles keeps the focus on the circles (the shell's
-   root takes a press toward nothing, `keepDirectionalFocus`, so the focus is never lost). A desktop window's buttons on the
+   root takes a press toward nothing, `keepDirectionalFocus`, so the focus is never lost; should nothing have it all the same, a press gives it back, `ScreenFocus`). A desktop window's buttons on the
    same line are pointer only (`WindowControls.Buttons`), so Up never moves the focus to an element that draws no ring.
 
 ### 9.2 Tab pill

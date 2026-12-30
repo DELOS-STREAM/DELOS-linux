@@ -19,7 +19,6 @@
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">Mouse emulation on</string>
     <string name="stream_mouse_emulation_off">Mouse emulation off</string>
-    <string name="keyboard_custom_keys_error">The custom keys could not be loaded</string>
     <!-- An opened .art shortcut file that is damaged, too large or not readable -->
     <string name="scut_art_unreadable">This shortcut file cannot be read</string>
 

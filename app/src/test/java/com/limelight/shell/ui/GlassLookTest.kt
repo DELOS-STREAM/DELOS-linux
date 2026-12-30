@@ -1,8 +1,11 @@
 package com.limelight.shell.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,21 +57,40 @@ class GlassLookTest {
         assertEquals(1.5f, deck.glassLinePx(2.3f, .4f), 0f)
     }
 
-    @Test fun aDarkPaletteTintIsLiftedInItsOwnHueALightOneStaysAsItIs() {
-        // The iPad calibration: a dark navy surface over Haze glass is laid lighter and quieter, same hue and share
-        val dark = hsl(222f, 20f, 14f, .72f)
-        val over = GlassRole.CONTROL.paletteOverTint(dark)
-        assertEquals(.72f * GLASS_TINT_SHARE, over.alpha, .005f)
-        val up = lifted(dark, GLASS_LIFT_SMALL).copy(alpha = 1f)
-        val expected = hsl(222f, 20f * GLASS_LIFT_SATURATION, GLASS_LIFT_SMALL * 100f)
-        assertEquals(expected.red, up.red, .01f)
-        assertEquals(expected.blue, up.blue, .01f)
-        assertEquals(up, over.copy(alpha = 1f))
-        // A light theme's surface is lighter than any lift and keeps its colour
-        val light = hsl(222f, 60f, 99f, .74f)
-        assertEquals(light.copy(alpha = 1f), GlassRole.PANEL.paletteOverTint(light).copy(alpha = 1f))
-        // A grey keeps no hue
-        val grey = lifted(Color(30, 30, 30), .5f)
-        assertEquals(grey.red, grey.blue, .005f)
+    /** The iPad's rule (owner, 2026-12-30): a small regular glass is nearly sharp, a window and the side menu blur what they stand over. */
+    @Test fun regularGlassBlursBySizeAloneAndNeverLessForALargerOne() {
+        assertEquals("the sides rise", PANEL_BLUR.map { it.first }, PANEL_BLUR.map { it.first }.distinct().sorted())
+        assertEquals("so does the blur", PANEL_BLUR.map { it.second }, PANEL_BLUR.map { it.second }.distinct().sorted())
+        // A pill's height is as clear as the smallest point says
+        assertTrue(PANEL_BLUR.first().first >= PILL_HEIGHT && PANEL_BLUR.first().second < 1f)
+        // Every window, the side menu and the help panel are past the last point on their shorter side: one blur, that does not change as they grow
+        for (side in listOf(SIDE_MENU_WIDTH, 760f, 520f)) assertTrue("$side", side >= PANEL_BLUR.last().first)
+    }
+
+    /** The luma and colour of regular glass with its [tint] over a flat grey [ground], as the shader and the refitted Haze lay it. */
+    private fun panel(ground: Float, dark: Boolean, tint: Color, text2: Color): Color {
+        val over = GlassRole.PANEL.overTint(tint)
+        val tone = LensGlass.tone(large = true, dark, m = 300f, ground, if (dark) 0f else LensGlass.floor(over, text2))
+        return over.compositeOver(Color(tone, tone, tone))
+    }
+
+    private fun everyPalette(dark: Boolean, check: (String, DelosColors) -> Unit) {
+        for (side in com.limelight.shell.side.PlatformSide.entries) for (palette in com.limelight.shell.settings.Palette.entries)
+            check("$side $palette", side.colors(com.limelight.shell.settings.Appearance(dark = dark, palette = palette), null))
+    }
+
+    @Test fun textsReadOnADarkPanelOverAnyGround() = everyPalette(dark = true) { name, c ->
+        for (tint in listOf(c.surface, c.surface2, c.surface3)) for (ground in 0..10) {
+            val contrast = Legibility.contrast(c.text.luminance(), panel(ground / 10f, true, tint, c.text2).luminance())
+            assertTrue("$name over $ground: $contrast", contrast >= Legibility.MIN_CONTRAST)
+        }
+    }
+
+    /** The measured glass alone left the second text at 3.2 over a dark picture ([LensGlass.floor]). */
+    @Test fun bothTextsReadOnALightPanelOverADarkPicture() = everyPalette(dark = false) { name, c ->
+        for (tint in listOf(c.surface, c.surface2, c.surface3)) for (ground in 0..10) for (text in listOf(c.text, c.text2)) {
+            val contrast = Legibility.contrast(text.luminance(), panel(ground / 10f, false, tint, c.text2).luminance())
+            assertTrue("$name over $ground: $contrast", contrast >= Legibility.MIN_CONTRAST)
+        }
     }
 }

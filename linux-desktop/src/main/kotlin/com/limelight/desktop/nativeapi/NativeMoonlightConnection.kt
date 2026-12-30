@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.nativeapi
 
+import com.limelight.nvstream.input.HostInput
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.nvstream.HostRoute
@@ -103,6 +104,9 @@ class NativeMoonlightConnection(
     private val lifecycleLock = Any()
     private val shutdownRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Hears of every input of the player that goes to the PC (NvConnection's InputPermissionWatch). Set before the start. */
+    @Volatile var inputUsed: ((HostInput) -> Unit)? = null
+
     /** Synchronous because LiStartConnection owns its setup sequence. Run from a background thread. */
     fun startBlocking(address: String): Int {
         synchronized(lifecycleLock) {
@@ -155,6 +159,8 @@ class NativeMoonlightConnection(
      */
     fun sendKey(keyCode: Int, down: Boolean, modifiers: Int, nonNormalized: Boolean = false) {
         require(keyCode in 1..0xffff && modifiers in 0..0xff)
+        // Keys are also let go when the stream loses the focus
+        if (down) inputUsed?.invoke(HostInput.KEYBOARD)
         nativeSendKey(keyCode, if (down) 0x03 else 0x04, modifiers, if (nonNormalized) SS_KBE_FLAG_NON_NORMALIZED else 0)
     }
 
@@ -163,30 +169,41 @@ class NativeMoonlightConnection(
 
     /** Types [text] on the PC as UTF-8 (LiSendUtf8TextEvent): characters no key of the PC's keyboard has. */
     fun sendUtf8Text(text: String) {
-        if (text.isNotEmpty()) nativeSendUtf8Text(text)
+        if (text.isEmpty()) return
+        inputUsed?.invoke(HostInput.KEYBOARD)
+        nativeSendUtf8Text(text)
     }
 
     fun sendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int) {
         if (referenceWidth !in 1..Short.MAX_VALUE || referenceHeight !in 1..Short.MAX_VALUE) return
+        inputUsed?.invoke(HostInput.MOUSE)
         nativeSendMousePosition(x.coerceIn(0, referenceWidth - 1), y.coerceIn(0, referenceHeight - 1), referenceWidth, referenceHeight)
     }
 
     fun sendMouseButton(button: Int, down: Boolean) {
         require(button in 1..5)
+        if (down) inputUsed?.invoke(HostInput.MOUSE)
         nativeSendMouseButton(button, if (down) 0x07 else 0x08)
     }
 
     fun sendMouseScroll(amount: Int) {
-        if (amount != 0) nativeSendMouseScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
+        if (amount == 0) return
+        inputUsed?.invoke(HostInput.MOUSE)
+        nativeSendMouseScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
     }
 
     /** The horizontal wheel, positive to the right, in 120ths of a notch. */
     fun sendMouseHScroll(amount: Int) {
-        if (amount != 0) nativeSendMouseHScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
+        if (amount == 0) return
+        inputUsed?.invoke(HostInput.MOUSE)
+        nativeSendMouseHScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
     }
 
     /** Relative pointer motion (the pointer is captured), in client pixels. */
-    fun sendMouseMove(dx: Int, dy: Int) = nativeSendMouseMove(dx, dy)
+    fun sendMouseMove(dx: Int, dy: Int) {
+        inputUsed?.invoke(HostInput.MOUSE)
+        nativeSendMouseMove(dx, dy)
+    }
 
     fun sendKeepAlive() = nativeSendKeepAlive()
 

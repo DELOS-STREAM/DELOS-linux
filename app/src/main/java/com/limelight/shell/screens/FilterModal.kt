@@ -109,7 +109,7 @@ import com.limelight.shell.ui.fadeEdges
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
-import com.limelight.shell.ui.glassPanel
+import com.limelight.shell.ui.glassWindow
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.cpx
@@ -282,7 +282,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         Modifier
             // 1240 on a stage that has it; the compact one (small panels) keeps the 48 px margin on each side
             .width((if (stage.shape == StageShape.COMPACT) stage.stageWidth - 2f * SettingsLayout.margin(stage) else minOf(1240f, stage.stageWidth - 60f)).px)
-            .glassPanel(colors.surface3, shape, haze)
+            .glassWindow(shape, haze)
             .border(1.px, colors.line, shape)
             // Under the Reset / Show pills the room is not scaled down on the compact stage: the focused pill's glow (44 px under it) ends inside the panel
             .padding(horizontal = 40.cpx).padding(top = 44.cpx, bottom = 44.px)
@@ -309,7 +309,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
         // Share the cursor across the chip rows without changing spatial D-pad navigation.
         RowGlideHost(
-            ring = FocusRing(ChipFocus.LOOK.band, ChipFocus.LOOK.outset), corner = 999f, focusScale = ChipFocus.LOOK.scale,
+            ring = ChipFocus.LOOK.ring, corner = 999f, focusScale = ChipFocus.LOOK.scale,
             fill = null, glow = null,
             // The edges fade only while chips continue behind them, so the ring of a chip in the first or the last row is not dimmed
             modifier = Modifier.weight(1f, fill = false).fadeEdges(stage, chipScroll, LibraryFilterLayout.FADE_TOP, LibraryFilterLayout.FADE_BOTTOM),
@@ -422,9 +422,12 @@ private fun FilterDivider() {
     Box(Modifier.fillMaxWidth().height(1.px).background(LocalDelosColors.current.line))
 }
 
-/** The filter chips' focus ([FilterChip], the Artwork strip's chips): 1.05 and a 3 px band 3 px outside, the gliding plate of their [RowGlideHost] drawn around the scaled chip. */
+/**
+ * The filter chips' focus ([FilterChip], the Artwork strip's chips): 1.05 and a 3 px band 3 px outside, the gliding plate of their [RowGlideHost] drawn around
+ * the scaled chip. Its drops fit in the [ChipFocus.ROW_ROOM] a scrolling row keeps for them.
+ */
 internal object ChipFocus {
-    val LOOK = FocusLook(scale = 1.05f, outset = 3f, band = 3f, ringScales = false)
+    val LOOK = FocusLook(scale = 1.05f, outset = 3f, band = 3f, ringScales = false, drops = .36f)
 
     /** A [FilterChip]'s least height. */
     const val HEIGHT = 60f
@@ -495,7 +498,7 @@ internal fun FilterChip(
                 true
             })
             .focusEffects(
-                onClick = onClick, corner = 999f, focusScale = ChipFocus.LOOK.scale, ring = FocusRing(ChipFocus.LOOK.band, ChipFocus.LOOK.outset), glow = null,
+                onClick = onClick, corner = 999f, focusScale = ChipFocus.LOOK.scale, ring = ChipFocus.LOOK.ring, glow = null,
                 onFocusChange = { focused = it }, glide = true,
             )
             .then(if (selected) Modifier else Modifier.glassHalo(CircleShape))

@@ -7,13 +7,17 @@ import com.limelight.utils.RumblePreferences
 object GeranosPrefs {
     /** The switch of the touch gamepad. */
     const val ENABLED = "checkbox_geranos"
+    /** The controls are there only while no controller is ([GeranosPresence]). */
+    const val ONLY_WITHOUT = "checkbox_geranos_only_without_controller"
     const val LAYOUT = "list_geranos_layout"
     const val MAIN = "list_geranos_main"
     const val CAMERA = "list_geranos_camera"
     const val SENSITIVITY = "seekbar_geranos_sensitivity"
     const val INVERT = "checkbox_geranos_invert"
     const val DEAD_ZONE = "seekbar_geranos_dead_zone"
-    const val SIZE = "seekbar_geranos_size"
+    /** Percent of what suits the window ([GeranosLayout.base]); until 2026-12-30 `seekbar_geranos_size`, of one size for every screen ([GeranosMigration]). */
+    const val SIZE = "seekbar_geranos_scale"
+    val SIZES = 80..130
     const val OPACITY = "seekbar_geranos_opacity"
     const val OPACITY_DEFAULT = 75
     const val TOGGLES = "checkbox_geranos_toggle"
@@ -24,7 +28,7 @@ object GeranosPrefs {
 
     /** Every row of DELOS Geranos in its order, with what it is when nothing is stored (as `preferences.xml`). */
     val DEFAULTS: Map<String, Any> = linkedMapOf(
-        ENABLED to false, LAYOUT to "clean", PINS to "none", MAIN to "a", CAMERA to "stick", SENSITIVITY to 100, INVERT to false, DEAD_ZONE to 25,
+        ENABLED to false, ONLY_WITHOUT to true, LAYOUT to "clean", PINS to "none", MAIN to "a", CAMERA to "stick", SENSITIVITY to 100, INVERT to false, DEAD_ZONE to 25,
         SIZE to 100, OPACITY to OPACITY_DEFAULT, TOGGLES to true, HAPTICS to true, RUMBLE to true,
     )
     val KEYS: Set<String> get() = DEFAULTS.keys
@@ -65,7 +69,7 @@ object GeranosPrefs {
             },
             sensitivity = number(SENSITIVITY, 40..250),
             invert = values[INVERT] == true,
-            size = number(SIZE, 80..130),
+            size = number(SIZE, SIZES),
             floor = number(DEAD_ZONE, 0..40),
             toggles = values[TOGGLES] == true,
         )
@@ -80,7 +84,7 @@ object GeranosPrefs {
         val on = values[ENABLED] == true
         val layout = values[LAYOUT] ?: "clean"
         return when (key) {
-            LAYOUT, SIZE, OPACITY, HAPTICS, RUMBLE -> on
+            ONLY_WITHOUT, LAYOUT, SIZE, OPACITY, HAPTICS, RUMBLE -> on
             FEEL_ROW, STRENGTH_ROW -> on && values[RUMBLE] != false
             MAIN, CAMERA, SENSITIVITY, INVERT, TOGGLES -> on && layout != "gamepad"
             DEAD_ZONE -> on && layout != "gamepad" && values[CAMERA] != "mouse"

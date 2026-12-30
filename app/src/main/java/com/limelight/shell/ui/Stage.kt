@@ -13,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -214,11 +216,15 @@ fun Modifier.focusRoom(horizontal: Dp = 0.dp, vertical: Dp = 0.dp): Modifier = l
  */
 @OptIn(ExperimentalFoundationApi::class)
 class MarginBringIntoView internal constructor(
-    private val before: Float,
+    private val room: Float,
     private val after: Float,
     private val scroller: FocusScroller,
     private val toEnds: Boolean = false,
+    /** What the focused element needs besides over it: a heading that belongs to it. */
+    private val over: () -> Float = { 0f },
 ) : BringIntoViewSpec {
+    private val before get() = room + over()
+
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         // Where the element will be once the running scroll has arrived, so a retarget is measured against its destination.
         // While the pointer is the input it owns the scrolling: a focus it moved stays where it is (PointerFocus)
@@ -313,13 +319,14 @@ class FocusScroller(
     }
 }
 
-/** A [MarginBringIntoView] for the scrollable [state]; provide it as `LocalBringIntoViewSpec`. [toEnds]: see [MarginBringIntoView]. */
+/** A [MarginBringIntoView] for the scrollable [state]; provide it as `LocalBringIntoViewSpec`. [over]: pixels the focused element needs besides over it, asked when it is focused. [toEnds]: see [MarginBringIntoView]. */
 @Composable
-fun rememberMarginBringIntoView(state: ScrollableState, before: Float, after: Float, stagePx: Float, toEnds: Boolean = false): MarginBringIntoView {
+fun rememberMarginBringIntoView(state: ScrollableState, before: Float, after: Float, stagePx: Float, toEnds: Boolean = false, over: () -> Float = { 0f }): MarginBringIntoView {
+    val nowOver by rememberUpdatedState(over)
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     return remember(state, before, after, stagePx, reducedMotion, toEnds) {
-        MarginBringIntoView(before, after, FocusScroller(state, scope, stagePx, reducedMotion), toEnds)
+        MarginBringIntoView(before, after, FocusScroller(state, scope, stagePx, reducedMotion), toEnds) { nowOver() }
     }
 }
 

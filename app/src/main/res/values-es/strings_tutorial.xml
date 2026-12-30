@@ -35,8 +35,7 @@
     <string name="tutorial_stream_chord_body">Mientras juegas, pulsa %1$s a la vez y suelta los botones para abrir el menú del stream: teclado, overlay de rendimiento, bitrate y más. Guide va a tu PC.</string>
     <string name="tutorial_stream_chord_try">Pulsar %1$s a la vez y soltar</string>
     <string name="hint_guide_title">Guide en tu PC</string>
-    <string name="hint_guide_handheld">Pulsa Guide o mantén pulsado Atrás medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
-    <string name="hint_guide_back">Pulsa Guide o pulsa brevemente Atrás para enviar Guide al PC: el overlay de Steam o la Game Bar. Mantén Atrás para la Vista de tareas en Windows.</string>
+    <string name="hint_guide_back">Pulsa Guide o pulsa brevemente Atrás para enviar Guide al PC: el overlay de Steam o la Game Bar. Mantén cualquiera de los dos para la Vista de tareas en Windows.</string>
     <string name="tutorial_leave_title">Desconectar o cerrar</string>
     <string name="tutorial_leave_body">Desconectar deja el juego abierto en tu PC para que puedas volver más tarde. Cerrar app cierra el juego en tu PC sin preguntar.</string>
     <string name="tutorial_leave_try">Elige Desconectar</string>
@@ -50,7 +49,7 @@
     <string name="tutorial_tap_try">Toca el juego seleccionado</string>
     <string name="tutorial_pull_try">Arrastra el juego hacia arriba</string>
     <string name="tutorial_hold_touch_try">Mantén pulsado el juego</string>
-    <string name="tutorial_stream_touch_body">Mientras juegas, desliza hacia arriba desde el borde inferior o usa el gesto Atrás del teléfono para abrir el menú del stream.</string>
+    <string name="tutorial_stream_touch_body">Mientras juegas, desliza hacia arriba desde el centro del borde inferior o usa el gesto Atrás del teléfono para abrir el menú del stream.</string>
     <string name="tutorial_stream_touch_try">Desliza hacia arriba desde abajo</string>
     <string name="tutorial_ps_touch_body">En un stream de PlayStation, tu pantalla es el panel táctil de DualSense: desliza y toca como en el mando.</string>
 

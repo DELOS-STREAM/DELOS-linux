@@ -74,7 +74,6 @@ com/limelight/shell/screens/SettingsSearchReadings.kt
 com/limelight/shell/screens/TrailerQuality.kt
 com/limelight/shell/settings/AspectRatios.kt
 com/limelight/shell/settings/DiscordPresenceSetting.kt
-com/limelight/shell/settings/PhoneOnlySettings.kt
 com/limelight/shell/ui/FocusedListPolicy.kt
 com/limelight/shell/ui/HyperspaceConfig.kt
 com/limelight/shell/ui/LaunchStageQueue.kt
@@ -87,7 +86,6 @@ com/limelight/shell/settings/TutorialStore.kt
 com/limelight/shell/link/LinkMonitor.kt
 com/limelight/shell/link/LinkResult.kt
 com/limelight/shell/link/LinkVerdictText.kt
-com/limelight/shell/ps/PsSettingsLayout.kt
 com/limelight/shell/ui/Cue.kt
 com/limelight/shell/ui/Shockwave.kt
 com/limelight/shell/ui/CueHaptics.kt
@@ -226,7 +224,6 @@ com/limelight/binding/input/touch/TouchArea.java
 com/limelight/binding/input/touch/TouchContext.java
 com/limelight/binding/input/touch/TouchTimer.java
 com/limelight/binding/input/touch/TrackpadContext.java
-com/limelight/binding/input/keyboard/KeyBoardGeometry.java
 com/limelight/binding/video/CrashListener.java
 com/limelight/binding/video/DisplayTimestampTracker.java
 com/limelight/binding/video/FlowGovernor.java
@@ -266,6 +263,7 @@ com/limelight/nvstream/av/video/VideoDecoderRenderer.java
 com/limelight/nvstream/http/HostHttpResponseException.java
 com/limelight/nvstream/http/NvApp.java
 com/limelight/nvstream/input/ControllerPacket.java
+com/limelight/nvstream/input/HostInput.java
 com/limelight/nvstream/input/KeyboardPacket.java
 com/limelight/nvstream/input/MouseButtonPacket.java
 com/limelight/nvstream/jni/MoonBridge.java
@@ -281,6 +279,7 @@ com/limelight/shell/settings/TutorialStart.java
 com/limelight/binding/input/geranos/GeranosLayout.kt
 com/limelight/binding/input/geranos/GeranosMigration.kt
 com/limelight/binding/input/geranos/GeranosPrefs.kt
+com/limelight/binding/input/geranos/GeranosPresence.kt
 com/limelight/binding/input/geranos/GeranosTouch.kt
 com/limelight/shell/settings/UpscalerSave.kt
 com/limelight/ui/VideoFit.java
@@ -307,6 +306,7 @@ com/limelight/nvstream/http/PyroWaveHostInfo.java
 com/limelight/nvstream/http/PyroWaveProbeResponse.java
 com/limelight/nvstream/http/ComputerDetails.java
 com/limelight/nvstream/ConnectionContext.java
+com/limelight/nvstream/InputPermissionWatch.java
 com/limelight/nvstream/http/NvHTTP.java
 com/limelight/computers/ComputerManagerListener.java
 com/limelight/computers/ShortcutPcPlan.java
@@ -337,10 +337,12 @@ com/limelight/diag/ScrubContextCollector.kt
 com/limelight/shell/settings/AppearanceStore.kt
 com/limelight/shell/settings/InterfaceSize.kt
 com/limelight/shell/DelosToastSession.kt
+com/limelight/shell/ConsoleRename.kt
 com/limelight/shell/DeviceFlows.kt
 com/limelight/shell/LiveBackdrop.kt
 com/limelight/shell/StreamGlass.kt
 com/limelight/shell/ScreenshotEffect.kt
+com/limelight/shell/ScreenFocus.kt
 com/limelight/shell/Shell.kt
 com/limelight/shell/ShellHost.kt
 com/limelight/shell/ShellLink.kt
@@ -401,7 +403,7 @@ com/limelight/shell/ps/PsDust.kt
 com/limelight/shell/ps/PsInternetIndicator.kt
 com/limelight/shell/ps/PsModelCard.kt
 com/limelight/shell/ps/PsScreens.kt
-com/limelight/shell/ps/PsSettingsScreen.kt
+com/limelight/shell/ps/ConsoleSettingsRows.kt
 com/limelight/shell/ps/PsShell.kt
 com/limelight/shell/ps/PsVeil.kt
 com/limelight/shell/side/PlatformSide.kt
@@ -416,6 +418,7 @@ com/limelight/shell/xbox/XboxWave.kt
 com/limelight/shell/screens/ArtworkScreen.kt
 com/limelight/shell/screens/DashboardArt.kt
 com/limelight/shell/screens/DebugInfoScreen.kt
+com/limelight/shell/screens/DiagnosticsActions.kt
 com/limelight/shell/screens/DeviceScreens.kt
 com/limelight/shell/screens/FamilyLayout.kt
 com/limelight/shell/screens/FilterModal.kt
@@ -432,6 +435,10 @@ com/limelight/shell/screens/InfoRow.kt
 com/limelight/shell/screens/LinkGuidanceRows.kt
 com/limelight/shell/screens/MetadataUi.kt
 com/limelight/shell/screens/NativeSettings.kt
+com/limelight/shell/screens/PcSettings.kt
+com/limelight/shell/screens/SettingsScopes.kt
+com/limelight/shell/screens/SettingsHeading.kt
+com/limelight/shell/settings/ScopeCopy.kt
 com/limelight/shell/screens/NativeSettingsHelp.kt
 com/limelight/shell/screens/BenchmarkResultFit.kt
 com/limelight/shell/screens/DeviceDetailsFit.kt
@@ -454,6 +461,7 @@ com/limelight/shell/screens/ProfileScreen.kt
 com/limelight/shell/screens/SettingsActions.kt
 com/limelight/shell/screens/SettingsFit.kt
 com/limelight/shell/screens/SettingsHeader.kt
+com/limelight/shell/screens/SettingsPages.kt
 com/limelight/shell/screens/SettingsScreen.kt
 com/limelight/shell/screens/SettingsSearchAliases.kt
 com/limelight/shell/screens/SettingsSearchText.kt
@@ -466,11 +474,17 @@ com/limelight/shell/screens/TutorialParts.kt
 com/limelight/shell/screens/TutorialPress.kt
 com/limelight/shell/screens/TutorialScreen.kt
 com/limelight/shell/screens/WelcomeIntro.kt
-com/limelight/shell/settings/BackGameBarSettings.kt
 com/limelight/shell/settings/GameSettingsStore.kt
+com/limelight/shell/settings/ControlsMigration.kt
+com/limelight/shell/settings/ControlsPages.kt
+com/limelight/shell/settings/SettingsPlace.kt
+com/limelight/shell/settings/StoredSettings.kt
+com/limelight/shell/settings/SettingScopes.kt
+com/limelight/shell/settings/ConsoleStorage.kt
 com/limelight/shell/settings/MenuAutoSave.kt
 com/limelight/shell/settings/CameraCutout.kt
-com/limelight/shell/settings/ProfileLayouts.kt
+com/limelight/shell/settings/ProfileShortcuts.kt
+com/limelight/shell/settings/KeyGridRemoval.kt
 com/limelight/shell/settings/SettingsCapabilities.kt
 com/limelight/shell/settings/SettingsCatalog.kt
 com/limelight/shell/settings/FrameBudgetStore.kt
@@ -514,6 +528,7 @@ com/limelight/shell/ui/GameTags.kt
 com/limelight/shell/ui/GenreIcons.kt
 com/limelight/shell/ui/GlassLight.kt
 com/limelight/shell/ui/HeroBitmap.kt
+com/limelight/shell/ui/HeroInk.kt
 com/limelight/shell/ui/Legibility.kt
 com/limelight/shell/ui/HeroMotion.kt
 com/limelight/shell/ui/HintFit.kt
@@ -529,6 +544,7 @@ com/limelight/shell/ui/InsetGroup.kt
 com/limelight/shell/ui/InputKindVisibility.kt
 com/limelight/shell/ui/LaunchOverlay.kt
 com/limelight/shell/ui/Layers.kt
+com/limelight/shell/ui/LensGlass.kt
 com/limelight/shell/ui/MarqueeText.kt
 com/limelight/shell/ui/MotionKit.kt
 com/limelight/shell/ui/Breathing.kt
@@ -580,13 +596,12 @@ com/limelight/shell/ui/GlyphText.kt
 com/limelight/shell/ui/WheelSpring.kt
 com/limelight/shell/ui/WheelScroll.kt
 com/limelight/shell/ui/SideMenuStyle.kt
-com/limelight/shell/screens/ConsoleSettings.kt
 com/limelight/shell/companion/CompanionXboxPages.kt
 com/limelight/shell/xbox/XboxAccountCircle.kt
 com/limelight/shell/xbox/XboxHandOver.kt
 com/limelight/shell/xbox/XboxLines.kt
 com/limelight/shell/xbox/XboxPages.kt
-com/limelight/shell/xbox/XboxSettingsScreen.kt
+com/limelight/shell/xbox/XboxSettingsRows.kt
 com/limelight/shell/xbox/XboxSideMenu.kt
 com/limelight/shell/xbox/XboxStart.kt
 com/limelight/shell/xbox/XboxStartFocus.kt
@@ -653,3 +668,5 @@ com/limelight/xbox/XboxTransport.kt
 com/limelight/xbox/XboxVideo.kt
 com/limelight/xbox/XboxFirstLight.kt
 com/limelight/shell/ui/TunnelScenes.android.kt
+com/limelight/shell/ui/FocusWave.kt
+com/limelight/shell/ui/Mercury.kt

@@ -59,7 +59,7 @@ carry no controller index; multiple-controller support is outside this specifica
    `PsSettingsLogic.allowed` offers 360p, 720p and 1080p at 30 or 60 fps, with H.264 or HEVC, and the four frame pacing
    modes that need nothing from the host (item 27).
    The PlayStation-only keys and defaults are listed in Settings below.
-   The last tab, Appearance, holds only Ambient mode (the same four rows as Settings → Appearance, with their preview); the
+   Appearance holds Ambient mode (the same rows as on PC, with their preview) and the interface rows every platform shares; the
    console keeps its own values, which its stream's More → Visuals reads and changes.
 10. Bitrate: automatic by default (the console adapts to the reported loss, up to `PsPrefs.autoCeilingKbps`). A fixed
     bitrate is 2–50 Mbit/s, or 2–100 Mbit/s with `ps_unlock_bitrate`; turning the unlock off brings a higher value back to
@@ -90,7 +90,7 @@ carry no controller index; multiple-controller support is outside this specifica
     `ps_internet_handover` is on (below).
 
     Internet play (Android only, PS5; spec: [research/ps-remote-play-internet.md](research/ps-remote-play-internet.md)) is
-    opt-in: PlayStation settings → Network → Internet play → **Play over the internet**. Turning it on opens pairing's sign-in
+    opt-in: PlayStation settings → Stream → Internet play → **Play over the internet**. Turning it on opens pairing's sign-in
     screen (`PsPairStep.InternetSignIn`, without the steps; back returns to the switch), whose button opens Sony's sign-in
     with a client duid; the access and refresh tokens are kept (`PsnTokenStore`), sealed with AES-GCM under a non-exportable
     Android Keystore key without user authentication. A key that cannot be used counts as signed out; tokens are never kept
@@ -183,7 +183,7 @@ carry no controller index; multiple-controller support is outside this specifica
     release (owner, 2026-12-28); Select + Start opens the stream menu, as do a phone's Back gesture and a TV remote's Back. Fingers
     on the screen are the touchpad's touches (gestures, no click).
     The Odin's Home button never reaches apps. Rumble on a pad without a vibrator goes to the device (the PS settings default
-    `checkbox_vibrate_fallback` on).
+    `list_device_vibration` `fallback`).
 20. Gyro aiming (PS settings, Controls): the device's turn added to the right stick, always or while L2 is held. Each axis
     has its own sensitivity, 25–300 % in steps of 5 (`ps_gyro_aim_h` default 100, `ps_gyro_aim_v` default 180). The stream
     menu's More page switches gyro aiming (Off, While L2, Always) and changes the same two values live, for every game;
@@ -238,10 +238,10 @@ carry no controller index; multiple-controller support is outside this specifica
 
 ## Settings
 
-`PsPrefs.prefs` owns the private `ps_settings` preferences file. The shared stream keys keep their usual names but read
-from this file, not a PC profile. First use writes `list_resolution = "1920x1080"`, `list_fps = "60"`,
+`PsPrefs.prefs` owns the private `ps_settings` preferences file. The stream keys keep their usual names but read
+from this file, not a PC profile; the rows every platform shares are the profile's ([SETTINGS.md](SETTINGS.md#one-value-or-one-per-platform)). First use writes `list_resolution = "1920x1080"`, `list_fps = "60"`,
 `video_format = "forceh265"` and `seekbar_bitrate_kbps` from `PreferenceConfiguration.getDefaultBitrate`, clamped to
-`PsPrefs.MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS`. It also initializes `checkbox_vibrate_fallback` to `true`.
+`PsPrefs.MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS`. It also initializes `list_device_vibration` to `fallback`.
 The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENERATION.md](FRAME_GENERATION.md#settings).
 
 | Key | Values and units | Default | Behavior |
@@ -301,7 +301,7 @@ Paths in the first two groups are relative to `app/src/main/java/com/limelight/`
 | `shell/ps/PsBackground.kt` | Animated PlayStation background ribbons and lights |
 | `shell/ps/PsDust.kt` | Background light-dust particle system |
 | `shell/ps/PsScreens.kt` | Mode switch, console start content and pairing screens |
-| `shell/ps/PsSettingsScreen.kt` | PlayStation settings tabs, choices and bitrate controls |
+| `shell/ps/ConsoleSettingsRows.kt` | A console's rows on the one settings screen: choices and bitrate controls |
 | `shell/ps/PsShell.kt` | Mode state, blue palette, paired-console store and saved PSN account id |
 | `shell/ps/PsSignInActivity.kt` | Sony sign-in WebView and redirect result |
 | `app/src/main/jni/moonlight-core/ps_opus.c` | Native Opus decoder and microphone encoder |

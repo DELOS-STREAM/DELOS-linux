@@ -33,8 +33,7 @@ public class TrackpadContext implements TouchContext {
     private final TouchTimer handler;
 
     private boolean swapAxis = false;
-    private float sensitivityX = 1;
-    private float sensitivityY = 1;
+    private float sensitivity = 1;
 
     private static final int TAP_MOVEMENT_THRESHOLD = 30;
     private static final int TAP_TIME_THRESHOLD = 230;
@@ -55,11 +54,10 @@ public class TrackpadContext implements TouchContext {
         this.handler = timer;
     }
 
-    public TrackpadContext(MouseInput conn, int actionIndex, TouchTimer timer, boolean swapAxis, int sensitivityX, int sensitivityY) {
+    public TrackpadContext(MouseInput conn, int actionIndex, TouchTimer timer, boolean swapAxis, int sensitivity) {
         this(conn, actionIndex, timer);
         this.swapAxis = swapAxis;
-        this.sensitivityX = (float) sensitivityX / 100;
-        this.sensitivityY = (float) sensitivityY / 100;
+        this.sensitivity = (float) sensitivity / 100;
     }
 
     private final Runnable scrollTransitionRunnable = new Runnable() {
@@ -339,8 +337,8 @@ public class TrackpadContext implements TouchContext {
             deltaX *= precisionMultiplier;
             deltaY *= precisionMultiplier;
 
-            deltaX *= sensitivityX;
-            deltaY *= sensitivityY;
+            deltaX *= sensitivity;
+            deltaY *= sensitivity;
 
             // Update velocity for flicking
             if (deltaTime > 0 && (confirmedMove || confirmedDrag)) {

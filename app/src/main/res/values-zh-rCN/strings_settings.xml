@@ -52,7 +52,6 @@
     <string name="settings_fps_custom">自定义（%1$s FPS）</string>
     <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">自定义</string>
-    <string name="settings_layout_number">布局 %1$d</string>
     <string name="settings_choice_unavailable">%1$s（不可用）</string>
 
     <string name="settings_error_resolution_format">请使用 宽 x 高 的格式，例如 1920x1080</string>

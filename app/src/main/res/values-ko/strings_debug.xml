@@ -44,9 +44,9 @@
     <string name="debug_log_description">주소와 이름을 제거하고 DELOS 가 이 기기에 보관한 이벤트와 오류예요. 공유를 누르면 이 내용이 전송돼요.</string>
     <string name="debug_log_preview_reading">로그를 읽는 중…</string>
     <string name="debug_share_label">진단 로그 공유</string>
-    <string name="debug_share_description">미리보기에 표시된 텍스트로 Android 공유 시트를 열어요. 앱을 선택하기 전에는 아무것도 전송되지 않아요.</string>
+    <string name="debug_share_description">정리된 로그로 Android 공유 시트를 열어요. 앱을 선택하기 전에는 아무것도 전송되지 않아요.</string>
     <string name="debug_system_description">운영 체제와 그 버전이에요.</string>
-    <string name="debug_share_description_desktop">미리보기에 표시된 텍스트를 다운로드 폴더에 파일로 저장해요. 아무것도 전송되지 않아요.</string>
+    <string name="debug_share_description_desktop">정리된 로그를 다운로드 폴더에 파일로 저장해요. 아무것도 전송되지 않아요.</string>
     <string name="debug_share_failed_toast_desktop">로그를 다운로드 폴더에 저장하지 못했어요</string>
     <string name="debug_copy_label">진단 요약 복사</string>
     <string name="debug_copy_description">기기 정보와 마지막 로그 100줄을 복사해서 이슈에 바로 붙여넣을 수 있게 해요. 같은 이름과 주소가 제거돼요.</string>

@@ -22,5 +22,4 @@
     <string name="companion_controls_fps_note">De %1$d a %2$d FPS</string>
     <string name="companion_controls_gyro_sideways">Izquierda y derecha</string>
     <string name="companion_controls_gyro_up_down">Arriba y abajo</string>
-    <string name="companion_controls_shot_saved">Captura guardada</string>
 </resources>

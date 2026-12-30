@@ -18,4 +18,10 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">This session was started by another device, so it cannot be quit. End the stream on that device or on the PC. (Error %1$d)</string>
     <string name="conn_launch_failed">The PC could not start the app</string>
+    <!-- Shown once in the running stream: the PC (Apollo, Vibepollo) drops this input of the paired device. A toast holds two lines; the no-break space keeps the dot on the first -->
+    <string name="conn_input_denied_controller">The PC does not allow this device\'s gamepad · change its permissions in the server\'s web UI</string>
+    <string name="conn_input_denied_touch">The PC does not allow touch from this device · change its permissions in the server\'s web UI</string>
+    <string name="conn_input_denied_pen">The PC does not allow this device\'s stylus · change its permissions in the server\'s web UI</string>
+    <string name="conn_input_denied_mouse">The PC does not allow this device\'s mouse · change its permissions in the server\'s web UI</string>
+    <string name="conn_input_denied_keyboard">The PC does not allow this device\'s keyboard · change its permissions in the server\'s web UI</string>
 </resources>

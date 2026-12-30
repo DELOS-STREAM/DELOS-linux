@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
@@ -72,13 +73,14 @@ import androidx.compose.ui.graphics.addOutline
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.GlassDefaults
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
+import kotlin.math.pow
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 /**
@@ -164,7 +166,7 @@ enum class GlassRole(internal val large: Boolean, internal val pressable: Boolea
     /** Small and read only (badges, info pills, chips over cover art, PIN digit boxes): clear glass. */
     BADGE(large = false, pressable = false),
 
-    /** Large (hint bubbles, help panels and docks, cards, dialogs, sheets, menus, the side menu, the top navigation): regular glass. */
+    /** Large (hint bubbles, help panels and docks, cards, windows, sheets, menus, the side menu, the top navigation): regular glass. */
     PANEL(large = true, pressable = false),
 }
 
@@ -181,24 +183,13 @@ internal const val GLASS_TINT_SHARE = .5f
  */
 val LocalGlassOverMedia = staticCompositionLocalOf { false }
 
-/**
- * The fill live glass lays over itself here: over the stream's video the scrim at the one share of [tint]'s alpha ([LocalGlassOverMedia]),
- * else [tint]. Small glass lifts the scrim to [GLASS_LIFT_MEDIA] (half its saturation), as Liquid Glass lifts what it shows: measured on the
- * iPad's stream menu (2026-12-19), its tiles over a dark game read 7 levels lighter than the picture beside them (28 over 21), where the
- * dark scrim alone left them 60 % darker than the picture.
- */
+/** The fill live glass lays over itself here: over the stream's video the scrim at the one share of [tint]'s alpha ([LocalGlassOverMedia]), else [tint]. */
 @Composable
-private fun glassTint(tint: Color, large: Boolean): Color =
-    if (LocalGlassOverMedia.current) mediaGlassTint(tint, LocalDelosColors.current.scrim, large) else tint
+private fun glassTint(tint: Color): Color =
+    if (LocalGlassOverMedia.current) mediaGlassTint(tint, LocalDelosColors.current.scrim) else tint
 
-/** [glassTint] over the stream's video: [scrim] at the one share of [tint]'s alpha, lifted for small glass. */
-internal fun mediaGlassTint(tint: Color, scrim: Color, large: Boolean): Color {
-    val shared = scrim.copy(alpha = tint.alpha * GLASS_TINT_SHARE)
-    return if (large) shared else lifted(shared, GLASS_LIFT_MEDIA)
-}
-
-/** The lightness (HSL) small glass over the stream's video lifts the scrim to, see [glassTint]. */
-internal const val GLASS_LIFT_MEDIA = .15f
+/** [glassTint] over the stream's video: [scrim] at the one share of [tint]'s alpha. */
+internal fun mediaGlassTint(tint: Color, scrim: Color): Color = scrim.copy(alpha = tint.alpha * GLASS_TINT_SHARE)
 
 /** Whether [tint] is one of the palette's surface tokens (any alpha), the tint [GLASS_TINT_SHARE] applies to. */
 internal fun paletteTint(tint: Color, colors: DelosColors): Boolean =
@@ -233,42 +224,6 @@ internal fun denseTint(tint: Color): Color = tint.copy(alpha = (tint.alpha + .35
 internal fun GlassRole.overTint(tint: Color): Color = tint.copy(alpha = tint.alpha * GLASS_TINT_SHARE)
 
 /**
- * The iPad calibration (G1 Gaps; 2026-12-19, measured on the Start screen of both in the dark theme): Apple's Liquid Glass lifts what it
- * shows (the PC circle +8.6 L*, the PC settings pill +11, the PC card +10 over the background beside it), Haze's glass does not, so a
- * dark navy surface at [GLASS_TINT_SHARE] left the glass as dark as the background (−0.5 L* circle, +1.5 pill). Over Haze glass a palette
- * surface tint is therefore laid in its own hue at no less than its size class's lightness, still at the one share: small glass quieter
- * ([GLASS_LIFT_SATURATION]: the iPad's lift there is a nearly grey blue), large glass in the tint's full colour (the iPad's help panel is
- * b* −5.9 over a b* −7 background; at half the saturation the Odin's was −4.0, a grey that read warm, at full −6.6). A light theme's
- * surfaces are lighter already and stay as they are.
- */
-internal fun GlassRole.paletteOverTint(tint: Color): Color =
-    overTint(if (large) lifted(tint, GLASS_LIFT_LARGE, saturation = 1f) else lifted(tint, GLASS_LIFT_SMALL))
-
-/** The lightness (HSL) a palette tint over Haze's clear glass (small) and regular glass (large) is raised to, see [paletteOverTint]. */
-internal const val GLASS_LIFT_SMALL = .43f
-internal const val GLASS_LIFT_LARGE = .22f
-
-/** How much of a palette tint's saturation small glass's lifted tint keeps: the iPad's small glass lifts toward a quieter colour. */
-internal const val GLASS_LIFT_SATURATION = .5f
-
-/** [tint] in its own hue and alpha at HSL [lightness] with [saturation] of its saturation, if it is darker; else [tint]. */
-internal fun lifted(tint: Color, lightness: Float, saturation: Float = GLASS_LIFT_SATURATION): Color {
-    val r = tint.red; val g = tint.green; val b = tint.blue
-    val max = maxOf(r, g, b); val min = minOf(r, g, b)
-    val l = (max + min) / 2f
-    if (l >= lightness) return tint
-    val d = max - min
-    val s = if (d == 0f) 0f else d / (1f - kotlin.math.abs(2f * l - 1f))
-    val h = when {
-        d == 0f -> 0f
-        max == r -> 60f * (((g - b) / d) % 6f)
-        max == g -> 60f * ((b - r) / d + 2f)
-        else -> 60f * ((r - g) / d + 4f)
-    }
-    return Color.hsl((h + 360f) % 360f, (s * saturation).coerceIn(0f, 1f), lightness, tint.alpha)
-}
-
-/**
  * The [haloLine] of glass in [shape] over [source] wherever [glass] draws Haze glass (not on a TV, not as a plain tint): put it before the
  * surface's clip, with the glass's shape and source.
  */
@@ -281,17 +236,27 @@ fun Modifier.glassHalo(shape: Shape, source: HazeState? = LocalBackdropHaze.curr
 
 /**
  * Liquid Glass's dark hairline just outside its edge (G1 "A dark hairline outside the edge"; measured, 2026-12-29): a thin dark line
- * at the left and right of every glass shape, fading out along the corners; the top and bottom have none. In stage px at [dpPerPx]
- * ([glassLinePx]), in [color] ([glassHaloColor]). It lies outside the shape, so it is drawn before the
+ * at the left and right of every glass shape, fading out along the corners; the top and bottom have none. In stage px at [dpPerPx],
+ * in [color] ([glassHaloColor]). It lies outside the shape, so it is drawn before the
  * surface's clip ([glassHalo]); the outline and the brush are built once per size, no blur.
  */
 internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float, color: Color): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)
+    if (shape !is CaretShape && size.width > 0f) {
+        // A plain rounded shape: one thin stroke outside it, which Skia draws fainter under a pixel; no clip that could break it
+        val w = HALO_WIDTH * dpPerPx * density
+        val corner = ((outline as? androidx.compose.ui.graphics.Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f) + w / 2f
+        val brush = haloBrush(CaretBody(0f, size.width, corner), w, color)
+        val around = androidx.compose.ui.geometry.Size(size.width + w, size.height + w)
+        return@drawWithCache onDrawBehind {
+            drawRoundRect(brush, Offset(-w / 2f, -w / 2f), around, androidx.compose.ui.geometry.CornerRadius(corner), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+        }
+    }
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val w = glassLinePx(HALO_WIDTH, dpPerPx)
+    val w = HALO_WIDTH * dpPerPx * density
     val body = (shape as? CaretShape)?.body(size)
         ?: CaretBody(0f, size.width, (outline as? androidx.compose.ui.graphics.Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f)
-    val brush = haloBrush(body, w, color, dpPerPx)
+    val brush = haloBrush(body, w, color)
     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w)
     onDrawBehind {
         clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) { drawPath(path, brush, style = stroke) }
@@ -303,9 +268,9 @@ internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float, color: Color): Modi
  * round the card's [body], at [alpha], outside the path only, in stage px at [dpPerPx] like [haloLine].
  */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHaloLine(path: androidx.compose.ui.graphics.Path, body: CaretBody, alpha: Float, dpPerPx: Float, color: Color) {
-    val w = glassLinePx(HALO_WIDTH, dpPerPx)
+    val w = HALO_WIDTH * dpPerPx * density
     clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
-        drawPath(path, haloBrush(body, w, color, dpPerPx), alpha = alpha, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w))
+        drawPath(path, haloBrush(body, w, color), alpha = alpha, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w))
     }
 }
 
@@ -319,10 +284,9 @@ internal interface CaretShape : Shape {
 
 /**
  * The halo's darkness across a shape's [body]: full along the straight sides (and a caret beyond them), gone before the corners' middle, so
- * the top and bottom edges stay clear at every width. A line made wider than [HALO_WIDTH] for a coarse screen ([glassLinePx]) is as much lighter.
+ * the top and bottom edges stay clear at every width.
  */
-private fun androidx.compose.ui.unit.Density.haloBrush(body: CaretBody, w: Float, color: Color, dpPerPx: Float): androidx.compose.ui.graphics.Brush {
-    val line = color.copy(alpha = color.alpha * (HALO_WIDTH * dpPerPx * density / w).coerceAtMost(1f))
+private fun haloBrush(body: CaretBody, w: Float, line: Color): androidx.compose.ui.graphics.Brush {
     val width = (body.right - body.left).coerceAtLeast(1f) + 2f * w
     val side = w / width
     val reach = (side + HALO_FADE * body.corner / width).coerceIn(side, .5f)
@@ -336,8 +300,8 @@ private fun androidx.compose.ui.unit.Density.haloBrush(body: CaretBody, w: Float
 @Composable
 internal fun glassHaloColor(): Color = if (LocalGlassOverMedia.current) GLASS_HALO_MEDIA else LocalDelosColors.current.halo
 
-/** The halo's width in stage px: the iPad's one pixel (0.5 pt, 0.096 mm) in its real size on the Odin. */
-private const val HALO_WIDTH = 1.5f
+/** The halo's width in stage px: the iPad's one pixel, half a point. Under a pixel of the screen it is drawn fainter, never wider. */
+private const val HALO_WIDTH = .5f * GLASS_POINT
 
 /** The halo at its sides in a dark theme: Apple's glass takes 62 to 70 % of a background as dark as the app's (levels 13 to 64). */
 internal val GLASS_HALO = Color.Black.copy(alpha = .65f)
@@ -352,7 +316,7 @@ internal val GLASS_HALO_LIGHT = Color.Black.copy(alpha = .1f)
 private const val HALO_FADE = .33f
 
 /**
- * [stagePx] stage px of a glass edge line ([haloLine], the [bezelGlow]'s white edge) in pixels at [dpPerPx] dp per stage px, never under
+ * [stagePx] stage px of a glass edge line (the [edgeLight]) in pixels at [dpPerPx] dp per stage px, never under
  * [MIN_GLASS_LINE]. The edge is drawn to the stage like the glass it outlines, so it keeps its share of the glass at every density
  * (owner, 2026-12-19, DESIGN_SYSTEM Lessons: at the Steam Deck's density 1 the 1 dp edge and halo were one pixel, 1.5 stage px against the
  * Odin's 2.3, a thin stair-stepped line that read weaker than the Odin's).
@@ -381,7 +345,7 @@ fun Modifier.glass(
     val tv = androidx.compose.runtime.remember(context) { isTvDevice(context) }
     val look = glassLook(tv, source != null, !tv && liveBlurAllowed(context))
     val overMedia = look == GlassLook.GLASS && LocalGlassOverMedia.current
-    val fill = if (overMedia) glassTint(tint, role.large) else tint
+    val fill = if (overMedia) glassTint(tint) else tint
     return when (look) {
         GlassLook.PLATE -> background(tvPlate(fill))
         GlassLook.TINT -> background(fill)
@@ -389,15 +353,27 @@ fun Modifier.glass(
         GlassLook.GLASS -> {
             val colors = LocalDelosColors.current
             val dark = colors.dark
-            val palette = !overMedia && paletteTint(fill, colors)
+            // Over the video the share is in the scrim already
+            val over = if (!overMedia && paletteTint(fill, colors)) role.overTint(fill) else fill
             val light = LocalGlassLight.current
             if (light.moves) androidx.compose.runtime.DisposableEffect(light) {
                 light.shown()
                 onDispose { light.hidden() }
             }
             val dpPerPx = LocalStage.current.dpPerPx
-            val style = remember(role, fill, shape, dark, palette, light, dpPerPx) { glassStyle(role, fill, shape, dark, dpPerPx, palette, light) }
-            hazeGlass(HazeInput.Sources(source!!, selection), style).bezelGlow(shape, role.large, light, dpPerPx)
+            val input = HazeInput.Sources(source!!, selection)
+            val underLight = overMedia && !role.large
+            val floor = remember(role, over, dark, colors.text2) { if (role.large && !dark) LensGlass.floor(over, colors.text2) else 0f }
+            if (lensGlassRuns) {
+                val unit = GLASS_POINT * dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
+                val press = rememberGlassPress(role)
+                val style = remember(role, over, shape, dark, light, unit, press, underLight, floor) { LensStyle(role.large, dark, over, shape, unit, light, press, underLight, floor = floor) }
+                lensGlass(style, input)
+            } else {
+                val style = remember(role, shape, dark, dpPerPx, floor) { glassStyle(role, shape, dark, dpPerPx, floor) }
+                hazeGlass(input, style, performanceMode = if (role.large) null else dev.chrisbanes.haze.HazePerformanceMode.Quality)
+                    .edgeLight(shape, role.large, light, dpPerPx, over, if (underLight) 1f else 1f - over.alpha, knees = role.large && dark)
+            }
         }
     }
 }
@@ -411,81 +387,85 @@ fun Modifier.glass(
 internal fun Modifier.glassPanel(tint: Color, shape: RoundedCornerShape, source: HazeState? = LocalBackdropHaze.current): Modifier =
     if (rememberTv()) background(tvPlate(tint), shape) else glassHalo(shape, source).clip(shape).glass(GlassRole.PANEL, tint, shape, source)
 
+/** The glass of a window over the screen's content (a dialog, a filter, an offer, a sheet, the side menu) in [shape] over [source], in the one tint of them all ([windowTint]). */
+@Composable
+internal fun Modifier.glassWindow(shape: RoundedCornerShape, source: HazeState?, still: Color = LocalDelosColors.current.surface3): Modifier =
+    glassPanel(windowTint(still), shape, source)
+
 /**
- * Liquid Glass's bezel on the iPad: a soft light band along the inside of the edge, brightest where the edge faces the light
- * ([GlassLight]: the top and bottom at rest), never dark. Haze widens its rim light only through its edge softness, which also fades the
- * glass's own fill at the edge into a dark band, so the band is drawn here: [BEZEL_STEPS] strokes of the outline clipped to the shape,
- * each wider and fainter, under a gradient along the light's axis. The light is read while drawing: a tilt redraws, never recomposes.
- * [shape] is the glass's outline (a card's with its caret too); [large]: the glass's size class (G1); its depth and edge are in stage px at
- * [dpPerPx] ([glassLinePx]).
+ * The tint of a window's glass, one for all of them: `surface3`, the side menu's (owner, 2026-12-30: its colour is right). Over glass that sees
+ * the dim it is the more coloured and more readable one: `surface`, the thinner token, lets more of the picture's own colour through. Where no live glass runs, the [still] token the window always had.
  */
-internal fun Modifier.bezelGlow(shape: Shape, large: Boolean, light: GlassLight, dpPerPx: Float): Modifier = drawWithCache {
+@Composable
+internal fun windowTint(still: Color = LocalDelosColors.current.surface3): Color = if (windowLook() == GlassLook.GLASS) LocalDelosColors.current.surface3 else still
+
+/**
+ * The glass's edge light along [shape] where [LensGlass] does not draw it (Haze's glass on Android 12, a card in a contour with its caret):
+ * one point of light along the inside of the edge and a glow that fades over eight, added to the picture; full where the edge faces the light
+ * or turns its back to it ([GlassLight]: the top and bottom at rest), none at the sides. [tint], if given, is laid under it, and [strength] is
+ * what a tint over the light leaves of it. [knees]: the tone Haze cannot give dark regular glass, its brightest parts held back
+ * ([GLASS_KNEES]). The light is read while drawing: a tilt redraws, never recomposes. Lengths are in stage px at [dpPerPx].
+ */
+internal fun Modifier.edgeLight(shape: Shape, large: Boolean, light: GlassLight, dpPerPx: Float, tint: Color? = null, strength: Float = 1f, knees: Boolean = false): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    val depth = (if (large) BEZEL_DEPTH_LARGE else BEZEL_DEPTH) * dpPerPx * density
-    val alpha = if (large) BEZEL_LARGE else BEZEL_SMALL
-    val side = BEZEL_SIDES
-    val half = size.minDimension / 2f
-    val edgeStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * glassLinePx(EDGE_LIGHT_WIDTH, dpPerPx))
+    val point = GLASS_POINT * dpPerPx * density
+    val corner = (shape as? CaretShape)?.body(size)?.corner ?: (outline as? androidx.compose.ui.graphics.Outline.Rounded)?.roundRect?.topLeftCornerRadius?.y ?: 0f
+    val edge = LensGlass.edge(large)
+    val width = glassLinePx(GLASS_POINT, dpPerPx)
+    val line = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * width)
+    // The mean of the line's two halves, as much fainter as a coarse screen draws it wider
+    val lineAlpha = (edge[0] * .72f * point / width * strength).coerceIn(0f, 1f)
     var at: Offset? = null
-    var brush: androidx.compose.ui.graphics.Brush? = null
+    var lineBrush: androidx.compose.ui.graphics.Brush? = null
+    var glowBrush: androidx.compose.ui.graphics.Brush? = null
     onDrawWithContent {
         val p = light.position.value
         if (p != at) {
             at = p
-            val len = kotlin.math.sqrt(p.x * p.x + p.y * p.y)
-            val ax = if (len > 0f) p.x / len else 0f
-            val ay = if (len > 0f) p.y / len else -1f
-            // Along the light's axis across the surface: full on the light's side, [BEZEL_FAR] on the far side, [side] across the middle
-            val reach = kotlin.math.abs(ax) * size.width / 2f + kotlin.math.abs(ay) * size.height / 2f
-            val edge = (half / (2f * reach)).coerceAtMost(.5f)
-            val c = center
-            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                0f to Color.White, edge to Color.White.copy(alpha = side), (1f - edge) to Color.White.copy(alpha = side), 1f to Color.White.copy(alpha = BEZEL_FAR),
-                start = Offset(c.x + ax * reach, c.y + ay * reach), end = Offset(c.x - ax * reach, c.y - ay * reach),
-            )
+            val far = p.getDistance()
+            val toward = if (far > 0f) p / far else Offset(0f, -1f)
+            lineBrush = edgeBrush(toward, corner, 2)
+            glowBrush = edgeBrush(toward, corner, 6)
         }
+        if (knees) for ((level, share) in GLASS_KNEES) drawPath(path, Color(level, level, level), alpha = share, blendMode = androidx.compose.ui.graphics.BlendMode.Darken)
+        if (tint != null && tint.alpha > 0f) drawPath(path, tint)
         clipPath(path) {
-            // The white edge itself, on the light's side and faint on the far side: it travels round the glass with the light
-            drawPath(path, brush!!, alpha = if (large) EDGE_LIGHT_LARGE else EDGE_LIGHT_SMALL, style = edgeStroke)
-            for (i in 1..BEZEL_STEPS) {
-                drawPath(path, brush!!, alpha = alpha / BEZEL_STEPS,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * depth * i / BEZEL_STEPS))
+            for ((reach, share) in GLOW_STEPS) {
+                drawPath(path, glowBrush!!, alpha = edge[1] * share * strength, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * GLOW_DEPTH * point * reach), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
             }
+            drawPath(path, lineBrush!!, alpha = lineAlpha, style = line, blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
         }
         drawContent()
     }
 }
 
-/** The strokes of a [bezelGlow]: enough for a smooth ramp at a few pixels a step. */
-private const val BEZEL_STEPS = 4
+/** White along the axis [toward] the light, falling over the [corner] with the [power] of how much the edge faces it; the same from both ends. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeBrush(toward: Offset, corner: Float, power: Int): androidx.compose.ui.graphics.Brush {
+    val reach = (kotlin.math.abs(toward.x) * size.width + kotlin.math.abs(toward.y) * size.height) / 2f
+    val r = (corner / (2f * reach).coerceAtLeast(1f)).coerceIn(.0001f, .5f)
+    val stops = EDGE_TURN.map { turn -> turn * r to Color.White.copy(alpha = (1.0 - turn).pow(power).toFloat()) }
+    return androidx.compose.ui.graphics.Brush.linearGradient(
+        *(stops + stops.reversed().map { (stop, color) -> 1f - stop to color }).toTypedArray(), start = center + toward * reach, end = center - toward * reach,
+    )
+}
 
-/** How deep a bezel reaches into small and large glass in stage px (the iPad's: some 6 pt into the PC settings pill; 6 and 8 dp on the Odin). */
-private const val BEZEL_DEPTH = 13.8f
-private const val BEZEL_DEPTH_LARGE = 18.4f
+/** How far round a corner the edge light is set: shares of the corner's radius along the light's axis. */
+private val EDGE_TURN = listOf(0f, .12f, .25f, .4f, .6f, .8f, 1f)
 
-/** A bezel's light at the edge, white's alpha, on small and large glass; its sides keep [BEZEL_SIDES] of it. */
-private const val BEZEL_SMALL = .076f
-private const val BEZEL_LARGE = .054f
-private const val BEZEL_SIDES = .25f
+/** How deep the glow reaches, points; its strokes: the share of that depth and of the light each has, together the measured fall-off. */
+private const val GLOW_DEPTH = 8f
+private val GLOW_STEPS = listOf(1f to .06f, .75f to .09f, .56f to .12f, .44f to .13f, .34f to .14f, .25f to .22f, .19f to .24f)
 
-/**
- * The moving white edge drawn with the bezel (Haze's own rim stays only a faint static base, [RIM_SMALL]): width in stage px (1 dp on the
- * Odin) and white's alpha on the light's side.
- */
-private const val EDGE_LIGHT_WIDTH = 2.3f
-private const val EDGE_LIGHT_SMALL = .26f
-private const val EDGE_LIGHT_LARGE = .18f
-
-/** The bezel's share on the side away from the light: the light's side is brighter, so a tilt visibly moves the glow round the glass. */
-private const val BEZEL_FAR = .4f
+/** Dark regular glass's knees on Haze: above each level this share of the rest is taken away. */
+private val GLASS_KNEES = listOf(101 to .37f, 158 to 1f)
 
 /**
  * Large glass (G1) in a card's outline with its caret (a hint's pointer, a menu's caret), ONE glass in that one contour (owner, 2026-12-19:
  * a caret of another material read as a piece stuck onto the card). [outline] gives the contour for this box's size, read while drawing.
  * Haze's glass takes only corner shapes, so the glass fills the whole box ([SquareShape]) and this box's clip cuts it to [outline]: blur,
  * tone and [tint] run across the caret's base unchanged. Haze's own edge (rim light, edge shadow, specular, Fresnel lift, lens) would follow
- * the box, not the contour, so this glass has none ([OutlineGlassEdgeless]); its edge is the [bezelGlow] along [outline], over [fill] (the
+ * the box, not the contour, so this glass has none ([OutlineGlassEdgeless]); its edge is the [edgeLight] along [outline], over [fill] (the
  * card's own gradient, if it has one), and the rim its owner strokes on the contour. Live glass has the dark [haloLine] outside the contour
  * (not clipped: this box must not lie inside its card's clip); [halo] false where the card's frame draws it already, outside its clip (the
  * hint's [liquidGlass]). Where live glass cannot run, the look of [glass] in the contour. Fills its box: put it first in the card's [Box]
@@ -503,20 +483,27 @@ fun BoxScope.CaretCardGlass(outline: (androidx.compose.ui.geometry.Size) -> Shap
         GlassLook.GLASS -> {
             val colors = LocalDelosColors.current
             val dark = colors.dark
-            // Over the stream's video the scrim's tint, never lifted as a palette surface is
             val overMedia = LocalGlassOverMedia.current
-            val palette = !overMedia && paletteTint(tint, colors)
             val light = LocalGlassLight.current
             if (light.moves) androidx.compose.runtime.DisposableEffect(light) {
                 light.shown()
                 onDispose { light.hidden() }
             }
             val dpPerPx = LocalStage.current.dpPerPx
-            val over = glassTint(tint, large = true)
-            val style = remember(over, dark, palette, dpPerPx) { glassStyle(GlassRole.PANEL, over, SquareShape, dark, dpPerPx, palette).then(OutlineGlassEdgeless) }
+            val fillTint = glassTint(tint)
+            val over = if (!overMedia && paletteTint(tint, colors)) GlassRole.PANEL.overTint(tint) else fillTint
             if (halo) Box(Modifier.matchParentSize().haloLine(contour, dpPerPx, glassHaloColor()))
-            Box(clipped.hazeGlass(HazeInput.Sources(source!!), style))
-            Box(clipped.then(filled).bezelGlow(contour, large = true, light, dpPerPx))
+            val input = HazeInput.Sources(source!!)
+            val floor = remember(over, dark, colors.text2) { if (dark) 0f else LensGlass.floor(over, colors.text2) }
+            if (lensGlassRuns) {
+                val unit = GLASS_POINT * dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
+                Box(clipped.lensGlass(remember(over, dark, unit, floor) { LensStyle(true, dark, over, SquareShape, unit, StaticGlassLight, edges = false, floor = floor) }, input))
+                Box(clipped.then(filled).edgeLight(contour, large = true, light, dpPerPx, strength = 1f - over.alpha))
+            } else {
+                val style = remember(dark, dpPerPx, floor) { glassStyle(GlassRole.PANEL, SquareShape, dark, dpPerPx, floor).then(OutlineGlassEdgeless) }
+                Box(clipped.hazeGlass(input, style))
+                Box(clipped.edgeLight(contour, large = true, light, dpPerPx, over, 1f - over.alpha, knees = dark).then(filled))
+            }
         }
         else -> Box(clipped.background(when (look) {
             GlassLook.PLATE -> tvPlate(tint)
@@ -526,14 +513,8 @@ fun BoxScope.CaretCardGlass(outline: (androidx.compose.ui.geometry.Size) -> Shap
     }
 }
 
-/** [CaretCardGlass]'s glass without Haze's own edge, which would follow the glass's box: no rim light, edge shadow, specular, lift or lens. */
-private val OutlineGlassEdgeless: dev.chrisbanes.haze.glass.GlassStyleScope.() -> Unit = {
-    rimHighlight(0f, 0.dp, 0f)
-    edgeShadow(Color.Transparent)
-    specularIntensity(0f)
-    ambientResponse(0f)
-    optics { copy(refractionStrength = 0f, refractionDetailIntensity = 0f) }
-}
+/** [CaretCardGlass]'s Haze glass without the lens, which would follow the glass's box. */
+private val OutlineGlassEdgeless: dev.chrisbanes.haze.glass.GlassStyleScope.() -> Unit = { optics { copy(refractionStrength = 0f) } }
 
 /** A contour that depends on its size ([CaretCardGlass]'s outline) as a [Shape]. */
 private class SizedShape(private val of: (androidx.compose.ui.geometry.Size) -> Shape) : CaretShape {
@@ -545,70 +526,52 @@ private class SizedShape(private val of: (androidx.compose.ui.geometry.Size) -> 
 }
 
 /**
- * Regular glass's chroma in a dark theme: neutral (Haze's `regularDark` boosts it ×1.25, which let a bright Home colour the glass, unlike
- * the iPad's), written by [glassStyle] and the caret.
+ * Regular glass's blur on Haze ([glassStyle]; [LensGlass.sigma] says the same) as Haze's radius by its shortest side, both in stage px, level before the first and after the last point (owner, 2026-12-30:
+ * Apple's rule for all glass). Measured on his iPad: the sigma is 0 at 64 pt, rises evenly to 8.7 pt at 160 pt and stays there; 1 pt is 1.433
+ * stage px, a sigma .577 of Haze's radius and half a pixel. One curve for every regular glass; no kind and no element has a blur of its own: a
+ * fixed 2 dp, once the help panel's, had left the filter and the side menu as clear as a pill.
  */
-private const val DARK_CHROMA = 1f
+internal val PANEL_BLUR = listOf(92f to .6f, 109f to 3.4f, 120f to 4.3f, 143f to 7.1f, 181f to 13.5f, 209f to 18f, 229f to 20.7f)
 
-/** The glass's specular highlight and Fresnel lift, toned down to the iPad's Liquid Glass (Haze's defaults are .48–.55 and .08–.15). */
-private const val GLASS_SPECULAR = .18f
-private const val GLASS_SPECULAR_LARGE = .09f
-private const val GLASS_SPECULAR_EXPONENT = 14f
-private const val GLASS_AMBIENT = .04f
+/** [PANEL_BLUR] for Haze, at [dpPerPx] dp a stage px. */
+private fun panelBlur(dpPerPx: Float): OpticalSizeValue<androidx.compose.ui.unit.Dp> =
+    OpticalSizeValue.Responsive(PANEL_BLUR.map { (side, radius) -> dev.chrisbanes.haze.glass.OpticalSizePoint((side * dpPerPx).dp, (radius * dpPerPx).dp) })
+
+/** The lens on Haze: its own fit of the measured one, in points ([GLASS_POINT]), so it has the same share of an element as [LensGlass]'s. */
+private const val LENS_STRENGTH = .85f
+private const val LENS_DISPLACEMENT = 56f
+private const val LENS_WIDTH = 28f
 
 /**
- * Haze's rim light (G1): only a faint static base of the edge, a [RIM_WIDTH] band along the light's line with [RIM_SIDES] of it at the sides.
- * The bright edge that travels with the light, and the soft light inside it, are the [bezelGlow]'s; never Haze's edge softness, which
- * fades the glass's fill at the edge into a dark band.
+ * The Haze style of [role] (see [glass]) where [LensGlass] cannot run (Android 12): the nearest Haze comes to it. The [edgeLight] draws the
+ * tint and the light; [floor]: a light theme's darkest tone ([LensGlass.floor]). Lengths at [dpPerPx] (LocalStage).
  */
-private const val RIM_SMALL = .06f
-private const val RIM_LARGE = .05f
-private const val RIM_SIDES = .2f
-
-/** The rim light's width in stage px (1 dp on the Odin), as wide as the [bezelGlow]'s white edge over it. */
-private const val RIM_WIDTH = EDGE_LIGHT_WIDTH
-
-/**
- * Large glass's blur (owner, 2026-12-19: the help panel blurred so strongly nothing behind it could be recognised; the iPad's shows the
- * background's lines as soft shapes). Haze's Regular grows it with the surface to 25 dp; 2 dp matches the iPad's help panel on the Odin.
- */
-private val PANEL_BLUR = 2.dp
-
-/** Clear glass's edge lens, calmer than Haze's (.85, 56 dp): the background bends at the rim without bright loops. */
-private const val CLEAR_REFRACTION = .5f
-private val CLEAR_DISPLACEMENT = 24.dp
-
-/** The Haze style of [role] (see [glass]); its rim is in stage px at [dpPerPx] (LocalStage). */
-internal fun glassStyle(role: GlassRole, tint: Color, shape: RoundedCornerShape, dark: Boolean, dpPerPx: Float, palette: Boolean = true,
-                        light: GlassLight = StaticGlassLight): GlassStyle {
-    val over = if (palette) role.paletteOverTint(tint) else tint
+internal fun glassStyle(role: GlassRole, shape: RoundedCornerShape, dark: Boolean, dpPerPx: Float, floor: Float): GlassStyle {
+    fun points(v: Float) = (v * GLASS_POINT * dpPerPx).dp
     return (if (role.large) GlassStyle.regular else GlassStyle.clear).then {
-        // Regular's shade follows the DELOS theme (Haze reads the system's): its dark response in a dark theme, its light one else
-        if (role.large) {
-            if (dark) { contrast(-.31f); whitePoint(-.23f); chromaMultiplier(DARK_CHROMA) }
-            else { contrast(GlassDefaults.contrast); whitePoint(GlassDefaults.whitePoint); chromaMultiplier(GlassDefaults.chromaMultiplier) }
-        }
         shape(shape)
-        tint(over)
-        // The iPad's edge (owner, 2026-12-19): DELOS's own 1 px line (the `line` token), no Haze outline, a thin rim light brightest at the
-        // top and bottom, the specular highlight where the edge faces the [light] (it follows the device's tilt), the bezel glow inside
-        edgeOutline(Color.Transparent, 0.dp)
-        rimHighlight(if (role.large) RIM_LARGE else RIM_SMALL, (RIM_WIDTH * dpPerPx).dp, RIM_SIDES)
-        specularIntensity(if (role.large) GLASS_SPECULAR_LARGE else GLASS_SPECULAR)
-        specularExponent(GLASS_SPECULAR_EXPONENT)
-        lightPosition(light)
-        if (role.large) optics { copy(blurRadius = OpticalSizeValue.Fixed(PANEL_BLUR)) }
-        ambientResponse(GLASS_AMBIENT)
-        // The iPad's glass is nowhere darker inside its edge (measured, 2026-12-29)
-        edgeShadow(Color.Transparent)
-        chromaticAberrationStrength(0f)
-        if (!role.large) {
-            // Clear glass without its white lift and with a calm edge lens: the refraction stays, the bright loops round a small circle go
-            whitePoint(0f)
-            contrast(0f)
-            chromaMultiplier(1f)
-            optics { copy(refractionStrength = CLEAR_REFRACTION, refractionDisplacement = CLEAR_DISPLACEMENT, refractionDetailIntensity = 0f) }
+        tint(Color.Transparent)
+        when {
+            !role.large -> { whitePoint(.177f); contrast(.159f); chromaMultiplier(1.03f) }
+            dark -> { whitePoint(.052f); contrast(-.153f); chromaMultiplier(1.4f) }
+            else -> { whitePoint(maxOf(.408f, floor)); contrast(0f); chromaMultiplier(1.3f) }
         }
+        optics {
+            copy(
+                refractionStrength = LENS_STRENGTH, refractionDisplacement = points(LENS_DISPLACEMENT),
+                refractionProfile = dev.chrisbanes.haze.glass.RefractionProfile.Edge(points(LENS_WIDTH)), refractionDetailIntensity = 0f,
+                // Blurred alone (depth 1): Haze's Regular lays a third of the sharp picture over a small one's blur. Clear glass has no blur
+                depth = OpticalSizeValue.Fixed(if (role.large) 1f else 0f), blurRadius = if (role.large) panelBlur(dpPerPx) else OpticalSizeValue.Fixed(0.dp),
+            )
+        }
+        // No edge of Haze's own: its soft one fades the glass into the bare picture
+        edgeSoftness(0.dp)
+        edgeOutline(Color.Transparent, 0.dp)
+        edgeShadow(Color.Transparent)
+        rimHighlight(0f, 0.dp, 0f)
+        specularIntensity(0f)
+        ambientResponse(0f)
+        chromaticAberrationStrength(0f)
         if (role.pressable) pressed {
             lightingIntensity(1f)
             refractionMultiplier(1.08f)
@@ -628,30 +591,53 @@ internal fun tvPlate(tint: Color): Color {
 }
 
 /**
- * Dims and slightly blurs the screen under a menu (`#scrim`); a tap outside closes the menu. The [light] scrim of the
- * context menu only dims (26 %, no blur): the tiles beside its card stay readable. While a touch drag moves the side menu,
- * [progress] is its opening progress: the scrim follows it instead of fading in and out.
+ * Dims the screen under a menu or a window (`#scrim`); a tap outside closes it. The screen stays sharp: only the window's own glass blurs
+ * (owner, 2026-12-30: a glass that blurs what is behind it over a screen that is blurred as a whole made no sense), and that glass sees the
+ * dim ([WindowDim]). The [light] scrim of the context menu dims less (26 %): the tiles beside its card stay readable. While a touch drag moves
+ * the side menu, [progress] is its opening progress: the scrim follows it instead of fading in and out. A TV keeps its dense plate.
  */
 @Composable
 fun Scrim(visible: Boolean, light: Boolean, haze: HazeState, progress: (() -> Float)? = null, onDismiss: () -> Unit) {
-    val colors = LocalDelosColors.current
+    val scrim = LocalDelosColors.current.scrim
     // The scrim that fades out is the one that faded in
     var shownLight by remember { mutableStateOf(light) }
     if (visible) shownLight = light
-    AnimatedVisibility(
-        visible,
-        enter = if (progress != null) EnterTransition.None else fadeIn(tween(Motion.SCRIM, easing = Motion.Ease)),
-        exit = if (progress != null) ExitTransition.None else fadeOut(tween(Motion.EXIT, easing = Motion.Ease)),
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .then(if (progress != null) Modifier.graphicsLayer { alpha = progress().coerceIn(0f, 1f) } else Modifier)
-                .then(if (shownLight) Modifier.background(LightScrim) else Modifier.backdropBlur(haze, 6f, colors.scrim))
-                .pointerInput(Unit) { detectTapGestures { onDismiss() } },
-        )
-    }
+    val color = if (shownLight) LightScrim else if (rememberTv()) tvPlate(scrim) else scrim
+    WindowDim(visible, haze.takeUnless { shownLight }, color, Motion.SCRIM, Motion.EXIT, progress, Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } })
 }
+
+/** What a window over the screen's content draws here (its glass over the screen's haze). */
+@Composable
+internal fun windowLook(): GlassLook {
+    val context = com.limelight.shell.platform.LocalContext.current
+    val tv = rememberTv()
+    return glassLook(tv, hasSource = true, live = !tv && liveBlurAllowed(context))
+}
+
+/**
+ * The dim of [color] over the whole screen under a window, and a layer of what the window's glass sees: with the dim outside its source ([haze])
+ * the glass showed the screen undimmed while everything round it was dark, a window lighter than its surroundings (owner, 2026-12-30: the
+ * filter "too light"). It is drawn in the strength it has, never faded by a layer round it, so the glass follows it in every frame. [progress]:
+ * a drag's, in place of its own fade. Put it before the window, never round it: a glass does not see the layer it stands in.
+ */
+@Composable
+internal fun WindowDim(visible: Boolean, haze: HazeState?, color: Color, fadeIn: Int, fadeOut: Int, progress: (() -> Float)? = null, modifier: Modifier = Modifier) {
+    val fade = androidx.compose.animation.core.animateFloatAsState(
+        if (visible) 1f else 0f,
+        if (progress != null) androidx.compose.animation.core.snap() else tween(if (visible) fadeIn else fadeOut, easing = Motion.Ease), label = "windowDim",
+    )
+    val gone by remember { androidx.compose.runtime.derivedStateOf { fade.value <= 0f } }
+    if (!visible && (gone || progress != null)) return
+    val seen = haze != null && windowLook() == GlassLook.GLASS
+    Box(
+        modifier.fillMaxSize()
+            .then(if (seen) Modifier.hazeSource(haze!!, zIndex = DIM_LAYER) else Modifier)
+            .drawBehind { drawRect(color, alpha = (progress?.invoke() ?: fade.value).coerceIn(0f, 1f)) },
+    )
+}
+
+/** Above the screen (0) in the source of a window's glass. */
+private const val DIM_LAYER = 1f
 
 private val LightScrim = Color(4, 8, 16).copy(alpha = .26f)
 
@@ -668,120 +654,60 @@ internal fun Modifier.focusTrap(active: Boolean): Modifier {
     return focusProperties { onExit = { if (current) cancelFocusChange() } }.focusGroup().rowNavScope()
 }
 
-/** The side menu's [SideMenuStyle] on this stage and device (a TV, `isTvDevice`, always gets the box). */
-@Composable
-internal fun sideMenuStyle(): SideMenuStyle {
-    val context = com.limelight.shell.platform.LocalContext.current
-    val tv = remember(context) { isTvDevice(context) }
-    return SideMenuStyle.of(tv, LocalStage.current)
-}
-
 /**
- * How far a touch drag moves the side menu from closed to open, in pixels of the window: the right edge of its frame (the edge
- * panel's width, the box's gap and width), what the drag measures its travel against (`TopNav.swift · dragOffset`).
+ * How far a touch drag moves the side menu from closed to open, in pixels of the window: the right edge of its frame, what the drag
+ * measures its travel against (`TopNav.swift · dragOffset`).
  */
 @Composable
-fun sideMenuTravelPx(need: Float): Float = with(LocalDensity.current) { sideMenuStyle().frame(LocalStage.current, need).right.px.toPx() }
+fun sideMenuTravelPx(need: Float): Float = with(LocalDensity.current) { SideMenuStyle.frame(LocalStage.current, need).right.px.toPx() }
+
+/** The side menu's header where it scrolls with the rows ([SideMenuStyle.HEADER_STANDS]); null where it stands over them. */
+private val LocalScrolledHeader = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /**
- * The side menu (left menu button), from the left: profile header and quick settings. The edge panel slides in on the left edge; on
- * a TV and in a large window the floating glass box materialises instead ([SideMenuStyle], [sideBoxEnter]).
- * [header] and [content] are supplied by the shell; the first focusable of [content] should use
+ * The side menu (left menu button): a rounded glass box that materialises from the left edge ([SideMenuStyle], [sideBoxEnter]), with the
+ * profile header and the quick settings. [header] and [content] are supplied by the shell; the first focusable of [content] should use
  * [firstFocus]. While a touch drag moves the menu, [drag] is its opening progress (0 closed, 1 open, a little more when
- * pulled further): the panel follows it instead of its enter and exit transitions. [haze] is the whole screen (the edge panel's
- * glass); [backdrop] the shell's background alone (`LocalBackdropHaze`), the box's glass source, null on a TV.
+ * pulled further): the box follows it instead of its enter and exit transitions. [haze] is the whole screen, the box's glass source.
  */
 @Composable
 fun SideMenuLayer(
     visible: Boolean,
     haze: HazeState,
     need: Float,
-    backdrop: HazeState?,
     drag: (() -> Float)? = null,
     header: @Composable () -> Unit,
     content: @Composable ColumnScope.(firstFocus: FocusRequester) -> Unit,
 ) {
-    val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val context = com.limelight.shell.platform.LocalContext.current
     val tv = remember(context) { isTvDevice(context) }
     val stage = LocalStage.current
-    val style = SideMenuStyle.of(tv, stage)
-    // A compact stage's hints start left of the panel's right edge: the panel ends above the hint bar there, so nothing lies under the hints.
-    val footer = if (stage.compact) ScreenFooter.HINT_BAR else ScreenFooter.EDGE
-    val panelBottom = if (stage.compact) ScreenInsets.footer(footer, stage.safe.bottom) else 0f
-    val box = SideMenuStyle.BOX.frame(stage, need, panelBottom)
+    // A small window's hints start left of the box's right edge: the box ends above the hint bar there, so nothing lies under the hints
+    val frame = SideMenuStyle.frame(stage, need, if (stage.compact && !SideMenuStyle.largeWindow(stage)) ScreenInsets.footer(ScreenFooter.HINT_BAR, stage.safe.bottom) else 0f)
     // The box scales around its left middle: the layer it animates is the frame's size at the stage's top left, the box offset in it
-    val boxOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, (box.top + box.height / 2) / box.height)
+    val origin = androidx.compose.ui.graphics.TransformOrigin(0f, (frame.top + frame.height / 2) / frame.height)
     AnimatedVisibility(
         visible,
-        enter = when {
-            drag != null -> EnterTransition.None
-            style == SideMenuStyle.BOX -> sideBoxEnter(reduced, tv, boxOrigin)
-            else -> sideEnter(reduced)
-        },
-        exit = when {
-            drag != null -> ExitTransition.None
-            style == SideMenuStyle.BOX -> sideBoxExit(reduced, tv, boxOrigin)
-            else -> sideExit(reduced)
-        },
+        enter = if (drag != null) EnterTransition.None else sideBoxEnter(reduced, tv, origin),
+        exit = if (drag != null) ExitTransition.None else sideBoxExit(reduced, tv, origin),
     ) {
         val first = remember { FocusRequester() }
         InitialFocus(first)
-        if (style == SideMenuStyle.BOX) {
-            SideMenuBox(visible, backdrop, box, drag, blur = !reduced && !tv, first, header, content)
-            return@AnimatedVisibility
-        }
-        // The edge panel covers the status bar (and, elsewhere, the hint bar): its content keeps the content area's gap from the edges it
-        // reaches, the cutout included (docs/DESIGN_SYSTEM.md L1–L2)
-        val bottom = panelBottom.px
-        val area = stage.contentArea(ScreenHeader.EDGE, footer)
-        val width = sideMenuWidth(need, stage.stageWidth, stage.safe.left).px
-        // The panel reaches this far past the left edge, so a panel pulled beyond fully open shows more of itself, never a gap
-        val overhang = (SIDE_MENU_WIDTH * SideMenuSwipe.RUBBER).px
-        Box(
-            Modifier
-                .offset {
-                    val p = drag?.invoke() ?: 1f
-                    IntOffset(((p - 1f).coerceAtMost(SideMenuSwipe.RUBBER) * width.toPx() - overhang.toPx()).roundToInt(), 0)
-                }
-                .padding(bottom = bottom)
-                .fillMaxHeight()
-                .width(width + overhang),
-        ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .focusTrap(visible)
-                    .glass(GlassRole.PANEL, colors.surface3, SquareShape, haze)
-                    .padding(start = overhang + (SIDE_MENU_PADDING + stage.safe.left).px, end = SIDE_MENU_PADDING.px, top = area.top.px,
-                        bottom = (area.bottom - panelBottom).px),
-                verticalArrangement = Arrangement.spacedBy(10.px),
-            ) {
-                EntranceScope {
-                    header()
-                    content(first)
-                }
-            }
-            // border-right: 1px line
-            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(1.px).background(colors.line))
-        }
+        SideMenuBox(visible, haze, frame, drag, blur = !reduced && !tv, first, header, content)
     }
 }
 
 /**
- * The side menu as a rounded glass box floating at [frame] (stage pixels; [SideMenuStyle.BOX]), on exactly the settings help panel's glass
- * (owner, 2026-12-20; `SettingsScreen.kt · SettingsPanelFrame`): PANEL glass tinted `surface` over the shell's background alone
- * ([backdrop]), so the screen's own elements behind it (the start screen's circles) are covered by the blurred background, not seen
- * through the glass as they are with the whole screen as its source. Inside the safe area already, so its
- * content keeps [SIDE_MENU_PADDING] on all four sides (`SideMenuStyle.swift · contentInsets`). A drag moves it by the right edge of its
- * frame from fully off the left edge (0) to a damped pull past open, as the edge panel. With [blur] it sharpens from [SideMenuStyle.BOX_BLUR]
- * as it materialises and blurs again as it dissolves (`TopNav.swift · SideBoxMaterialize`; never on a TV or with reduced motion).
+ * The side menu's box at [frame] (stage pixels) on window glass over the whole screen ([haze]), its content [SIDE_MENU_PADDING] inside on all
+ * four sides (`SideMenuStyle.swift · contentInsets`). A drag moves it by the right edge of its frame from fully off the left edge (0) to a
+ * damped pull past open. With [blur] it sharpens from [SideMenuStyle.BLUR] as it materialises and blurs again as it dissolves
+ * (`TopNav.swift · SideBoxMaterialize`; never on a TV or with reduced motion).
  */
 @Composable
 private fun androidx.compose.animation.AnimatedVisibilityScope.SideMenuBox(
     visible: Boolean,
-    backdrop: HazeState?,
+    haze: HazeState,
     frame: SideMenuFrame,
     drag: (() -> Float)?,
     blur: Boolean,
@@ -791,7 +717,7 @@ private fun androidx.compose.animation.AnimatedVisibilityScope.SideMenuBox(
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
-    val shape = RoundedCornerShape(SideMenuStyle.BOX.cornerRadius.px)
+    val shape = RoundedCornerShape(SideMenuStyle.RADIUS.px)
     val sharpness = if (blur) transition.animateFloat(
         transitionSpec = {
             if (targetState == androidx.compose.animation.EnterExitState.Visible) androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS)
@@ -810,11 +736,11 @@ private fun androidx.compose.animation.AnimatedVisibilityScope.SideMenuBox(
             }
             .size(frame.width.px, frame.height.px)
             .then(if (sharpness == null) Modifier else Modifier.graphicsLayer {
-                val radius = (1f - sharpness.value.coerceIn(0f, 1f)) * SideMenuStyle.BOX_BLUR * stage.dpPerPx * density
+                val radius = (1f - sharpness.value.coerceIn(0f, 1f)) * SideMenuStyle.BLUR * stage.dpPerPx * density
                 renderEffect = if (radius > .5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             })
             .focusTrap(visible)
-            .glassPanel(colors.surface, shape, backdrop)
+            .glassWindow(shape, haze, still = colors.surface)
             .border(1.px, colors.line, shape),
     ) {
         Column(
@@ -822,8 +748,9 @@ private fun androidx.compose.animation.AnimatedVisibilityScope.SideMenuBox(
             verticalArrangement = Arrangement.spacedBy(10.px),
         ) {
             EntranceScope {
-                header()
-                content(first)
+                val stands = frame.height >= SideMenuStyle.HEADER_STANDS
+                if (stands) header()
+                CompositionLocalProvider(LocalScrolledHeader provides header.takeUnless { stands }) { content(first) }
             }
         }
     }
@@ -841,7 +768,12 @@ fun <K : Any> ColumnScope.SideMenuScroll(navigation: FocusedListNavigation<K>, c
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val sideScroll = rememberScrollState()
-    val bringIntoView = rememberMarginBringIntoView(sideScroll, before = (40f + GLOW_VERTICAL) * k, after = (56f + GLOW_VERTICAL) * k, stagePx = k)
+    val header = LocalScrolledHeader.current
+    // The first row brings the header that scrolls with it back
+    val headerHeight = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val bringIntoView = rememberMarginBringIntoView(sideScroll, before = (40f + GLOW_VERTICAL) * k, after = (56f + GLOW_VERTICAL) * k, stagePx = k) {
+        if (header != null && navigation.focused == navigation.keys.firstOrNull()) headerHeight.intValue.toFloat() else 0f
+    }
     val shows = sideScroll.edgeShows()
     CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
         SettingRowList(
@@ -859,8 +791,11 @@ fun <K : Any> ColumnScope.SideMenuScroll(navigation: FocusedListNavigation<K>, c
                     .verticalScroll(sideScroll)
                     .padding(horizontal = (14f + GLOW_SIDE).px, vertical = (18f + GLOW_VERTICAL).px),
                 verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px),
-                content = content,
-            )
+            ) {
+                // As wide as where it stands over the rows
+                if (header != null) Box(Modifier.onSizeChanged { headerHeight.intValue = it.height }.overdraw(14.px, 0.px)) { header() }
+                content()
+            }
         }
     }
 }

@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Dotykové ovládání</string>
-    <string name="help_checkbox_geranos">Dotykové ovládání (beta): stick a tlačítka na obrazovce pro hraní bez gamepadu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Schová se, když je připojený gamepad; ukázat nebo schovat ho můžeš i v menu streamu.</string>
+    <string name="help_checkbox_geranos">Dotykové ovládání (beta): stick a tlačítka na obrazovce pro hraní bez gamepadu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Ukázat nebo schovat ho můžeš i v menu streamu.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Jen bez gamepadu</string>
+    <string name="help_checkbox_geranos_only_without_controller">Dotykové ovládání se ukáže, když není připojený žádný gamepad, ani vestavěný, ani přes USB nebo Bluetooth, a zmizí, jakmile nějaký připojíš. Když tohle vypneš, zůstane i s gamepadem. V menu streamu ho můžeš ukázat, dokud se gamepad zase nepřipojí nebo neodpojí.</string>
     <string name="title_list_geranos_layout">Rozložení</string>
     <string name="help_list_geranos_layout">Která tlačítka jsou na obrazovce a kde.</string>
     <string name="geranos_layout_clean">Čisté</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">Tah nahoru se podívá dolů a tah dolů nahoru.</string>
     <string name="title_seekbar_geranos_dead_zone">Mrtvá zóna hry</string>
     <string name="help_seekbar_geranos_dead_zone">Jak daleko se stick pohne, než na ni hra zareaguje. Zvyš ji, když malé tahy kamerou neotočí. Sniž ji, když kamera na začátku tahu poskočí.</string>
-    <string name="title_seekbar_geranos_size">Velikost tlačítek</string>
-    <string name="help_seekbar_geranos_size">Velikost ovládání. Na každé obrazovce je ve skutečnosti stejně velké, jen na hodně malé se zmenší, aby se vešlo.</string>
+    <string name="title_seekbar_geranos_scale">Velikost tlačítek</string>
+    <string name="help_seekbar_geranos_scale">Velikost ovládání. 100 %% sedí téhle obrazovce: na tabletu je větší, abys na všechno dosáhl. Na hodně malé obrazovce se zmenší, aby se vešlo.</string>
     <string name="title_seekbar_geranos_opacity">Viditelnost</string>
     <string name="help_seekbar_geranos_opacity">Jak moc jsou tlačítka vidět. Zmáčknuté tlačítko je vidět vždy. Stejný posuvník má i menu streamu.</string>
     <string name="title_checkbox_geranos_toggle">Klepnutím držet LT, LB a L3</string>

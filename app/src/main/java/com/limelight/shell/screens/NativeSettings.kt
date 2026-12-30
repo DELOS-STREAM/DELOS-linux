@@ -46,13 +46,15 @@ import com.limelight.shell.settings.EdgeBlur
 import com.limelight.shell.settings.Palette
 import com.limelight.shell.settings.SettingImpact
 import com.limelight.shell.settings.SettingSpec
+import com.limelight.shell.settings.ControlsPages
+import com.limelight.shell.settings.SettingsLayout as Layout
+import com.limelight.shell.settings.SettingsPage
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.settings.SettingsTab
 import com.limelight.shell.settings.SettingsHelp
 import com.limelight.shell.settings.Startup
 import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.settings.ThemeChoice
-import com.limelight.shell.settings.rememberBackGameBarValue
-import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.ui.RowValue
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.hsl
@@ -80,7 +82,13 @@ internal data class SettingsItem(
     val attached: Boolean = false,
     /** DELOS Pearl's and DELOS Tide's rows: the background benchmark's result (the row's dot and its help's badge). */
     val gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
+    /** The second line of a subpage's entry and of its advanced rows' switch. */
+    val line: String? = null,
 )
+
+/** A row a platform builds itself, in its place in the one layout. */
+internal fun settingsItem(res: ShellText, key: String, icon: String, label: String, description: String, value: RowValue, detail: String = description, enabled: Boolean = true): SettingsItem =
+    Layout.section(key)!!.let { SettingsItem(key, it.tab, res.getString(it.title), icon, label, description, value, enabled, detail, SearchAliases.terms(res, key)) }
 
 /** The device's frame budget results ([com.limelight.shell.settings.FrameBudgetStore]) for the Settings screens' notes. */
 @Composable
@@ -288,20 +296,20 @@ internal fun settingSearchTerms(res: ShellText, spec: SettingSpec, help: (value:
  */
 internal fun searchSettings(res: ShellText, items: List<SettingsItem>, query: String): List<SettingsItem> {
     val matches = searchMatcher(res, query)
-    return items.filter { matches(it.searchEntry(res) {}) }
+    return items.filter { matches(it.searchEntry(res, ControlsPages.ALL) {}) }
 }
 
 /**
- * A row the settings search finds (the PC and the PlayStation settings): its tab's name ([place]) and [section], the texts it is found by
+ * A row the settings search finds: its tab's name ([place]) and [section], the texts it is found by
  * besides its label ([text]) and what opens it.
  */
 internal class SettingsSearchEntry(
-    val key: String, val icon: String, val label: String, val place: String, val section: String, val text: String, val open: () -> Unit,
+    val key: String, val icon: String, val label: String, val place: String, val section: String, val text: String, val scopes: List<com.limelight.shell.ui.ValueScope> = emptyList(), val open: () -> Unit,
 )
 
 /** A settings row as a search entry: its help, details and search terms are its [SettingsSearchEntry.text]. */
-internal fun SettingsItem.searchEntry(res: ShellText, open: () -> Unit) =
-    SettingsSearchEntry(key, icon, label, tab.label(res), section, "$description $detail $searchTerms", open)
+internal fun SettingsItem.searchEntry(res: ShellText, pages: List<SettingsPage>, scopes: List<com.limelight.shell.ui.ValueScope> = emptyList(), open: () -> Unit) =
+    SettingsSearchEntry(key, icon, label, tab.label(res), if (tab == SettingsTab.CONTROLS) pageWay(res, pages, key).orEmpty() else section, "$description $detail $searchTerms", scopes, open)
 
 /** The entries whose texts contain every word of [query] ([searchSettings]). */
 internal fun searchEntries(res: ShellText, entries: List<SettingsSearchEntry>, query: String): List<SettingsSearchEntry> =
@@ -324,6 +332,8 @@ internal fun nativeSettings(
     startup: Startup, updateStartup: ((Startup) -> Startup) -> Unit, pcs: List<Pc>,
     /** The current profile's settings (the stream menu shortcut is kept there). */
     settings: SharedPreferences,
+    /** The platform whose settings list them, and the screen to come back to from one opened here. */
+    side: PlatformSide = PlatformSide.PC, back: Screen = Screen.Settings,
 ): List<SettingsItem> {
     val context = LocalContext.current
     val res = textResources()
@@ -333,12 +343,17 @@ internal fun nativeSettings(
         runCatching { openUrl(context, url) }
             .onFailure { shell.showToast(res.getString(R.string.settings_native_no_browser_toast), Symbols.ERROR) }
     }
+    /** Opens [to] from the row [key], which has the focus again on the way back. */
+    fun open(key: String, to: Screen) {
+        shell.settings(side).focus = key
+        shell.navigate(to)
+    }
     val systemHue = remember { systemAccentHue(context) }
     val list = mutableListOf<SettingsItem>()
     val interfaceSection = res.getString(R.string.settings_native_section_interface)
     val streamMenuSection = res.getString(R.string.settings_native_section_stream_menu)
     val startupSection = res.getString(R.string.settings_native_section_startup)
-    val pairedSection = res.getString(R.string.settings_native_section_paired_pcs)
+    val pairedSection = res.getString(R.string.settings_native_section_paired_devices)
     val sgdbSection = res.getString(R.string.settings_native_section_steamgriddb)
     val delosSection = res.getString(R.string.settings_native_section_delos)
     val gameDataSection = res.getString(R.string.settings_native_section_game_data)
@@ -395,16 +410,12 @@ internal fun nativeSettings(
             selected = if (a.reducedMotion) 1 else 0, onPick = { i -> update { it.copy(reducedMotion = i == 1) } }),
         res.getString(R.string.settings_native_animations_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_reduced_motion", if (a.reducedMotion) "reduced" else "full"))
     // A TV always draws the plain fade (docs/gui/PERFORMANCE.md): no row there
-    if (!tv) row(com.limelight.shell.ps.EDGE_BLUR_KEY, Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
+    if (!tv) row("ui_edge_blur", Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
         edgeBlurValue(res, a, update), res.getString(R.string.settings_native_edge_blur_description))
     if (com.limelight.shell.ui.uiHapticsAvailable()) row("ui_haptics", Symbols.HAPTICS, res.getString(R.string.settings_native_haptics_title), RowValue.Toggle(a.haptics) { on -> update { it.copy(haptics = on) } },
         res.getString(R.string.settings_native_haptics_description), tab = SettingsTab.CONTROLS)
     row("ui_sounds", Symbols.MUSIC_NOTE, res.getString(R.string.settings_native_sounds_title), RowValue.Toggle(a.sounds) { on -> update { it.copy(sounds = on) } },
         res.getString(R.string.settings_native_sounds_description), tab = SettingsTab.AUDIO)
-    val backGameBar = rememberBackGameBarValue(settings)
-    row(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, Symbols.DESKTOP_WINDOWS,
-        res.getString(R.string.settings_back_game_bar_title), backGameBar,
-        res.getString(R.string.settings_back_game_bar_description), tab = SettingsTab.CONTROLS, section = streamMenuSection)
     // Beside Select + Start, which always opens the menu
     val menuButtons = StreamMenuSettings.additionalButtons(settings)
     val recordMenuButtons = { shell.buttonCapture = { buttons -> StreamMenuSettings.setButtons(settings, buttons) } }
@@ -413,7 +424,7 @@ internal fun nativeSettings(
             options = listOf(res.getString(R.string.row_not_set), res.getString(R.string.settings_native_menu_buttons_record)),
             selected = if (menuButtons.isEmpty()) 0 else -1,
             onPick = { i -> if (i == 0) StreamMenuSettings.clearButtons(settings) else recordMenuButtons() }),
-        res.getString(if (backGameBar.on) R.string.settings_menu_buttons_windows_back_description else R.string.settings_native_menu_buttons_description) +
+        res.getString(R.string.settings_native_menu_buttons_description) +
             StreamMenuSettings.keyboardShortcutSentence(res),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     row("ui_stream_menu_swipe", Symbols.SWIPE_UP, res.getString(R.string.settings_native_menu_swipe_title), RowValue.Toggle(StreamMenuSettings.swipe(settings)) { on ->
@@ -496,7 +507,7 @@ internal fun nativeSettings(
         res.getString(R.string.settings_native_skip_start_description), startup.defaultPc != null, SettingsTab.DEVICES, startupSection)
     row("devices_manage", Symbols.DEVICES, res.getString(R.string.settings_native_manage_devices_title), RowValue.Action { shell.navigate(Screen.Devices) },
         res.getString(R.string.settings_native_manage_devices_description), tab = SettingsTab.DEVICES, section = pairedSection)
-    row("devices_pair", Symbols.ADD_LINK, res.getString(R.string.settings_native_pair_title), RowValue.Action { shell.navigate(Screen.PairPc(Screen.Settings)) },
+    row("devices_pair", Symbols.ADD_LINK, res.getString(R.string.settings_native_pair_title), RowValue.Action { open("devices_pair", Screen.PairPc(Screen.Settings)) },
         res.getString(R.string.settings_native_pair_description), tab = SettingsTab.DEVICES, section = pairedSection)
     val artwork = LocalArtwork.current
     val tracker = LocalFocusTracker.current
@@ -511,9 +522,7 @@ internal fun nativeSettings(
             res.getString(R.string.settings_native_sgdb_key_save),
             // Typing 32 characters with a remote is slow: the same dialog offers the phone (#157)
             DialogAlternative(Symbols.QR_CODE, res.getString(R.string.phone_key_action)) {
-                shell.settingsTab = SettingsTab.COVERS
-                shell.settingsFocus = "covers_sgdb_key"
-                shell.navigate(Screen.PhoneKey)
+                open("covers_sgdb_key", Screen.PhoneKey)
             },
         ) { values ->
             artwork.apiKey = values.first()
@@ -523,9 +532,7 @@ internal fun nativeSettings(
     }, res.getString(R.string.settings_native_sgdb_key_description),
         tab = SettingsTab.COVERS, section = sgdbSection)
     row("covers_sgdb_phone", Symbols.QR_CODE, res.getString(R.string.phone_key_scan), RowValue.Action {
-        shell.settingsTab = SettingsTab.COVERS
-        shell.settingsFocus = "covers_sgdb_phone"
-        shell.navigate(Screen.PhoneKey)
+        open("covers_sgdb_phone", Screen.PhoneKey)
     }, res.getString(R.string.phone_key_note), tab = SettingsTab.COVERS, section = sgdbSection, attached = true)
     row("covers_sgdb_auto", Symbols.CLOUD_DOWNLOAD, res.getString(R.string.settings_native_sgdb_auto_title), RowValue.Toggle(artwork.automatic) { on -> artwork.automatic = on },
         res.getString(R.string.settings_native_sgdb_auto_description),
@@ -554,20 +561,17 @@ internal fun nativeSettings(
         res.getString(R.string.settings_native_choose_artwork_description),
         tab = SettingsTab.COVERS, section = sgdbSection)
     row("about_version", Symbols.VERSION, res.getString(R.string.settings_native_version_title), RowValue.Info(appVersionLabel(res)), res.getString(R.string.settings_native_version_description), tab = SettingsTab.ABOUT, section = delosSection)
-    row("about_based", Symbols.ACCOUNT_TREE, res.getString(R.string.settings_native_based_title), RowValue.Info("Artemis · Moonlight"), // l10n-ignore: product names
-        res.getString(R.string.settings_native_based_description), tab = SettingsTab.ABOUT, section = delosSection)
     // What DELOS found on this device (owner, 2026-12-14; prototype build/bench-proto/f.html): the device page on A, back on this row.
     // No value on the row: a device's full name does not fit beside the title (the Odin's was cut), the page shows it whole
     row("about_device", Symbols.DEVICE_MODEL, res.getString(R.string.device_details_title), RowValue.Action {
-        shell.settingsFocus = "about_device"
-        shell.navigate(Screen.DeviceDetails)
+        open("about_device", Screen.DeviceDetails(back))
     }, res.getString(R.string.device_details_description), tab = SettingsTab.ABOUT, section = delosSection)
     // The intro and the controls tutorial again (owner, 2026-11-24); B on the intro or the tutorial's end comes back here
-    row("about_welcome", Symbols.REPLAY, res.getString(R.string.settings_native_welcome_title), RowValue.Action { shell.navigate(Screen.Tutorial(back = Screen.Settings, run = TutorialRun.REPLAY)) },
+    row("about_welcome", Symbols.REPLAY, res.getString(R.string.settings_native_welcome_title), RowValue.Action { open("about_welcome", Screen.Tutorial(back = back, run = TutorialRun.REPLAY)) },
         res.getString(R.string.settings_native_welcome_description), tab = SettingsTab.ABOUT, section = delosSection)
     // The device benchmark again (owner, 2026-12-14), under DELOS Pearl and DELOS Tide; a TV offers neither
     if (!tv) row("gpu_benchmark_run", Symbols.SPEED, res.getString(R.string.settings_device_benchmark_title),
-        RowValue.Action { shell.navigate(Screen.DeviceBenchmark(back = Screen.Settings)) },
+        RowValue.Action { open("gpu_benchmark_run", Screen.DeviceBenchmark(back = back)) },
         res.getString(R.string.settings_device_benchmark_description), tab = SettingsTab.DISPLAY)
     // In-app updates (docs/UPDATES.md): the switch is device-wide and on by default; off means no request at all
     val updateSection = res.getString(R.string.settings_native_section_updates)
@@ -655,6 +659,7 @@ internal fun nativeSettings(
         DiagLog.setEnabled(context, on)
     }, res.getString(R.string.settings_native_diag_logs_description),
         tab = SettingsTab.ABOUT, section = res.getString(R.string.settings_native_section_diagnostics))
+    rememberDiagnosticsActions(back) { shell.settings(side).focus = it }.rows().forEach { row(it.key, it.icon, it.label, it.value, it.description, tab = SettingsTab.ABOUT) }
     row("about_igdb", Symbols.PROVIDER_IGDB, res.getString(R.string.settings_native_igdb_title),
         RowValue.Action { providerWebsite("https://www.igdb.com/") },
         res.getString(R.string.settings_native_igdb_description), tab = SettingsTab.ABOUT, section = gameDataSection)
@@ -670,11 +675,8 @@ internal fun nativeSettings(
     return list
 }
 
-/**
- * The value of Settings → Appearance → Edge blur ([EdgeBlur], words only), on the PC settings' Appearance tab and the PlayStation
- * settings' alike: one profile value, written through the appearance store's [update].
- */
-internal fun edgeBlurValue(res: ShellText, a: Appearance, update: ((Appearance) -> Appearance) -> Unit): RowValue.Choice =
+/** The value of Settings → Appearance → Edge blur ([EdgeBlur], words only), written through the appearance store's [update]. */
+private fun edgeBlurValue(res: ShellText, a: Appearance, update: ((Appearance) -> Appearance) -> Unit): RowValue.Choice =
     RowValue.Choice(a.edgeBlur.label(res), { dir ->
         update { it.copy(edgeBlur = EdgeBlur.entries[Math.floorMod(it.edgeBlur.ordinal + dir, EdgeBlur.entries.size)]) }
     }, options = EdgeBlur.entries.map { it.label(res) }, selected = a.edgeBlur.ordinal, onPick = { i -> update { it.copy(edgeBlur = EdgeBlur.entries[i]) } })

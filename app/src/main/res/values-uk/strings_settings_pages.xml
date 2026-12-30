@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">Контролер</string>
+    <string name="settings_page_gyroscope">Гіроскоп</string>
+    <string name="settings_page_mouse">Миша й трекпад</string>
+    <string name="settings_page_keyboard">Клавіатура</string>
+    <string name="settings_section_touchscreen">Сенсорний екран</string>
+    <string name="settings_page_gamepad_help">Кнопки, стіки й підключення контролера через USB.</string>
+    <string name="settings_page_rumble_help">Ігрова вібрація в контролері та в цьому пристрої, а також відгук під час роботи з DELOS.</string>
+    <string name="settings_page_gyroscope_help">Прицілювання рухом контролера або цього пристрою.</string>
+    <string name="settings_page_geranos_help">Сенсорне керування: стік і кнопки на екрані для гри без контролера.</string>
+    <string name="settings_page_mouse_help">Що роблять дотик до екрана, миша й трекпад.</string>
+    <string name="settings_page_keyboard_help">Екранна й фізична клавіатура, власні сполучення клавіш і буфер обміну.</string>
+    <string name="settings_page_menu_help">Чим відкривається меню стріму під час гри.</string>
+    <string name="settings_page_advanced_help">Показує параметри, які більшості гравців не потрібні:</string>
+    <string name="settings_page_now">Зараз: %1$s</string>
+    <string name="settings_page_line_dead_zone">Мертва зона %1$s</string>
+    <string name="settings_page_line_buttons">кнопки як на контролері</string>
+    <string name="settings_page_line_buttons_swapped">A/B і X/Y поміняно</string>
+    <string name="settings_page_line_gamepad">Контролер: %1$s</string>
+    <string name="settings_page_line_device">пристрій: %1$s</string>
+    <string name="settings_page_line_aiming">Прицілювання: %1$s</string>
+    <string name="settings_page_line_size">розмір %1$s</string>
+    <string name="settings_page_line_touch">Дотик: %1$s</string>
+    <string name="settings_page_line_trackpad">трекпад %1$s</string>
+    <string name="settings_page_line_mouse">Контролер як миша: %1$s</string>
+    <string name="settings_page_line_keyboard_system">Системна клавіатура</string>
+    <string name="settings_page_line_keyboard_own">Клавіатура DELOS</string>
+    <string name="settings_page_line_clipboard_on">буфер обміну: синхронізується сам</string>
+    <string name="settings_page_line_clipboard_off">буфер обміну: не синхронізується</string>
+    <string name="settings_page_line_menu_buttons">або %1$s</string>
+    <string name="settings_page_line_menu_swipe">або свайп угору</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d значення</item>
+        <item quantity="few">%d значення</item>
+        <item quantity="many">%d значень</item>
+        <item quantity="other">%d значення</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">Екранна клавіатура.</string>
+</resources>

@@ -43,16 +43,13 @@ class TvGuideHintTest {
         assertNull(guideHint(res, TutorialInput.CONTROLLER, xboxTv.copy(tv = false))!!.note)
     }
 
-    /** Back reaches the stream under the hint that names it: a tap is Guide, with the preference off a hold is. */
+    /** Back reaches the stream under the hint that names it: a tap is Guide. */
     @Test fun aHandheldsBackIsNamedForGuide() {
         val handheld = xboxTv.copy(tv = false, touchscreen = true, pad = PadKind.HANDHELD)
         val hint = guideHint(res, TutorialInput.CONTROLLER, handheld)!!
         assertEquals(listOf(res.getString(R.string.hint_guide_back)), hint.rows.map { it.text })
         assertEquals(true, hint.backIsAction)
         assertNull(hint.note)
-        val older = guideHint(res, TutorialInput.CONTROLLER, handheld.copy(windowsBack = false))!!
-        assertEquals(listOf(res.getString(R.string.hint_guide_handheld)), older.rows.map { it.text })
-        assertEquals(res.getString(R.string.hint_windows_back), older.note)
         assertEquals(false, guideHint(res, TutorialInput.CONTROLLER, xboxTv)!!.backIsAction)
         assertEquals(res.getString(R.string.hint_ps_press_back), playStationHint(res, TutorialInput.CONTROLLER, handheld)!!.rows.first().text)
     }

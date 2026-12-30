@@ -107,7 +107,7 @@ import kotlin.math.roundToInt
  * The ring: a 4 px gold line 1 px inside the edge of a key of corner 11 (the dense-grid look of docs/GUI.md, "Focus spacing": no lift,
  * the ring inside the key), so it never reaches the neighbours [KeyboardMetrics.GAP] away ([KeyboardMetrics.KEYS]).
  */
-internal val KeyRing = FocusRing(width = 4f, gap = -5f)
+internal val KeyRing = FocusRing(width = 4f, gap = -5f, drops = .41f)
 internal const val KEY_CORNER = 11f
 
 /** The popup stands this far above the key and is 1.1 keys wide and 1.15 keys tall at least. */
@@ -128,9 +128,8 @@ private const val POPUP_FADE_MS = 75
 fun FullKeyboard(state: FullKeyboardState) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val prefs = state.prefs
-        val stage = remember(maxWidth, maxHeight, prefs, measurer) {
-            KeyboardFit.stage(maxWidth.value, maxHeight.value, prefs) { text, size, hide -> measureLegend(measurer, text, size, hide) }
+        val stage = remember(maxWidth, maxHeight, measurer) {
+            KeyboardFit.stage(maxWidth.value, maxHeight.value) { text, size, hide -> measureLegend(measurer, text, size, hide) }
         }
         SideEffect { state.arrange(stage.metrics.arrangement) }
         val screenHeight = with(LocalDensity.current) { maxHeight.toPx() }
@@ -238,12 +237,7 @@ private fun KeyboardBar(
     rows: List<Animatable<Float, *>>,
 ) {
     val k = stageUnit()
-    val alignment = when (state.prefs.align) {
-        KeyboardAlign.LEFT -> Alignment.TopStart
-        KeyboardAlign.CENTER -> Alignment.TopCenter
-        KeyboardAlign.RIGHT -> Alignment.TopEnd
-    }
-    val opacity = state.prefs.opacityPercent / 100f
+    val opacity = state.opacityPercent.coerceIn(0, 100) / 100f
     Box(Modifier.fillMaxWidth()) {
         // The group the opacity setting dims: the bar, its shadow, the keys and the ring. Touches on it never reach the stream
         Box(
@@ -271,7 +265,7 @@ private fun KeyboardBar(
                     .fillMaxWidth()
                     .padding(start = KeyboardMetrics.SIDE.px, end = KeyboardMetrics.SIDE.px, top = KeyboardMetrics.TOP_PAD.px, bottom = KeyboardMetrics.BOTTOM_PAD.px),
             ) {
-                KeyRows(state, metrics, palette, rows, Modifier.width(metrics.bodyWidth.px).align(alignment))
+                KeyRows(state, metrics, palette, rows, Modifier.width(metrics.bodyWidth.px).align(Alignment.TopCenter))
             }
         }
         // The hints are not dimmed with the keys: they say what the buttons do
@@ -281,7 +275,7 @@ private fun KeyboardBar(
                 .fillMaxWidth()
                 .padding(start = KeyboardMetrics.SIDE.px, end = KeyboardMetrics.SIDE.px, bottom = HINT_BOTTOM.px),
         ) {
-            HintStrip(state, palette, metrics.bodyWidth, Modifier.width(metrics.bodyWidth.px).align(alignment))
+            HintStrip(state, palette, metrics.bodyWidth, Modifier.width(metrics.bodyWidth.px).align(Alignment.TopCenter))
         }
     }
 }

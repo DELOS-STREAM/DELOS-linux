@@ -13,18 +13,6 @@ class PsSettingsLogicTest {
         assertEquals(setOf("latency", "balanced", "smoothness", "fast-vsync"), PsSettingsLogic.allowed["frame_pacing"])
     }
 
-    @Test fun `console specific help replaces every PC description that needs it`() {
-        assertEquals(mapOf(
-            "list_resolution" to R.string.ps_help_list_resolution,
-            "list_fps" to R.string.ps_help_list_fps,
-            "video_format" to R.string.ps_help_video_format,
-            "checkbox_enable_hdr" to R.string.ps_help_checkbox_enable_hdr,
-            "frame_pacing" to R.string.ps_help_frame_pacing,
-            "checkbox_sgsr" to R.string.ps_help_checkbox_sgsr,
-            "list_sgsr_supersampling_level" to R.string.ps_help_list_sgsr_supersampling_level,
-        ), PsSettingsLogic.help)
-    }
-
     @Test fun `bitrate defaults and bounds follow the unlock switch`() {
         assertEquals(2000, PsSettingsLogic.bitrate(null, PsSettingsLogic.maxBitrate(false)))
         assertEquals(2000, PsSettingsLogic.bitrate("bad", PsSettingsLogic.maxBitrate(true)))
@@ -56,71 +44,6 @@ class PsSettingsLogicTest {
         assertEquals(2, PsSettingsLogic.nextChoice(0, -1, 3))
         assertEquals(0, PsSettingsLogic.nextChoice(2, 1, 3))
         assertEquals(1, PsSettingsLogic.nextChoice(0, 1, 3))
-    }
-
-    @Test fun `console tabs pin localized section order and every visible key occurs once`() {
-        val expected = mapOf(
-            PsSettingsTab.STREAM to listOf(R.string.settings_section_video, R.string.settings_section_timing),
-            PsSettingsTab.PICTURE to listOf(R.string.settings_section_picture, R.string.settings_section_enhancement,
-                R.string.settings_native_section_displays, R.string.settings_native_section_statistics),
-            PsSettingsTab.NETWORK to listOf(R.string.settings_section_network, R.string.ps_settings_section_internet),
-            PsSettingsTab.CONTROLLER to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble, R.string.settings_section_motion),
-            PsSettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio),
-            PsSettingsTab.APPEARANCE to listOf(R.string.title_ambient_mode, R.string.settings_native_section_interface),
-        )
-        assertEquals(PsSettingsTab.entries.toSet(), expected.keys)
-        expected.forEach { (tab, titles) -> assertEquals(tab.name, titles, tab.sections.map { it.title }) }
-        val keys = PsSettingsTab.entries.flatMap { it.sections }.flatMap { it.keys }
-        assertEquals(keys.size, keys.toSet().size)
-        assertEquals(setOf(
-            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "checkbox_enable_hdr", "frame_pacing",
-            "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
-            "list_frame_generation", "gpu_benchmark_run", "checkbox_ignore_gpu_fit",
-            "list_video_scale_mode", "list_display_cutout", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "seekbar_stats_size",
-            "checkbox_prevent_packet_loss", "checkbox_enable_pip", "checkbox_enable_rumble", "list_rumble_feel",
-            "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback",
-            "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons",
-            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate", "ps_internet_play", "ps_internet_handover", "ps_psn_sign_out", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
-            "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
-            "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
-            "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
-            "checkbox_ambient_remove_letterbox", EDGE_BLUR_KEY,
-        ), keys.toSet())
-        PsSettingsTab.entries.forEach { tab ->
-            assertEquals(tab.sections.flatMap { it.keys }.filterNot { it.startsWith("ps_") || it == EDGE_BLUR_KEY }, tab.classic)
-            tab.sections.forEach { section ->
-                section.keys.forEach { assertEquals(section.title, tab.section(it)) }
-            }
-        }
-        val singleton = PsSettingsTab.entries.flatMap { tab -> tab.sections.filter { it.keys.size == 1 }.map { tab to it.title } }
-        assertEquals(listOf(PsSettingsTab.STREAM to R.string.settings_section_timing,
-            PsSettingsTab.PICTURE to R.string.settings_native_section_displays,
-            PsSettingsTab.APPEARANCE to R.string.settings_native_section_interface), singleton)
-    }
-
-    @Test fun `console dependent rows follow their parent and window modes share Displays`() {
-        val stream = PsSettingsTab.STREAM
-        // Owner's order: the automatic bitrate switch sits right under the bitrate slider it controls
-        assertEquals(stream.order("seekbar_bitrate_kbps") + 1, stream.order("ps_auto_bitrate"))
-        assertTrue(stream.order("seekbar_bitrate_kbps") < stream.order("ps_unlock_bitrate"))
-        // The metered bitrate follows the bitrate rows, as on PC; internet play has its own section, the handover under its switch
-        assertEquals(stream.order("ps_unlock_bitrate") + 1, stream.order("ps_metered_bitrate"))
-        assertEquals(stream.order("ps_metered_bitrate") + 1, stream.order("ps_metered_auto_bitrate"))
-        val network = PsSettingsTab.NETWORK
-        assertEquals(R.string.ps_settings_section_internet, network.section("ps_internet_play"))
-        assertEquals(network.order("ps_internet_play") + 1, network.order("ps_internet_handover"))
-        // Sign out of PSN closes the internet play section, under the switch and its handover
-        assertEquals(R.string.ps_settings_section_internet, network.section("ps_psn_sign_out"))
-        assertEquals(network.order("ps_internet_handover") + 1, network.order("ps_psn_sign_out"))
-        val picture = PsSettingsTab.PICTURE
-        assertEquals(R.string.settings_native_section_displays, picture.section("checkbox_enable_pip"))
-        assertTrue(picture.order("checkbox_sgsr") < picture.order("list_sgsr_quality"))
-        assertTrue(picture.order("checkbox_enable_perf_overlay") < picture.order("checkbox_enable_perf_overlay_lite"))
-        val controls = PsSettingsTab.CONTROLLER
-        assertTrue(controls.order("checkbox_enable_rumble") < controls.order("checkbox_vibrate_fallback"))
-        assertTrue(controls.order("checkbox_gamepad_motion_fallback") < controls.order("checkbox_force_device_motion"))
-        assertTrue(controls.order("ps_gyro_aim") < controls.order("ps_gyro_aim_h"))
-        assertTrue(controls.order("ps_gyro_aim") < controls.order("ps_gyro_aim_v"))
     }
 
     @Test fun `the metered bitrate caps a session only on a metered network`() {

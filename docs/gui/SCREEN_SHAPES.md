@@ -16,7 +16,7 @@ shape simulator, the screen previews and the contact sheets.
 | Screens on a wider or taller stage | Controls and text input: [CONTROLS_AND_TEXT.md](CONTROLS_AND_TEXT.md) |
 | Compact stages and the compact settings family | Motion, toasts, problem report card, colors: [MOTION_AND_COLORS.md](MOTION_AND_COLORS.md) |
 | The companion screen's stage and card rules | Content per screen of the companion, its state and command flow: [DUAL_SCREEN.md](../DUAL_SCREEN.md) |
-| The stream on other shapes: touch controls, key grid, orientation, video rectangle | Stream menu at 16:9: [STREAM_MENU.md](STREAM_MENU.md); Full keyboard: [FULL_KEYBOARD.md](FULL_KEYBOARD.md) |
+| The stream on other shapes: touch controls, orientation, video rectangle | Stream menu at 16:9: [STREAM_MENU.md](STREAM_MENU.md); Full keyboard: [FULL_KEYBOARD.md](FULL_KEYBOARD.md) |
 | Shape simulator, screen previews, contact sheets | Shell structure and stream exits: [SHELL_ARCHITECTURE.md](SHELL_ARCHITECTURE.md) |
 | | The displays of the target handhelds and the class each gets: [HANDHELD_DEVICES.md](../HANDHELD_DEVICES.md) |
 
@@ -24,7 +24,7 @@ shape simulator, the screen previews and the contact sheets.
 
 1. The shell is landscape only: `sensorLandscape` on `ShellActivity` and on `ShortcutTrampoline`, which shows the
    launch scene.
-2. The stream activity keeps its own orientation logic ([Orientation](#93-orientation)).
+2. The stream activity keeps its own orientation logic ([Orientation](#92-orientation)).
 3. The shell supports windows from 1:1 up to 21:9.
 4. The 16:9 1080p look of the prototype stays pixel-identical.
 
@@ -94,7 +94,7 @@ the same as Apple TV's (owner, 2026-12-24). No other device has the frame; its s
    cutout at the sides. Their side margins grow by `StageMetrics.frame` alone.
 3. These run to the screen's edges: the backdrop and the game picture, the scrims, the launch art, the stream's video, Home's
    covers and the media rows of Game info (they start at the margin and are not clipped).
-4. The side menu's box stands 48 px inside the deepest edge of the frame on all three sides (`SideMenuStyle.gap`).
+4. The side menu's box stands 48 px inside the deepest edge of the frame on all three sides (`SideMenuStyle.frame`).
 5. The stream menu's dock takes the whole stage: its cards stand between the margins inside the frame, and it is lifted until
    its caption ends 16 px above the frame (`DockGeometry.forStage`).
 6. The Artwork grid fills the content's width exactly (`ArtGridLayout.fitted`), without a wide tablet's overhang.
@@ -349,7 +349,7 @@ Further rules:
 
 `SideMenuScroll`: the scroll area and its fade layer reach 40 px sideways and 56 px up and down beyond their place
 (`overdraw`, the content padded by the same), so the focused row's scale, ring and glow are never cut. A fade exists
-only at an edge with more to scroll to.
+only at an edge with more to scroll to. The header stays; the rows of the XBOX side go on below the edge on most shapes.
 
 ### 6.8 Context menu on a compact stage
 
@@ -585,10 +585,10 @@ Issue #76, [DUAL_SCREEN.md](../DUAL_SCREEN.md).
 
 ## 9. The stream on other shapes
 
-Issue #9. `VideoFit`, `KeyBoardGeometry` and
+Issue #9. `VideoFit` and
 `StreamWindowController.requestedOrientation` are pure.
 
-1. They are covered by `KeyBoardGeometryTest`, `VideoFitTest` and `StreamWindowControllerTest` over
+1. They are covered by `VideoFitTest` and `StreamWindowControllerTest` over
    1:1, 5:4, 31:27, 4:3, 3:2, 16:10, 16:9 (four resolutions), 20:9, 21:9, 32:9 and portrait.
 2. Every 16:9 output is pinned against the old arithmetic (copied into the tests), so 16:9 at any resolution is
    identical. So is every shape of 3:2 and wider.
@@ -597,19 +597,7 @@ Issue #9. `VideoFit`, `KeyBoardGeometry` and
 
 DELOS Geranos has sizes in millimetres and its own rules for a small panel: [GERANOS.md](GERANOS.md#layouts-geranoslayout).
 
-### 9.2 Key grid
-
-`KeyBoardController`, the editable key overlay. It is hidden in the Delos UI; the code is kept.
-
-1. Its saved layouts are still absolute pixels with the panel's size (`REF_W`, `REF_H`), carried to another panel by
-   `KeyBoardGeometry.mapSaved`: scaled by `min(width / REF_W, height / REF_H)`, keeping the distance to the nearest edge by
-   thirds of the old width and height.
-2. The keys are limited to an eighteenth of the width.
-3. The D-pad is anchored to the right edge. Both it and the stick are clamped onto the panel.
-4. At 1:1 a key is 4 units, 40 px on 720 (about 4 mm): too small to use by touch.
-5. The Full keyboard (Compose, stage based; [FULL_KEYBOARD.md](FULL_KEYBOARD.md)) is the keyboard to use there.
-
-### 9.3 Orientation
+### 9.2 Orientation
 
 1. `isSquarishScreen` has the threshold long side / short side under 1.3: 1:1, 5:4, the 31:27 panels.
 2. 4:3 at 1.333 is not squarish and keeps the "lock to the current orientation" rule.
@@ -620,7 +608,7 @@ DELOS Geranos has sizes in millimetres and its own rules for a small panel: [GER
 5. A square native stream (the RG Cube's 720 × 720) locks landscape, not portrait.
 6. The touch controls force landscape unless the resolution is native.
 
-### 9.4 Video rectangle
+### 9.3 Video rectangle
 
 `VideoFit.measure`, used by `StreamContainer` and `StreamView`.
 
@@ -633,7 +621,7 @@ DELOS Geranos has sizes in millimetres and its own rules for a small panel: [GER
 1. There is no integer-scale or 1:1 pixel mode in this app.
 2. `--es preview_screen stream_video --es preview_state <fit|fill|stretch> [--es preview_video <W>x<H>]` draws it.
 
-### 9.6 Stream shell parts
+### 9.4 Stream shell parts
 
 1. The loader, result card, exit portal and statistics panel run on the stage.
 2. In the compact statistics line at 1:1 the last figure wraps onto a second line.
@@ -752,7 +740,7 @@ extra is:
 | `stream_stats` | Takes `--es preview_state <full\|compact>` and `--es preview_position <TOP_LEFT\|…>` |
 | `stream_video` | Draws the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
 | `volume_hud` | `--es preview_state <speaker\|headphones\|bluetooth\|muted>`, `--ez preview_ps true` |
-| `stream_toast` | The stream window's toast host over the game |
+| `stream_toast` | The stream window's toast host over the game; `--es preview_state <controller\|touch\|pen\|mouse\|keyboard>`: the notice that the PC does not allow that input |
 | `stream_exit_window` | `--es preview_state <quit\|disconnect>`: the background and portal the stream's exit settles on |
 | `overview_viewer` | Game overview media viewer |
 
@@ -780,7 +768,7 @@ Other extras of the previews:
 | `--es preview_theme light` | Every preview in the light theme | — |
 | `--es preview_palette <name>` | Every preview in that palette (`iris`, `dusk`, …) | — |
 | `--es preview_picture white\|black` | The previews of what is drawn over the video over a plain picture instead of the game scene | — |
-| `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#94-video-rectangle) |
+| `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#93-video-rectangle) |
 | `--es preview_shape`, `--es preview_cutout` | Every preview | [Adb extras](#103-adb-extras) |
 | `--ei preview_interface_size <80…120>` | Every preview: the interface size instead of the profile's | [Contact sheets](#12-contact-sheets) |
 | `--es preview_locale <tag>` | Every preview: the app language (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) for this window only, nothing saved | [Contact sheets](#12-contact-sheets) |
@@ -843,7 +831,6 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `DockGeometry` in `StreamMenuLayout.kt`, `DockScroller` in `StreamMenuBar.kt`, `dockScrollFor` | Compact stream menu dock |
 | `CompanionActivity`, `CompanionContent`, `CompanionTheme`, `CompanionFit`, `CompanionStage` | Companion screen and the fitting of its cards |
 | `CompanionSession.showsHelp`, `PublishCompanionHelp`, `ShellState.companionState()` | The settings description on the companion and the state the window gets |
-| `KeyBoardGeometry`, `KeyBoardController` | Key grid |
 | `StreamWindowController.requestedOrientation`, `isSquarishScreen` | Stream orientation |
 | `VideoFit` (`VideoFit.measure`), `StreamContainer`, `StreamView` | Video rectangle |
 | `StreamExit`, `StreamMenu` | Hold the two backdrop blur radii |
@@ -864,7 +851,7 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `CircleRowFitTest` | The circle rows |
 | `HomeCompactLayoutTest` | Compact Home |
 | `DockGeometryTest` | The compact stream menu dock |
-| `KeyBoardGeometryTest`, `VideoFitTest`, `StreamWindowControllerTest` | The stream geometry over 1:1, 5:4, 31:27, 4:3, 3:2, 16:10, 16:9 (four resolutions), 20:9, 21:9, 32:9 and portrait; every 16:9 output is pinned against the old arithmetic |
+| `VideoFitTest`, `StreamWindowControllerTest` | The stream geometry over 1:1, 5:4, 31:27, 4:3, 3:2, 16:10, 16:9 (four resolutions), 20:9, 21:9, 32:9 and portrait; every 16:9 output is pinned against the old arithmetic |
 
 The debug tools that draw these layouts are the [shape simulator](#10-shape-simulator), the
 [screen previews](#11-screen-previews) and the [contact sheets](#12-contact-sheets).

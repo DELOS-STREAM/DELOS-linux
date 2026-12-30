@@ -679,18 +679,18 @@ internal class XboxLiveLibrary(
         null
     }
 
-    override suspend fun facts(id: String): CloudFacts? = own { factsOf(id) }
+    override suspend fun facts(id: String, early: (CloudFacts?) -> Unit): CloudFacts? = own { factsOf(id, early) }
 
-    private suspend fun factsOf(id: String): CloudFacts? {
+    private suspend fun factsOf(id: String, early: (CloudFacts?) -> Unit): CloudFacts? {
         val game = flow.value.byId[id] ?: return null
         // The record names the studio and the year, which tell two games of one name apart
         val record = record(id) ?: return null
         // Kept facts at once; what is due is asked for behind them and shows the next time
-        facts.kept(record)?.let { kept ->
+        facts.kept(record)?.takeUnless { facts.busy(record) }?.let { kept ->
             work.launch { facts.of(record) { english(game) } }
             return kept
         }
-        return facts.of(record) { english(game) }
+        return facts.of(record, early) { english(game) }
     }
 
     /** The sources know the English names; some games have another one here ("Zaklínač 3"). Blocking. */

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.limelight.binding.audio.VolumeRoute
+import com.limelight.nvstream.input.HostInput
 import com.limelight.shell.screens.appArt
 import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.LaunchCard
@@ -51,7 +52,8 @@ import kotlin.math.roundToInt
  * - `volume_hud --es preview_state speaker|headphones|bluetooth|muted` (`--ez preview_ps true`: the PlayStation palette): the volume dial
  *   over the game scene where its window sits.
  * - `stream_toast` (`--es preview_kind info|success|warning|error`, `--ei preview_long 1`): the toast of the stream window, the host the
- *   stream draws over the game ([ToastOverlayContent]).
+ *   stream draws over the game ([ToastOverlayContent]); `--es preview_state controller|touch|pen|mouse|keyboard`: the notice that the PC does
+ *   not allow that input.
  * - `stream_exit_window --es preview_state quit|disconnect` (`--ez preview_ps true`): what the stream's exit window settles on over the game:
  *   the background and the portal ("Closing <game>" or "Back to Delos"); the window itself, its blur of the video and its fade into the
  *   flat background need a real stream.
@@ -70,7 +72,7 @@ internal object LayerPreviews {
             "stream_toast" -> {
                 val kind = intent.getStringExtra("preview_kind")
                 val long = intent.getIntExtra("preview_long", 0) == 1
-                ({ StreamToastPreview(kind, long) })
+                ({ StreamToastPreview(kind, long, HostInput.entries.firstOrNull { it.name.equals(state, ignoreCase = true) }) })
             }
             "stream_exit_window" -> { { StreamExitPreview(quit = state != "disconnect", ps) } }
             else -> null
@@ -162,14 +164,15 @@ internal object LayerPreviews {
     }
 
     @Composable
-    private fun StreamToastPreview(kind: String?, long: Boolean) = ScreenPreviews.PreviewTheme { appearance, _ ->
+    private fun StreamToastPreview(kind: String?, long: Boolean, denied: HostInput?) = ScreenPreviews.PreviewTheme { appearance, _ ->
+        val res = textResources()
         val session = remember { ToastSession(ShellState(Screen.Start)) }
         LaunchedEffect(session) {
             delay(400)
-            val text = if (long) "This server does not support clipboard sync. Please install or upgrade your server to the latest version of " +
+            val text = if (denied != null) res.getString(denied.denied) else if (long) "This server does not support clipboard sync. Please install or upgrade your server to the latest version of " +
                 "Apollo, then restart the stream so that the clipboard can be shared again between the PC and this device."
                 else "Screenshot saved to Pictures/DELOS"
-            val toastKind = when (kind) {
+            val toastKind = if (denied != null) ToastKind.WARNING else when (kind) {
                 "success" -> ToastKind.SUCCESS
                 "warning" -> ToastKind.WARNING
                 "error" -> ToastKind.ERROR

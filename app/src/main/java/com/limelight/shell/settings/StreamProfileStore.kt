@@ -6,6 +6,7 @@ import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.ProfilesManager
 import com.limelight.profiles.SettingsProfile
 import com.limelight.shell.data.Profile
+import com.limelight.shell.data.ProfileStore
 import com.limelight.utils.RumblePreferences
 import java.util.UUID
 
@@ -22,7 +23,10 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
     private var prefs: SharedPreferences? = null
     private var projecting = false
     private val listener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, key ->
-        if (!projecting && key in keys) project()
+        if (!projecting && key in keys) {
+            project()
+            ConsoleStorage.settle(context, listOfNotNull(key))
+        }
     }
 
     /** Seeds older user profiles once, or copies all stream values as part of normal profile creation. */
@@ -113,7 +117,24 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
         prefs?.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
-    companion object { private const val INITIALIZED = "ui_stream_initialized" }
+    companion object {
+        private const val INITIALIZED = "ui_stream_initialized"
+
+        /**
+         * A stream wrote the settings [keys] of the current profile: the linked Artemis profile takes them over too. The shell's own store
+         * may be gone by then, and at its next start [resume] would put the old values back.
+         */
+        fun keep(context: Context, keys: Collection<String>) {
+            val manager = ProfilesManager.getInstance()
+            val linked = ProfileStore.currentId(context).let { id -> manager.profiles.firstOrNull { it.uuid.toString() == id } } ?: return
+            val stored = ProfileStore.currentSettings(context).all
+            val options = linked.options.orEmpty()
+            val changed = keys.filter { it in options && options[it] != stored[it] }.associateWith { stored[it] }
+            if (changed.isEmpty()) return
+            linked.options = options + changed
+            manager.update(linked)
+        }
+    }
 }
 
 internal fun com.limelight.shell.platform.SharedPreferencesEditor.putSetting(key: String, value: Any?): com.limelight.shell.platform.SharedPreferencesEditor = apply {

@@ -7,7 +7,7 @@ import com.limelight.shell.settings.SettingSpec
 import com.limelight.shell.settings.SettingsTab
 import com.limelight.ps.PsPrefs
 import com.limelight.shell.settings.SettingsCatalog
-import com.limelight.shell.xbox.XboxSettingsTab
+import com.limelight.shell.xbox.xboxKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,7 +44,7 @@ class PsSettingsDetailsTest {
             })
             val pc = SettingsCatalog(local).all.first { it.key == "frame_pacing" }
             for ((console, allowed, help) in listOf(Triple("PS", PsSettingsLogic.allowed, PsSettingsLogic.help),
-                Triple("XBOX", XboxSettingsTab.KIND.allowed, XboxSettingsTab.KIND.help))) {
+                Triple("XBOX", xboxKind().allowed, xboxKind().help))) {
                 val row = pc.copy(description = local.getString(help.getValue("frame_pacing")))
                 val offered = row.choices.filter { it.value in allowed.getValue("frame_pacing") }
                 assertEquals("$console $language", PsPrefs.FRAME_PACING, offered.map { it.value }.toSet())
@@ -57,6 +57,18 @@ class PsSettingsDetailsTest {
         }
     }
 
+    /** No help of a console's rows speaks of a PC. */
+    @Test
+    fun theHelpOfAConsolesRowsSpeaksOfNoPc() {
+        val pc = SettingsCatalog(RuntimeEnvironment.getApplication()).all
+        for ((side, help) in listOf(com.limelight.shell.side.PlatformSide.PLAYSTATION to PsSettingsLogic.help, com.limelight.shell.side.PlatformSide.XBOX to xboxKind().help))
+            for (spec in pc.filter { com.limelight.shell.settings.SettingScopes.on(it.key, side) && it.key != "seekbar_bitrate_kbps" && it.key !in PsSettingsLogic.allowed }) {
+                val row = spec.copy(description = help[spec.key]?.let(res::getString) ?: spec.description)
+                val text = PsSettingsLogic.details(res, row, emptyMap<String, Any>(), row.choices)
+                assertFalse("${spec.key} on $side: $text", Regex("\\b(the|your) PC\\b").containsMatchIn(text))
+            }
+    }
+
     /** The stream menu keeps a console's change in the console's settings, for every game, and a PC's for the app. */
     @Test
     fun theUpscalersRowsSayWhereAConsoleKeepsAChange() {
@@ -65,7 +77,7 @@ class PsSettingsDetailsTest {
             val pc = catalog.first { it.key == key }
             val values = mapOf(key to stored, "list_sgsr_quality" to "sharpen")
             assertTrue(Regex("per app|for that app").containsMatchIn(com.limelight.shell.settings.SettingsHelp.details(res, pc, values)))
-            for (help in listOf(PsSettingsLogic.help, XboxSettingsTab.KIND.help)) {
+            for (help in listOf(PsSettingsLogic.help, xboxKind().help)) {
                 val row = pc.copy(description = res.getString(help.getValue(key)))
                 val shown = PsSettingsLogic.details(res, row, values, row.choices)
                 for (text in listOf(row.description, shown, PsSettingsLogic.searchTerms(res, pc, emptyMap()))) {

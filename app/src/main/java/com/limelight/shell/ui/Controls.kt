@@ -836,9 +836,10 @@ fun ScrollRow(
 /** The green of an online PC (`.status-dot`). */
 val OnlineGreen = Color(0xFF3DDC84)
 
-/** A [TextFieldPill]'s height and its focus look: 1.05 and a 4 px band 4 px outside, drawn in its scaled layer. */
+/** A [TextFieldPill]'s height and its focus look: 1.05 and a 4 px band 4 px outside, drawn in its scaled layer. Its drops
+ * are low: a dialog's text stands closer to its field than the focus air. */
 const val FIELD_HEIGHT = 84f
-val FIELD_LOOK = FocusLook(1.05f, outset = 4f, band = 4f)
+val FIELD_LOOK = FocusLook(1.05f, outset = 4f, band = 4f, drops = .32f)
 
 /**
  * `.field`: a pill-shaped text field, the one text input of the whole app (dialogs, the profile name, the
@@ -883,11 +884,14 @@ fun TextFieldPill(
     var engaged by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) FIELD_LOOK.scale else 1f, tween(Motion.FOCUS, easing = EaseSpring), label = "fieldScale")
     val ring by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FOCUS, easing = EaseOut), label = "fieldRing")
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val wave = rememberFocusWave()
+    val ownLayer = if (wave != null) Modifier.graphicsLayer() else Modifier
+    androidx.compose.runtime.LaunchedEffect(focused, wave) { if (focused) if (ring > 0f) wave?.moved(coordinates[0]) else wave?.arrive(coordinates[0]) }
     val fieldFocus = remember { FocusRequester() }
     // With a controller the field is typed into with the DELOS keyboard; the system's never starts then (keyboard/TextEntry.kt)
     val entry = LocalTextEntry.current
     val language = com.limelight.shell.platform.LocalConfiguration.current.locales[0].toLanguageTag()
-    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     fun openEntry(): Boolean {
         val place = coordinates[0]?.takeIf { it.isAttached }
         if (entry == null || place == null || !entry.canOpen(ControllerGlyphs.kind, language)) return false
@@ -946,8 +950,9 @@ fun TextFieldPill(
             }
             .drawWithContent {
                 drawContent()
-                if (ring > 0f) drawFocusRing(FocusRing(FIELD_LOOK.band, FIELD_LOOK.outset), size.height / 2f, ring, colors, stage)
+                if (ring > 0f) drawFocusRing(FIELD_LOOK.ring, size.height / 2f, ring, colors, stage, wave = wave, dropScale = 1f / FIELD_LOOK.scale)
             }
+            .then(ownLayer)
             .onFocusChanged {
                 if (it.isFocused != focused) {
                     focused = it.isFocused
@@ -1055,27 +1060,3 @@ fun ValuePill(label: String, value: String, icon: String, placeholder: String, m
 /** Shows every character of a password field as a dot. */
 private val PasswordMask = OutputTransformation { replace(0, length, "\u2022".repeat(length)) }
 
-/**
- * The online pulse (`.online-ring`) for a rounded element: an accent-2 outline starts just outside the
- * focus ring, grows outwards by [reach] stage pixels and fades, every 2.4 s. Put it after focusEffects
- * (so it scales with the element) and before any clip.
- */
-fun Modifier.focusPulse(corner: Float, reach: Float = 26f): Modifier = composed {
-    if (!LocalAmbientMotion.current) return@composed Modifier
-    val colors = LocalDelosColors.current
-    val stage = LocalStage.current
-    val wave by rememberEffectLoop(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)))
-    drawBehind {
-        val k = stage.dpPerPx * density
-        val stroke = 2f * k
-        // From just outside the focus ring (5 px gap + 5 px ring) outwards
-        val offset = (10f + reach * wave) * k + stroke / 2f
-        drawRoundRect(
-            colors.accent2.copy(alpha = .7f * (1f - wave)),
-            topLeft = Offset(-offset, -offset),
-            size = androidx.compose.ui.geometry.Size(size.width + offset * 2f, size.height + offset * 2f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner * k + offset),
-            style = Stroke(stroke),
-        )
-    }
-}

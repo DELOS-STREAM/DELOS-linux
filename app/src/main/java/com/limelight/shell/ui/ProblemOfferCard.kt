@@ -4,10 +4,7 @@ import com.limelight.shell.platform.ShellText
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -100,7 +97,7 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
     // The card is centred in the content area (clear of the status bar and the hint bar); a compact stage keeps it 48 px from the sides
     val stage = LocalStage.current
     val compact = stage.compact
-    OfferScrim(problem != null)
+    OfferScrim(problem != null, haze)
     Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(problem != null, enter = popEnter(origin, reducedMotion), exit = popExit(origin, reducedMotion)) {
             val p = shown ?: return@AnimatedVisibility
@@ -109,9 +106,7 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
             OfferCardLayout(
-                Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).glassHalo(shape, haze)
-                    .clip(shape)
-                    .glass(GlassRole.PANEL, colors.surface, shape, haze).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
+                Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).glassWindow(shape, haze, still = colors.surface).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(report, problem != null).focusGroup(),
                 body = {
@@ -193,10 +188,7 @@ internal val PROBLEM_ROWS = BreathingPair(FocusSpacing.PILL, PILL_HEIGHT_COMPACT
  * It takes no input: the screen behind stays usable by touch.
  */
 @Composable
-internal fun OfferScrim(visible: Boolean) {
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(220), label = "offerScrim")
-    if (alpha > 0f) Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Color.Black.copy(alpha = OFFER_SCRIM)))
-}
+internal fun OfferScrim(visible: Boolean, haze: HazeState) = WindowDim(visible, haze, Color.Black.copy(alpha = OFFER_SCRIM), 220, 220)
 
 /** How much the offer cards dim the screen behind them. */
 private const val OFFER_SCRIM = .38f

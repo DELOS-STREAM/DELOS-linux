@@ -130,7 +130,7 @@ object PsDesktopStreams {
     @Volatile var sensaPad: (() -> Boolean)? = null
 }
 
-/** Whether a Kishi V3 Pro XL is connected: it plays a console's DualSense haptics as Sensa HD frames ([PsSettingsTab.shows]). */
+/** Whether a Kishi V3 Pro XL is connected: it plays a console's DualSense haptics as Sensa HD frames ([PsSettingsLogic.shows]). */
 internal fun sensaPadConnected(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = PsDesktopStreams.sensaPad?.invoke() == true
 
 internal fun prefetchPsStream(@Suppress("UNUSED_PARAMETER") context: Context, consoleId: String) {

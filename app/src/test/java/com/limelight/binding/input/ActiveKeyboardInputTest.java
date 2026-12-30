@@ -58,15 +58,5 @@ public class ActiveKeyboardInputTest {
         public boolean onKey(View view, int keyCode, KeyEvent event) {
             throw new AssertionError("Lifecycle lookup must not dispatch input");
         }
-
-        @Override
-        public void mouseButtonEvent(int buttonId, boolean down) {
-            throw new AssertionError("Lifecycle lookup must not dispatch input");
-        }
-
-        @Override
-        public void mouseMove(int deltaX, int deltaY) {
-            throw new AssertionError("Lifecycle lookup must not dispatch input");
-        }
     }
 }

@@ -81,6 +81,7 @@ import com.limelight.shell.screens.FilterChip
 import com.limelight.shell.screens.LibraryFilterLayout
 import com.limelight.shell.ui.*
 import com.limelight.xbox.CloudGame
+import dev.chrisbanes.haze.HazeState
 import com.limelight.xbox.CloudPlayers
 import com.limelight.xbox.CloudReset
 import com.limelight.xbox.CloudRunning
@@ -92,7 +93,7 @@ import kotlinx.coroutines.launch
 
 /** The layers over the cloud's page: the filter from the right, the start card in the middle. The shell draws the scrim under them. */
 @Composable
-internal fun XboxCloudLayer(sheet: XboxCloudSheet?, onDismiss: () -> Unit) {
+internal fun XboxCloudLayer(sheet: XboxCloudSheet?, haze: HazeState, onDismiss: () -> Unit) {
     val state = XboxCloudState.current ?: return
     val stage = LocalStage.current
     val reduced = LocalReducedMotion.current
@@ -105,7 +106,7 @@ internal fun XboxCloudLayer(sheet: XboxCloudSheet?, onDismiss: () -> Unit) {
         AnimatedVisibility(sheet == XboxCloudSheet.Filter,
             enter = fadeIn(tween(if (tv) 0 else 460, easing = EaseOut)) + slideInHorizontally(tween(460, easing = EaseOut)) { slide },
             exit = fadeOut(tween(if (tv) 0 else 200, easing = Motion.In)) + slideOutHorizontally(tween(200, easing = Motion.In)) { slide }) {
-            FilterSheet(state, sheet == XboxCloudSheet.Filter)
+            FilterSheet(state, haze, sheet == XboxCloudSheet.Filter)
         }
     }
     Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
@@ -115,7 +116,7 @@ internal fun XboxCloudLayer(sheet: XboxCloudSheet?, onDismiss: () -> Unit) {
             val flight = transition.animateFloat(transitionSpec = {
                 if (reduced || tv) tween(0) else if (targetState == androidx.compose.animation.EnterExitState.Visible) tween(460, easing = Motion.Glide) else tween(230, easing = Motion.Ease)
             }, label = "cloudFlight") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
-            StartCard(state, start, open, flight, stage, onDismiss)
+            StartCard(state, haze, start, open, flight, stage, onDismiss)
         }
     }
 }
@@ -146,18 +147,18 @@ internal fun Modifier.cloudFlight(from: Rect?, progress: () -> Float): Modifier 
     }
 }
 
-/** A panel over the scrim: there is nothing behind it for glass to blur, so it is its tint, dense enough to read on. */
+/** The window over the cloud's page, whose picture is [haze]'s; without live glass its solid plate. */
 @Composable
-private fun Modifier.layerPanel(shape: RoundedCornerShape): Modifier {
+private fun Modifier.layerPanel(shape: RoundedCornerShape, haze: HazeState): Modifier {
     val colors = LocalDelosColors.current
-    return clip(shape).background(colors.surface3.compositeOver(colors.bg)).border(1.px, colors.line, shape)
+    return (if (windowLook() == GlassLook.GLASS) glassWindow(shape, haze) else clip(shape).background(colors.surface3.compositeOver(colors.bg))).border(1.px, colors.line, shape)
 }
 
 // ---- The filter ----
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun FilterSheet(state: XboxCloudState, open: Boolean) {
+private fun FilterSheet(state: XboxCloudState, haze: HazeState, open: Boolean) {
     val stage = LocalStage.current
     val feedback = LocalFeedback.current
     val shell = LocalShell.current
@@ -182,7 +183,7 @@ private fun FilterSheet(state: XboxCloudState, open: Boolean) {
     Column(Modifier.padding(top = area.top.px, bottom = area.bottom.px, end = StatusBarLayout.edge(stage.safe.right).px)
         .width(sheet.px).height(area.height.px)
         .onFocusChanged { if (held && !it.hasFocus) losses++; held = it.hasFocus }.focusTrap(open)
-        .layerPanel(shape)
+        .layerPanel(shape, haze)
         .padding(start = SHEET_SIDE.px, end = SHEET_SIDE.px, top = 32.px, bottom = 26.px), verticalArrangement = Arrangement.spacedBy(14.px)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val title = stringResource(R.string.shell_hint_filter)
@@ -217,7 +218,7 @@ private fun FilterSheet(state: XboxCloudState, open: Boolean) {
         val scroll = rememberScrollState()
         val k = stageUnit()
         val intoView = rememberMarginBringIntoView(scroll, before = 90f * k, after = 76f * k, stagePx = k)
-        RowGlideHost(FocusRing(ChipFocus.LOOK.band, ChipFocus.LOOK.outset), corner = 999f, focusScale = ChipFocus.LOOK.scale, fill = null, glow = null,
+        RowGlideHost(ChipFocus.LOOK.ring, corner = 999f, focusScale = ChipFocus.LOOK.scale, fill = null, glow = null,
             modifier = Modifier.weight(1f).focusRoom(horizontal = 12.px).fadeEdges(stage, scroll, 46f, 46f)) {
             CompositionLocalProvider(LocalBringIntoViewSpec provides intoView) {
                 Column(Modifier.smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = 12.px, vertical = 12.px), verticalArrangement = Arrangement.spacedBy(LibraryFilterLayout.SECTION_GAP.px)) {
@@ -320,7 +321,7 @@ internal fun rememberCloudAnswer(state: XboxCloudState, game: CloudGame, tries: 
 
 /** The start card: the pressed cover flies into it; what the start means, and the buttons. */
 @Composable
-private fun StartCard(state: XboxCloudState, start: XboxCloudSheet.Start, open: Boolean, flight: State<Float>, stage: StageMetrics, onDismiss: () -> Unit) {
+private fun StartCard(state: XboxCloudState, haze: HazeState, start: XboxCloudSheet.Start, open: Boolean, flight: State<Float>, stage: StageMetrics, onDismiss: () -> Unit) {
     val shell = LocalShell.current
     val colors = LocalDelosColors.current
     val context = LocalContext.current
@@ -377,7 +378,7 @@ private fun StartCard(state: XboxCloudState, start: XboxCloudSheet.Start, open: 
     }
     val ways = rememberCloudWays(game, verdict)
     if (ways != null) {
-        WaysCard(state, start, ways, verdict, answer, library.time, busy, layout, flight, stage, open, first) { way ->
+        WaysCard(state, haze, start, ways, verdict, answer, library.time, busy, layout, flight, stage, open, first) { way ->
             when {
                 way.console != null -> {
                     onDismiss()
@@ -391,7 +392,7 @@ private fun StartCard(state: XboxCloudState, start: XboxCloudSheet.Start, open: 
     }
     val card = minOf(if (layout.narrow) 940f else 1040f, layout.width)
     Box(Modifier.width(card.px).focusTrap(open)) {
-        Box(Modifier.matchParentSize().layerPanel(shape))
+        Box(Modifier.matchParentSize().layerPanel(shape, haze))
         Row(Modifier.padding(CARD_AIR.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CARD_AIR.px)) {
             CloudCoverArt(state.library, game, cover, Modifier.cloudFlight(start.from, flight::value).size(cover.px, (cover * 1.5f).px).clip(RoundedCornerShape(24.px)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.px)) {
@@ -498,7 +499,7 @@ private const val BUSY_FROM = 9
 /** So long the button takes no press after it changed to ending another device's game. */
 /** The start card with a row for each way to play ("Cloud or console", variant B): the cover, the name and the rows, which scroll where the card has no room for all. */
 @Composable
-private fun WaysCard(state: XboxCloudState, start: XboxCloudSheet.Start, ways: List<CloudWay>, verdict: CloudStart, answer: CloudAnswer?, time: com.limelight.xbox.CloudTime?, busy: Boolean, layout: XboxCloudLayout,
+private fun WaysCard(state: XboxCloudState, haze: HazeState, start: XboxCloudSheet.Start, ways: List<CloudWay>, verdict: CloudStart, answer: CloudAnswer?, time: com.limelight.xbox.CloudTime?, busy: Boolean, layout: XboxCloudLayout,
                      flight: State<Float>, stage: StageMetrics, open: Boolean, first: FocusRequester, onWay: (CloudWay) -> Unit) {
     val colors = LocalDelosColors.current
     val context = LocalContext.current
@@ -531,7 +532,7 @@ private fun WaysCard(state: XboxCloudState, start: XboxCloudSheet.Start, ways: L
     }
     val titled = remember(fit, name, card, cover, k) { nameHeight(measurer, game.name, name, card - 2 * fit.padding - cover - WAYS_BESIDE, k) }
     Box(Modifier.width(card.px).focusTrap(open)) {
-        Box(Modifier.matchParentSize().layerPanel(shape))
+        Box(Modifier.matchParentSize().layerPanel(shape, haze))
         Row(Modifier.padding(fit.padding.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WAYS_BESIDE.px)) {
             CloudCoverArt(state.library, game, cover, Modifier.cloudFlight(start.from, flight::value).size(cover.px, (cover * 1.5f).px).clip(RoundedCornerShape(24.px)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(fit.gap.px)) {

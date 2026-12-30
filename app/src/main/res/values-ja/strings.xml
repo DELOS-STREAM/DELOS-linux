@@ -7,17 +7,10 @@
     <string name="scut_game_running">%1$sはすでに実行中です · 先に DELOSで終了してください</string>
     <string name="scut_other_game_running">別のアプリがすでに実行中です · 先に DELOSで終了してください</string>
 
-    <string name="configuration_mode_move_buttons">ボタン移動モード</string>
-    <string name="configuration_mode_resize_buttons">ボタンサイズ変更モード</string>
-    <string name="configuration_mode_disable_enable_buttons">ボタン有効/無効モード</string>
-    <string name="configuration_mode_exiting">設定モードを終了しています</string>
     <string name="help_loading_title">ヘルプビューア</string>
     <string name="help_loading_msg">ヘルプページを読み込み中…</string>
 
     <!-- Alignments -->
-    <string name="align_left">左</string>
-    <string name="align_center">中央</string>
-    <string name="align_right">右</string>
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">ネットワーク接続をテスト中</string>
@@ -40,8 +33,6 @@
     <string name="conn_starting">開始中</string>
 
     <!-- General strings -->
-    <string name="yes">はい</string>
-    <string name="no">いいえ</string>
     <string name="help">ヘルプ</string>
     <string name="slow_connection_msg">PCとの接続が低速です\nビットレートを下げてください</string>
     <string name="poor_connection_msg">PCとの接続状態が悪いです</string>
@@ -103,8 +94,13 @@
     <string name="category_gamepad_settings">コントローラー設定</string>
     <string name="title_checkbox_multi_controller">コントローラーの自動検出</string>
     <string name="summary_checkbox_multi_controller">オフにすると、コントローラーが常に接続されているものとして扱います</string>
-    <string name="title_checkbox_vibrate_fallback">端末の振動で代用</string>
-    <string name="summary_checkbox_vibrate_fallback">コントローラーが振動に対応していない場合、端末を振動させてエミュレートします</string>
+    <string name="title_trackpad_speed">トラックパッドの速度</string>
+    <string name="title_screen_trackpad_speed">画面トラックパッドの速度</string>
+    <string name="title_touch_sensitivity_level">タッチ感度</string>
+    <string name="title_device_vibration">端末の振動</string>
+    <string name="title_device_motion">端末のジャイロ</string>
+    <string name="device_vibration_fallback">コントローラーが非対応のとき</string>
+    <string name="device_motion_fallback">コントローラーにないとき</string>
     <string name="title_seekbar_vibrate_fallback_strength">端末の振動の強さ</string>
     <string name="summary_seekbar_vibrate_fallback_strength">端末の振動の強さを強めたり弱めたりします</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -125,10 +121,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">接続した外部コントローラーにジャイロスコープと加速度センサーがある場合、PCがそれを読み取れるようにします。Android 12以降が必要です。モーション操作を使うアプリがない場合は、オフにすると消費電力と通信量を少し節約できます。</string>
     <string name="title_checkbox_gamepad_motion_other_pads">ほかのコントローラーのジャイロ</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">XBOXコントローラーやSteam Deckなど、PlayStationコントローラー以外のコントローラーのジャイロも送信します。PCはそのコントローラーをPlayStationコントローラーとして認識し、ゲームにはPlayStationのボタンが表示されます。</string>
-    <string name="title_checkbox_gamepad_motion_fallback">端末内蔵のジャイロ</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">接続したコントローラーにセンサーがない場合や、お使いのAndroidのバージョンで読み取れない場合に、この端末自身のジャイロスコープと加速度センサー（携帯ゲーム機の内蔵センサー）を使います。\n注意：PCからコントローラーがPlayStationコントローラーとして認識される場合があります。</string>
-    <string name="title_checkbox_force_device_motion">内蔵ジャイロを優先</string>
-    <string name="summary_checkbox_force_device_motion">外部コントローラーが動作するセンサーを報告していても、端末自身のセンサーを使います。</string>
     <string name="title_seekbar_gyro_smoothing">ジャイロスムージング</string>
     <string name="summary_seekbar_gyro_smoothing">PCに送る前にジャイロを安定させます。0でオフ。値を上げるとブレが減りますが、ゆっくりした照準操作にわずかな遅れが出ます。素早い動きはそのまま反応します。次回のストリームから適用され、ストリームメニュー（その他）ではリアルタイムに変更できます。</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -141,8 +133,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">一部の不具合のある端末では、右クリックが効かなくなる場合があります</string>
 
     <string name="title_checkbox_vibrate_keyboard">押したときに振動</string>
-    <string name="dialog_title_reset_osc">レイアウトをリセット</string>
-    <string name="dialog_text_reset_osc">保存した画面上のコントロールのレイアウトを削除しますか？</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI設定</string>
@@ -269,10 +259,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">キーボードレイアウトをインポート</string>
-    <string name="title_export_keyboard_layout">キーボードレイアウトをエクスポート</string>
-    <string name="summary_import_keyboard_layout">現在のレイアウトを上書きします。</string>
-    <string name="summary_export_keyboard_layout">現在のキーボードレイアウトをエクスポートします</string>
     <string name="title_manual_enter_bitrate">カスタムビットレート</string>
     <string name="summary_manual_enter_bitrate">ビットレートを手動で入力します。\nスライダーの最大範囲を超える値も指定できます。</string>
     <string name="dialog_manual_enter_bitrate">ビットレートをMbpsで入力してください。0.5単位に丸められます。</string>
@@ -296,29 +282,11 @@
     <string name="title_auto_orientation">端末の向きに合わせる</string>
     <string name="summary_auto_orientation">ストリーム開始時の端末の向きに合わせて、ストリーミング画面を表示します。</string>
     <string name="title_import_special_button">カスタムキーをインポート</string>
-    <string name="summary_import_special_button">戻るメニューと特殊キーで使えます。\n注意：インポートすると現在の設定が上書きされます。必要に応じてバックアップしてください。</string>
-    <string name="title_special_key_layout">特殊キーレイアウト</string>
-    <string name="title_show_virtual_key">仮想キーを画面に表示</string>
-    <string name="summary_show_virtual_key">タッチスクリーンに仮想の特殊キーのレイヤーを表示します。</string>
-    <string name="title_default_layout_scheme">既定のレイアウトプロフィール</string>
-    <string name="summary_default_layout_scheme">各レイアウトプロフィールは最初は同じ内容です（keyboards.jsonファイルから生成）。削除や調整は自由にできます</string>
+    <string name="summary_import_special_button">ストリームメニューの「キーを送信」で使えます。\n注意：インポートすると現在の設定が上書きされます。必要に応じてバックアップしてください。</string>
     <string name="summary_vibrate_keyboard">画面上のボタンをタップすると、端末のモーターが振動します。</string>
-    <string name="title_square_buttons">通常のボタンを四角にする</string>
-    <string name="summary_square_buttons">仮想ボタンの形を四角にします。既定では丸です。</string>
-    <string name="title_reset_keyboard_layout">仮想キーボードレイアウトをリセット</string>
-    <string name="summary_reset_keyboard_layout">特殊キーのレイアウトを初期化します（選択中の既定レイアウトをリセット）</string>
     <string name="title_joyconfix">Joy-Con修正</string>
     <string name="summary_joyconfix">Joy-Conが使えない場合やキーの認識に問題がある場合は、この機能を有効にしてみてください。Android 10以降に対応しています</string>
     <string name="title_keyboard_opacity">キーボードの不透明度</string>
-    <string name="title_onscreen_keyboard_autofit">キーボードサイズを手動で</string>
-    <string name="title_onscreen_keyboard_height">キーボードの高さ</string>
-    <string name="title_onscreen_keyboard_width">キーボードの幅</string>
-    <string name="title_onscreen_keyboard_align_mode">キーボードの位置</string>
-    <string name="summary_onscreen_keyboard_height">仮想フルキーボードの高さを調整します</string>
-    <string name="summary_onscreen_keyboard_autofit">キーボードのサイズと位置を自動で調整せず、カスタムサイズを使えるようにします</string>
-    <string name="summary_onscreen_keyboard_width">仮想フルキーボードの幅を調整します</string>
-    <string name="summary_onscreen_keyboard_align_mode">仮想フルキーボードをビューポートのどこに配置するかを選びます</string>
-    <string name="title_key_grid_free_stick">フローティングスティック</string>
     <string name="title_fullexdisplay_mode">外部ディスプレイモード</string>
     <string name="summary_fullexdisplay_mode">リフレッシュレートと解像度を自動で合わせた、没入型のセカンダリ画面モードを使えるようにします。このモードでは手動設定は適用されません。すべての端末やディスプレイで動作するとは限りません。</string>
     <string name="title_top_center_display">映像を上に寄せる</string>
@@ -329,24 +297,10 @@
     <string name="summary_global_touch_sensitivity">既定ではオフで、画面の右半分でのみ有効です（原神のプレイに適しています）。オンにすると画面全体で有効になります。</string>
     <string name="title_auto_touch_sensitivity">画面端で中央に戻す</string>
     <string name="summary_auto_touch_sensitivity">感度が高いと、少し滑らせただけで境界を超えて動かせなくなることがあります。そのような場合はこのオプションを選んでください。</string>
-    <string name="title_touch_sensitivity_x">タッチ感度（横）</string>
-    <string name="summary_touch_sensitivity_x">マルチタッチモードでは、ゲームによっては感度が合わない場合があります。このオプションで視点の感度を変更できます。</string>
-    <string name="title_touch_sensitivity_y">タッチ感度（縦）</string>
-    <string name="summary_touch_sensitivity_y">マルチタッチモードでは、ゲームによっては感度が合わない場合があります。このオプションで視点の感度を変更できます。</string>
     <string name="title_debug_info">デバッグ情報</string>
     <string name="summary_debug_info">コントローラーの振動テストなどを行います。</string>
-    <string name="title_touchpad_sensitivity_x">画面トラックパッドの速度（横）</string>
-    <string name="summary_touchpad_sensitivity_x">マウスのタッチパッドモードと、仮想特殊ボタンのタッチパッド操作用です。\n両者は感度の値を共有しますが、感度の効き方は異なる場合があります。\n両方を一緒に使う人はいるのでしょうか？</string>
-    <string name="title_touchpad_sensitivity_y">画面トラックパッドの速度（縦）</string>
-    <string name="summary_touchpad_sensitivity_y">マウスのタッチパッドモードと、仮想特殊ボタンのタッチパッド操作用です。\n両者は感度の値を共有しますが、感度の効き方は異なる場合があります。\n両方を一緒に使う人はいるのでしょうか？</string>
-    <string name="title_device_rumble">常に端末で振動</string>
-    <string name="summary_device_rumble">接続したコントローラーの振動に満足できない場合は、このオプションを有効にしてください。\n内蔵の DELOS USBドライバーを強制的に使用している場合は無効です</string>
     <string name="title_clear_default_special_button">標準のキーコンボを隠す</string>
     <string name="summary_clear_default_special_button">戻るメニューの内蔵コマンドが不要なら、無効にしてインポートしたものを使えます。</string>
-    <string name="title_trackpad_sensitivity_x">トラックパッドの速度（横）</string>
-    <string name="summary_trackpad_sensitivity_x">トラックパッドのX軸感度です。負の値で方向が反転します</string>
-    <string name="title_trackpad_sensitivity_y">トラックパッドの速度（縦）</string>
-    <string name="summary_trackpad_sensitivity_y">トラックパッドのY軸感度です。負の値で方向が反転します</string>
     <string name="title_trackpad_drag_drop_vibration">トラックパッドのドラッグで振動</string>
     <string name="summary_trackpad_drag_drop_vibration">Samsungのトラックパッド搭載端末で、ドラッグ＆ドロップ操作の振動フィードバックを有効にします。</string>
     <string name="title_trackpad_drag_drop_threshold">ドラッグまでの長押し時間</string>
@@ -381,14 +335,13 @@
     <string name="title_checkbox_system_text_keyboard">常にシステムのキーボードを使う</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">スティッキー修飾キー</string>
     <string name="summary_checkbox_system_text_keyboard">コントローラー使用時も、DELOS の入力欄でデバイスのキーボードを開きます。</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">仮想フルキーボードとカスタム画面キーボードで、スティッキー修飾キーを使います。</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">画面上のフルキーボードで、スティッキー修飾キーを使います。</string>
     <string name="mouse_mode_multi_touch">マルチタッチ</string>
     <string name="mouse_mode_absolute_touch">マウスが指に追従</string>
     <string name="mouse_mode_track_pad_natural">トラックパッド（ダブルタップでドラッグ）</string>
     <string name="mouse_mode_track_pad_gaming">ゲーム用トラックパッド（長押しでドラッグ）</string>
     <string name="mouse_mode_disabled">オフ</string>
     <string name="mouse_mode_absolute_touch_swapped">マウスが指に追従（ボタン入れ替え）</string>
-    <string name="keyboard_layout_set_1">プロフィール1</string>
     <string name="clipboard_sync_unsupported">このサーバーはクリップボード同期に対応していません。サーバーを最新版のApolloにインストールまたはアップグレードしてください。</string>
     <string name="send_clipboard_failed">クリップボードを送信できませんでした</string>
     <string name="external_display_info">外部ディスプレイを接続しました：%1$dx%2$d、%3$.1fHz</string>
@@ -397,20 +350,7 @@
     <string name="get_clipboard_failed">クリップボードを取得できませんでした</string>
     <string name="send_clipboard_success">クリップボードを送信しました</string>
     <string name="get_clipboard_success">クリップボードを取得しました</string>
-    <string name="cancel">キャンセル</string>
     <string name="unlocking_or_starting">サーバーが起動中、またはPCのロックを解除中です。しばらくお待ちください…</string>
-
-    <!-- Keyboard -->
-    <string name="keyboard_clear_all">すべてクリア</string>
-    <string name="keyboard_clear_all_restore">元に戻す</string>
-    <string name="keyboard_add_keys">キーを追加</string>
-    <string name="keyboard_select_keys">追加するキーを選択</string>
-    <string name="keyboard_keys_added">%d個のキーを追加しました</string>
-    <string name="keyboard_duplicates_skipped">%d個の重複をスキップしました</string>
-    <string name="keyboard_configure_movable">設定ボタンを移動できるようになりました。</string>
-    <string name="keyboard_load_error">キーボード設定の読み込みエラー：%s</string>
-    <string name="keyboard_add">追加</string>
-    <string name="keyboard_key_custom">%s（カスタム）</string>
 
     <string name="title_enable_commit_text">スワイプ入力と音声入力</string>
     <string name="summary_enable_commit_text">ソフトキーボードの複数文字のテキスト（ジェスチャー入力、予測変換、音声入力）をそのまま転送します。1キーずつの入力に依存するゲームでは問題が出る場合があります。</string>

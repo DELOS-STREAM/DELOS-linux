@@ -10,8 +10,10 @@ import com.limelight.desktop.input.HostKey
 import com.limelight.desktop.input.HostKeys
 import com.limelight.desktop.input.LinuxKeyTranslator
 import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.input.ShellKeyMap
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.input.WindowsKeyCode
+import com.limelight.binding.input.geranos.GeranosControls
 import com.limelight.binding.input.touch.TouchTimer
 import com.limelight.diag.DiagLog
 import com.limelight.nvstream.input.ControllerPacket
@@ -22,7 +24,6 @@ import com.limelight.shell.LoaderKey
 import com.limelight.shell.LoaderKeys
 import com.limelight.shell.settings.StreamMenuKeyboard
 import com.limelight.shell.settings.StreamMenuSettings
-import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.SystemClock
@@ -79,6 +80,8 @@ internal class StreamInput(
         toggleMouseEmulation = ::toggleMouseEmulation,
         taskView = { stream.sendKeys(TASK_VIEW_KEYS) },
         changed = ::guideChanged,
+        homeOpen = SdlController::decideHome,
+        homeChorded = SdlController::homeChorded,
     )
 
     /** The PC's Guide changed: the pads learn it, and a Guide that reached the PC (Guide, a held Back, the Deck's L4) ends the Guide hint. */
@@ -87,14 +90,20 @@ internal class StreamInput(
         syncPad()
     }
 
+    /** The player's own buttons for the stream menu: a button among them stays what it is. */
+    private val recorded by lazy { StreamMenuSettings.additionalButtons(stream) }
+    /** Home is the host's from the press: a console's own button, or recorded for the stream menu, whose combination may be held long. */
+    private val homeIsGuide: Boolean get() = consolePads != null || ShellKeys.KEYCODE_BUTTON_MODE in recorded
+    /** A pad's Share is DELOS' own screenshot on every stream (owner, 2026-12-30). */
+    private val shareIsScreenshot: Boolean get() = ShellKeyMap.KEYCODE_SHARE !in recorded
+
     private val swipe = StreamTouchSwipe()
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
     /** Whether the gesture under way may be the menu's: decided by its first finger, so a pad that comes or goes meanwhile leaves nothing half done. */
     private var swipeMayOpen = false
 
     /** Without a gamepad the swipe opens the menu also when it is turned off: Linux has no Back gesture, and a player with only touch had no way there. */
-    private fun swipeOpensMenu(): Boolean =
-        swipeEnabled || InputDevice.getDeviceIds().none { InputDevice.getDevice(it)?.supportsSource(InputDevice.SOURCE_GAMEPAD) == true }
+    fun swipeOpensMenu(): Boolean = swipeEnabled || controllers() == 0
     /** "Right Alt as Meta" (StreamKeyHandler). */
     private val rightAlt = com.limelight.desktop.input.RightAltAsMeta { stream.prefConfig.rightAltAsMeta }
     /** The window's keys as the PC gets them; while Steam's on-screen keyboard is open its characters go as text (LinuxKeyTranslator). */
@@ -169,6 +178,7 @@ internal class StreamInput(
         SdlController.setVoiceCoils(prefs.dualSenseUsb)
         if (padSink != null) SdlController.setPadSink(padSink)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
+        SdlController.setStreamButtons(homeTaps = !homeIsGuide, shareTaken = shareIsScreenshot)
         touchScreen.applyMouseMode(touchMode ?: StreamTouch.savedMouseMode(
             com.limelight.profiles.ProfilesManager.getInstance().getOverlayingSharedPreferences(stream).getString("mouse_mode_list", "0")))
         syncPad()
@@ -336,13 +346,18 @@ internal class StreamInput(
         if (menuWasOpen || !stream.streaming) return
         // The Delos keyboard owns the pad while it is up (StreamKeyHandler: before the controller handler)
         if (keyboard.shown && keyboard.onControllerKey(event)) return
+        if (event.keyCode == ShellKeyMap.KEYCODE_SHARE) {
+            // Before the first picture there is none to save, and an input-only stream has none at all
+            if (shareIsScreenshot && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !stream.isInputOnly && !keyboard.shown &&
+                stream.firstPictureShown()) menu?.takeScreenshot()
+            return
+        }
         val prefs = stream.prefConfig
         // A console has no mouse and no Windows: holding Start never turns mouse emulation on, Back is the console's own button (ControllerHandler)
         val console = stream.console != null
         menuButtons.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled,
             event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE,
-            if (console) PadMenuButtons.Back.GUIDE else if (prefs.backGameBar) PadMenuButtons.Back.WINDOWS else PadMenuButtons.Back.MENU,
-            prefs.mouseEmulation && !console)
+            console, homeIsGuide, prefs.mouseEmulation && !console)
     }
 
     /** ControllerHandler.tapGuide on a console (the stream menu's XBOX button): its button for a moment, whether a pad is connected or not. */
@@ -378,12 +393,15 @@ internal class StreamInput(
     /**
      * A finger on the stream (StreamScreen), DelosStreamActivity.dispatchTouchEvent's swipe check: returns whether the swipe up that
      * opens the menu took it. Pending touches reach the PC; once the swipe is recognized what the finger holds on the PC is let go
-     * (Android cancels the touch's targets) and the menu opens.
+     * (Android cancels the touch's targets) and the menu opens. Beside the touch [controls] the swipe begins in their free middle, and the
+     * first finger there is none of theirs, whatever becomes of it.
      */
-    fun touch(kind: StreamTouchSwipe.Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float): Boolean {
+    fun touch(kind: StreamTouchSwipe.Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float, controls: GeranosControls? = null): Boolean {
         if (kind == StreamTouchSwipe.Kind.PRESS && fingersDown <= 1) swipeMayOpen = swipeOpensMenu()
         if (blocked || !swipeMayOpen || stream.loaderShowing || height <= 0) return false
-        val decision = swipe.onTouch(kind, fingersDown, x, y, height, density)
+        val beside = if (kind == StreamTouchSwipe.Kind.PRESS && fingersDown <= 1) controls?.beginsMenuSwipe(x, y, StreamTouchSwipe.deadEdge(density)) else null
+        val decision = swipe.onTouch(kind, fingersDown, x, y, height, density, beside)
+        if (beside == true) return true
         if (decision == StreamMenuSwipeGesture.Decision.Capture) {
             touchScreen.cancel()
             stream.menu?.let { if (!it.isOpen) it.show() }
@@ -588,4 +606,9 @@ internal class SwingTouchTimer : TouchTimer {
         pending.values.forEach { timers -> timers.forEach(Timer::stop) }
         pending.clear()
     }
+}
+
+/** How many controllers are there: built in, on USB or Bluetooth, and Steam's virtual ones. */
+internal fun controllers(): Int = com.limelight.shell.platform.InputDevice.run {
+    getDeviceIds().count { getDevice(it)?.supportsSource(SOURCE_GAMEPAD) == true }
 }

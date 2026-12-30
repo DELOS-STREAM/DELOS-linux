@@ -68,6 +68,13 @@ settings       | --es preview_screen settings                       | 5
 settings-display | --es preview_screen settings --es preview_tab display | 5
 settings-audio | --es preview_screen settings --es preview_tab audio | 5
 settings-controls | --es preview_screen settings --es preview_tab controls | 5
+settings-page-gamepad | --es preview_screen settings --es preview_tab controls --es preview_row seekbar_deadzone | 5
+settings-page-rumble | --es preview_screen settings --es preview_tab controls --es preview_row list_device_vibration | 5
+settings-page-gyroscope | --es preview_screen settings --es preview_tab controls --es preview_row checkbox_gamepad_motion_other_pads | 5
+settings-page-mouse | --es preview_screen settings --es preview_tab controls --es preview_row checkbox_mouse_nav_buttons | 5
+settings-page-keyboard | --es preview_screen settings --es preview_tab controls --es preview_row checkbox_force_qwerty | 5
+settings-page-menu | --es preview_screen settings --es preview_tab controls --es preview_row ui_stream_menu_swipe | 5
+settings-page-geranos | --es preview_screen settings --es preview_tab controls --es preview_row seekbar_geranos_scale --es preview_geranos gamepad | 5
 settings-appearance | --es preview_screen settings --es preview_tab appearance | 5
 settings-covers | --es preview_screen settings --es preview_tab covers | 5
 settings-devices | --es preview_screen settings --es preview_tab devices | 5
@@ -81,16 +88,23 @@ debug-info     | --es preview_screen debug_info                     | 4
 device-details | --es preview_screen device_details                 | 4
 osc-preview    | --es preview_screen osc_preview                    | 4
 ps-settings-stream | --es preview_screen ps_settings --es preview_tab stream | 5
-ps-settings-picture | --es preview_screen ps_settings --es preview_tab picture | 5
-ps-settings-network | --es preview_screen ps_settings --es preview_tab network | 5
-ps-settings-controller | --es preview_screen ps_settings --es preview_tab controller | 5
+ps-settings-internet | --es preview_screen ps_settings --es preview_row ps_internet_play | 5
+ps-settings-display | --es preview_screen ps_settings --es preview_tab display | 5
+ps-settings-controls | --es preview_screen ps_settings --es preview_tab controls | 5
+ps-settings-page-gyroscope | --es preview_screen ps_settings --es preview_row ps_gyro_aim | 5
+ps-settings-page-geranos | --es preview_screen ps_settings --es preview_row checkbox_geranos | 5
+ps-settings-page-keyboard | --es preview_screen ps_settings --es preview_row checkbox_system_text_keyboard | 5
 ps-settings-audio | --es preview_screen ps_settings --es preview_tab audio | 5
 ps-settings-appearance | --es preview_screen ps_settings --es preview_tab appearance | 5
+ps-settings-devices | --es preview_screen ps_settings --es preview_tab devices | 5
+ps-settings-about | --es preview_screen ps_settings --es preview_tab about | 5
 ps4-settings-stream | --es preview_screen ps_settings --es preview_tab stream --ez preview_ps4 true | 5
 profile        | --es preview_screen profile                        | 4
 game-options   | --es preview_screen game_options                   | 5
 game-settings  | --es preview_screen game_settings                  | 4
 game-settings-touch | --es preview_screen game_settings --ez preview_touch true | 4
+game-settings-controls | --es preview_screen game_options --es preview_keys 103,103,103 | 8
+game-settings-page | --es preview_screen game_options --es preview_keys 103,103,103,96,22,20,96 | 11
 settings-tabs  | --es preview_screen settings_tabs                  | 3
 settings-list  | --es preview_screen settings_list                  | 3
 top-menu       | --es preview_screen top_menu                       | 3
@@ -113,7 +127,6 @@ tutorial-side  | --es preview_screen tutorial --es preview_page lesson_side --ez
 tutorial-switch | --es preview_screen tutorial --es preview_page lesson_switch --ez preview_touch false | 4
 tutorial-stream | --es preview_screen tutorial --es preview_page lesson_stream --ez preview_touch false | 4
 tutorial-hold-guide | --es preview_screen tutorial --es preview_page lesson_hold_guide --ez preview_touch false | 4
-tutorial-windows-back | --es preview_screen tutorial --es preview_page lesson_windows_back --ez preview_touch false | 4
 tutorial-leave | --es preview_screen tutorial --es preview_page lesson_leave --ez preview_touch false | 4
 tutorial-ps-buttons | --es preview_screen tutorial --es preview_page lesson_ps_buttons --ez preview_touch false | 4
 tutorial-swipe | --es preview_screen tutorial --es preview_page lesson_swipe --ez preview_touch true | 4
@@ -143,6 +156,8 @@ xbox-start-setup | --es preview_screen start --ez preview_xbox true --es preview
 xbox-start-no-cloud | --es preview_screen start --ez preview_xbox true --es preview_state ready --ez preview_cloud false | 5
 xbox-setup-no-cloud | --es preview_screen start --ez preview_xbox true --es preview_state setup --ez preview_cloud false | 5
 xbox-menu      | --es preview_screen start --ez preview_xbox true --es preview_state menu | 5
+xbox-menu-setup | --es preview_screen start --ez preview_xbox true --es preview_state setup --ez preview_side_menu true | 5
+ps-menu        | --es preview_screen start --ez preview_ps true --ez preview_side_menu true | 4
 xbox-sign-in   | --es preview_screen xbox_sign_in                   | 4
 xbox-code      | --es preview_screen xbox_sign_in --es preview_state code | 4
 xbox-refused   | --es preview_screen xbox_sign_in --es preview_state refused | 4
@@ -153,11 +168,14 @@ xbox-problem   | --es preview_screen xbox_problem --es preview_state unreachable
 xbox-problem-playtime | --es preview_screen xbox_problem --es preview_state playtime | 4
 xbox-settings  | --es preview_screen xbox_settings                  | 5
 xbox-settings-controls | --es preview_screen xbox_settings --es preview_tab controls | 5
-xbox-settings-picture | --es preview_screen xbox_settings --es preview_tab picture | 5
-xbox-settings-network | --es preview_screen xbox_settings --es preview_tab network | 5
+xbox-settings-page-rumble | --es preview_screen xbox_settings --es preview_tab controls --es preview_row list_device_vibration | 5
+xbox-settings-display | --es preview_screen xbox_settings --es preview_tab display | 5
+xbox-settings-server | --es preview_screen xbox_settings --es preview_row xbox_server | 5
 xbox-settings-audio | --es preview_screen xbox_settings --es preview_tab audio | 5
 xbox-settings-appearance | --es preview_screen xbox_settings --es preview_tab appearance | 5
+xbox-settings-devices | --es preview_screen xbox_settings --es preview_tab devices | 5
 xbox-settings-account | --es preview_screen xbox_settings --es preview_tab account | 5
+xbox-settings-about | --es preview_screen xbox_settings --es preview_tab about | 5
 xbox-cloud     | --es preview_screen xbox_cloud                     | 7
 xbox-cloud-grid | --es preview_screen xbox_cloud --ei preview_game 20 | 7
 xbox-cloud-empty | --es preview_screen xbox_cloud --ez preview_empty true | 7
@@ -238,7 +256,6 @@ stream-menu-commands | --es preview_screen stream_menu --es preview_page command
 stream-menu-mouse | --es preview_screen stream_menu --es preview_page mouse | 4
 stream-menu-rumble | --es preview_screen stream_menu --es preview_page rumble | 4
 full-keyboard  | --es preview_screen full_keyboard                  | 3
-full-keyboard-small | --es preview_screen full_keyboard --ez preview_custom_size true --ei preview_height 140 --ei preview_width 600 --es preview_align left | 3
 stream-stats-full    | --es preview_screen stream_stats --es preview_state full    | 3
 stream-stats-compact | --es preview_screen stream_stats --es preview_state compact | 3
 stream-stats-full-br | --es preview_screen stream_stats --es preview_state full --es preview_position BOTTOM_RIGHT | 3
@@ -252,6 +269,7 @@ volume-hud-muted | --es preview_screen volume_hud --es preview_state muted | 3
 volume-hud-ps  | --es preview_screen volume_hud --es preview_state headphones --ez preview_ps true | 3
 stream-toast   | --es preview_screen stream_toast                   | 3
 stream-toast-long | --es preview_screen stream_toast --es preview_kind error --ei preview_long 1 | 3
+stream-toast-input-denied | --es preview_screen stream_toast --es preview_state controller | 3
 stream-exit-window | --es preview_screen stream_exit_window --es preview_state quit | 4
 stream-exit-window-ps | --es preview_screen stream_exit_window --es preview_state disconnect --ez preview_ps true | 4
 

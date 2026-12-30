@@ -132,8 +132,7 @@ State never relies on color alone.
 | Right end | "ON-SCREEN KEYBOARD" |
 
 1. The strip is always one line (`HintStripFit`, from the measured labels): "ON-SCREEN KEYBOARD" shows only where it has 30 px
-   after the last hint. The six labels fit the Thor's lower screen in every language. Where they do not (a small custom
-   width), labels go and their caps stay, in this order: Cursor, Shift, Space, Delete, Close, Press.
+   after the last hint. The six labels fit the Thor's lower screen in every language. Where they do not, labels go and their caps stay, in this order: Cursor, Shift, Space, Delete, Close, Press.
 2. The strip only shows while a controller drives the keyboard.
 3. Touching hides the strip, the ring and the focused key's white. The next D-pad press brings them back.
 
@@ -143,10 +142,11 @@ The stream darkens a little behind the bar: the prototype's `#shade`, 0 to .38 f
 
 ## 4. Size
 
-Sizes in this section are in stage px. The design is laid out on the 1080-high stage like the rest of the UI
+The keyboard always looks as designed: the bar over the full width of the display and its own height, with nothing to set (owner, 2026-12-30). A size
+left in an old profile is not read. Sizes in this section are in stage px. The design is laid out on the 1080-high stage like the rest of the UI
 ([SCREEN_SHAPES.md](SCREEN_SHAPES.md)).
 
-### Default fit
+### Usual stages
 
 | Element | Value |
 |---|---|
@@ -156,12 +156,12 @@ Sizes in this section are in stage px. The design is laid out on the 1080-high s
 | Screen | Result |
 |---|---|
 | 16:9 | A bar of about half the screen (532 of 1080) |
-| 21:9 | A centered keyboard of the same width |
+| Wider than 16:9 (20:9, 21:9, 32:9) | The keys of 16:9, as wide and as tall, in the middle of a bar over the full width; they are never stretched or moved to the edges (owner, 2026-12-30) |
 | 4:3 | Smaller keys instead of a taller keyboard |
 
 ### Compact stages
 
-On a compact stage ([SCREEN_SHAPES.md](SCREEN_SHAPES.md)) the default fit would shrink the 16:9 keyboard (to 0.57 on the
+On a compact stage ([SCREEN_SHAPES.md](SCREEN_SHAPES.md)) that rule would shrink the 16:9 keyboard (to 0.57 on the
 Thor's lower screen, legends 14.6 px). There the keyboard lays out on the shell's floored stage with the 16:9 key instead
 (`KeyboardFit`, layout prototype `layout-protos2/b/p4-keyboard.html`, variant C, approved 2026-12-15).
 
@@ -182,17 +182,6 @@ Thor's lower screen, legends 14.6 px). There the keyboard lays out on the shell'
 1. Nothing is hidden and nothing new is added; the D-pad moves as in six rows (two rows to cross to F1).
 2. The Thor's lower screen and the 1:1 stage take seven rows: a bar of 606 of 957 on the Thor.
 3. The keyboard keeps its fixed size: it does not follow the interface size (lead's decision 2026-12-15, the owner may veto).
-4. The custom size keeps its own rule and six rows.
-
-### Custom size
-
-The custom size applies when the fit is turned off. The keys and their effect are in [Settings](#settings).
-
-| Element | Value |
-|---|---|
-| Width | The width of the keys. 1000 = full width, never wider than the default. |
-| Height | The height of the whole bar. The key height follows from it (24 to 130). |
-| Alignment | The keys sit left, center or right inside the bar. The bar stays full width. |
 
 ## 5. Touch
 
@@ -345,18 +334,13 @@ The preview exists in debug builds. It draws the real keyboard on the sunset sce
 
 ```
 adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen full_keyboard \
-  [--ei preview_opacity 0..100] [--es preview_align left|center|right] \
-  [--ez preview_custom_size true --ei preview_height <dp> --ei preview_width <dp>]
+  [--ei preview_opacity 0..100]
 ```
 
 | Intent extra | Type | Value |
 |---|---|---|
 | `preview_screen` | `--es` | `full_keyboard` |
 | `preview_opacity` | `--ei` | `0..100` |
-| `preview_align` | `--es` | `left|center|right` |
-| `preview_custom_size` | `--ez` | `true` |
-| `preview_height` | `--ei` | `<dp>` |
-| `preview_width` | `--ei` | `<dp>` |
 
 1. Touch, D-pad, left stick and the pad's buttons work as in a stream.
 2. The keys that would go to the PC are listed at the top left.
@@ -366,10 +350,6 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 
 | Label | Key | Unit | Effect |
 |---|---|---|---|
-| **Virtual Full Keyboard Disable Autofit** | `onscreen_keyboard_autofit` | - | Turns the fit off. The width and height settings then apply. |
-| **Width** | `seekbar_onscreen_keyboard_width` | dp | The width of the keys. 1000 = full width, never wider than the default. |
-| **Height** | `seekbar_onscreen_keyboard_height` | dp | The height of the whole bar, from which the key height follows (24 to 130). |
-| **Align Mode** | `list_onscreen_keyboard_align_mode` | - | Puts the keys left, center or right inside the bar, which stays full width. |
 | **Opacity** | `seekbar_keyboard_axi_opacity` | - | Dims the bar, keys and ring together. It does not dim the hints or the popup. |
 | **Sticky modifier keys** | Not named here | - | Applies to the full keyboard: see [Touch](#5-touch). |
 | Vibration | `checkbox_vibrate_keyboard` | - | Applies to the full keyboard: see [Touch](#5-touch). |
@@ -409,6 +389,7 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | `FullKeyboardInputTest` | The row-aware focus moves of `KeyGrid`; every key reachable in seven rows; what each controller button does. |
 | `FullKeyboardStateTest` | The controller buttons end to end: what reaches the PC, the repeats, the Shift latch, closing with Start and the menu's Select + Start. |
 | `StreamKeyHandlerTest` | Start's press and release stay with the keyboard when it closes. |
+| `FullKeyboardWidthTest` | On 21:9 and 32:9 the drawn keys are as large as on 16:9 and stand in the middle. |
 | `KeyboardFitTest` | Six or seven rows per stage shape; key and legend floors; the hint strip on one line. |
 
 `DpadTracker` is pure and tested.

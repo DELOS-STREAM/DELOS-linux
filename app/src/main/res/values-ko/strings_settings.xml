@@ -52,7 +52,6 @@
     <string name="settings_fps_custom">사용자 지정 (%1$s FPS)</string>
     <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">사용자 지정</string>
-    <string name="settings_layout_number">레이아웃 %1$d</string>
     <string name="settings_choice_unavailable">%1$s (사용할 수 없음)</string>
 
     <string name="settings_error_resolution_format">가로 x 세로 형식으로 입력해 주세요. 예: 1920x1080</string>

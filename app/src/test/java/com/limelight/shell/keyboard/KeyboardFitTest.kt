@@ -18,13 +18,13 @@ class KeyboardFitTest {
     private fun measure(scale: Float = 1f): (String, Float, Boolean) -> Float =
         { text, size, hide -> text.length * size * (if (hide) .75f else .6f) * scale }
 
-    private fun stage(widthDp: Float, heightDp: Float, prefs: KeyboardPrefs = KeyboardPrefs(), scale: Float = 1f) =
-        KeyboardFit.stage(widthDp, heightDp, prefs, measure(scale))
+    private fun stage(widthDp: Float, heightDp: Float, scale: Float = 1f) =
+        KeyboardFit.stage(widthDp, heightDp, measure(scale))
 
     /** The keyboard as it always was: its own stage, unfloored, and [keyboardMetrics]. */
-    private fun today(widthDp: Float, heightDp: Float, prefs: KeyboardPrefs = KeyboardPrefs()): KeyboardStage {
+    private fun today(widthDp: Float, heightDp: Float): KeyboardStage {
         val dpPerPx = min(widthDp / 1920f, heightDp / 1080f)
-        return KeyboardStage(dpPerPx, keyboardMetrics(widthDp / dpPerPx, prefs, dpPerPx))
+        return KeyboardStage(dpPerPx, keyboardMetrics(widthDp / dpPerPx))
     }
 
     private val thor = 1099f * StagePlanner.MIN_DP_PER_PX to 957f * StagePlanner.MIN_DP_PER_PX
@@ -105,16 +105,6 @@ class KeyboardFitTest {
         assertNotNull(small.metrics.tracks)
         // Legends twice as wide no longer fit the function row there
         assertEquals(KeyboardArrangement.SEVEN_ROWS, stage(600f, 337.5f, scale = 2f).metrics.arrangement)
-    }
-
-    @Test
-    fun theCustomSizeKeepsItsOwnRuleOnEveryStage() {
-        val prefs = KeyboardPrefs(autoFitDisabled = true, heightDp = 200, widthDp = 400)
-        for ((w, h) in listOf(thor, square, 832.5f to 468.3f)) {
-            val fit = stage(w, h, prefs)
-            assertEquals(today(w, h, prefs), fit)
-            assertEquals(KeyboardArrangement.SIX_ROWS, fit.metrics.arrangement)
-        }
     }
 
     @Test

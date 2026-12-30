@@ -87,9 +87,9 @@ class StreamMenuCategoriesTest {
         assertFalse(MoreRow.RUMBLE in consoleRows)
         assertTrue(MoreRow.RUMBLE_INTENSITY in consoleRows)
         assertEquals(pc, moreMenuSections(host(false, sensa = true)))
-        assertFalse(com.limelight.shell.ps.PsSettingsTab.shows("list_rumble_feel", sensa = true))
-        assertTrue(com.limelight.shell.ps.PsSettingsTab.shows("controller_rumble_intensity", sensa = true))
-        assertTrue(com.limelight.shell.ps.PsSettingsTab.shows("list_rumble_feel", sensa = false))
+        assertFalse(com.limelight.shell.ps.PsSettingsLogic.shows("list_rumble_feel", sensa = true))
+        assertTrue(com.limelight.shell.ps.PsSettingsLogic.shows("controller_rumble_intensity", sensa = true))
+        assertTrue(com.limelight.shell.ps.PsSettingsLogic.shows("list_rumble_feel", sensa = false))
     }
 
     @Test fun pcAvailabilityStillHidesMouseAndSmoothingIndependently() {

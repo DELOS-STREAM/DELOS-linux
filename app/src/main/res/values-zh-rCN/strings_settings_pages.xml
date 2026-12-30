@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">手柄</string>
+    <string name="settings_page_gyroscope">陀螺仪</string>
+    <string name="settings_page_mouse">鼠标与触控板</string>
+    <string name="settings_page_keyboard">键盘</string>
+    <string name="settings_section_touchscreen">触摸屏</string>
+    <string name="settings_page_gamepad_help">按键、摇杆以及通过USB连接手柄。</string>
+    <string name="settings_page_rumble_help">手柄和本设备上的游戏震动，以及操作 DELOS 时的反馈。</string>
+    <string name="settings_page_gyroscope_help">通过移动手柄或本设备来瞄准。</string>
+    <string name="settings_page_geranos_help">触摸控制：无需手柄即可游玩的屏幕摇杆和按键。</string>
+    <string name="settings_page_mouse_help">触摸屏幕、鼠标和触控板的作用。</string>
+    <string name="settings_page_keyboard_help">屏幕键盘和实体键盘、自定义快捷键以及剪贴板。</string>
+    <string name="settings_page_menu_help">游戏时用什么打开串流菜单。</string>
+    <string name="settings_page_advanced_help">显示大多数玩家不需要的选项：</string>
+    <string name="settings_page_now">当前：%1$s</string>
+    <string name="settings_page_line_dead_zone">死区 %1$s</string>
+    <string name="settings_page_line_buttons">按键与手柄一致</string>
+    <string name="settings_page_line_buttons_swapped">A/B和X/Y已交换</string>
+    <string name="settings_page_line_gamepad">手柄：%1$s</string>
+    <string name="settings_page_line_device">设备：%1$s</string>
+    <string name="settings_page_line_aiming">瞄准：%1$s</string>
+    <string name="settings_page_line_size">大小 %1$s</string>
+    <string name="settings_page_line_touch">触摸：%1$s</string>
+    <string name="settings_page_line_trackpad">触控板 %1$s</string>
+    <string name="settings_page_line_mouse">手柄用作鼠标：%1$s</string>
+    <string name="settings_page_line_keyboard_system">系统键盘</string>
+    <string name="settings_page_line_keyboard_own">DELOS 键盘</string>
+    <string name="settings_page_line_clipboard_on">剪贴板：自动同步</string>
+    <string name="settings_page_line_clipboard_off">剪贴板：不同步</string>
+    <string name="settings_page_line_menu_buttons">或 %1$s</string>
+    <string name="settings_page_line_menu_swipe">或上滑</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="other">%d 项</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">屏幕键盘。</string>
+</resources>

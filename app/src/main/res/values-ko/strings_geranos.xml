@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">터치 컨트롤</string>
-    <string name="help_checkbox_geranos">터치 컨트롤(베타): 컨트롤러 없이 플레이하기 위한 화면의 스틱과 버튼이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 컨트롤러가 연결되어 있는 동안 숨겨지며, 스트림 메뉴에서 표시하거나 숨길 수 있어요.</string>
+    <string name="help_checkbox_geranos">터치 컨트롤(베타): 컨트롤러 없이 플레이하기 위한 화면의 스틱과 버튼이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 스트림 메뉴에서 표시하거나 숨길 수 있어요.</string>
+    <string name="title_checkbox_geranos_only_without_controller">컨트롤러가 없을 때만</string>
+    <string name="help_checkbox_geranos_only_without_controller">내장, USB, Bluetooth 컨트롤러가 하나도 연결되어 있지 않은 동안 터치 컨트롤이 나타나고, 연결하면 바로 사라져요. 끄면 컨트롤러가 있어도 그대로 있어요. 스트림 메뉴에서 표시하면 다음에 컨트롤러를 연결하거나 분리할 때까지 보여요.</string>
     <string name="title_list_geranos_layout">레이아웃</string>
     <string name="help_list_geranos_layout">어떤 버튼을 화면의 어디에 놓을지.</string>
     <string name="geranos_layout_clean">깔끔하게</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">위로 스와이프하면 아래를 보고, 아래로 스와이프하면 위를 봐요.</string>
     <string name="title_seekbar_geranos_dead_zone">게임 데드존</string>
     <string name="help_seekbar_geranos_dead_zone">스틱을 얼마나 움직여야 게임이 반응하기 시작하는지예요. 작은 스와이프로 카메라가 돌지 않으면 올리고, 스와이프를 시작할 때 카메라가 튀면 내리세요.</string>
-    <string name="title_seekbar_geranos_size">버튼 크기</string>
-    <string name="help_seekbar_geranos_size">컨트롤의 크기예요. 모든 화면에서 실제 크기는 같아요. 매우 작은 화면에는 들어가도록 작아져요.</string>
+    <string name="title_seekbar_geranos_scale">버튼 크기</string>
+    <string name="help_seekbar_geranos_scale">컨트롤의 크기예요. 100 %%가 이 화면에 맞는 크기예요. 태블릿에서는 모든 버튼에 손이 닿도록 더 커져요. 매우 작은 화면에는 들어가도록 작아져요.</string>
     <string name="title_seekbar_geranos_opacity">불투명도</string>
     <string name="help_seekbar_geranos_opacity">컨트롤이 얼마나 보이는지. 누른 버튼은 항상 선명하게 보여요. 스트림 메뉴에도 같은 슬라이더가 있어요.</string>
     <string name="title_checkbox_geranos_toggle">탭하면 LT, LB, L3 유지</string>

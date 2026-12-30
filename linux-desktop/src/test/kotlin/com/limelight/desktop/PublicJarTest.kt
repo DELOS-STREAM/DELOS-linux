@@ -32,7 +32,7 @@ class PublicJarTest : ShellSceneTest() {
             assertEquals(11, texts.size)
             for (name in texts) zip.getInputStream(zip.getEntry(name)).reader().use { it.readText() }.let { text ->
                 assertFalse(name, "Game Pass" in text || "Cloud Gaming" in text || "\"xbox_" in text || "hint_xbox" in text)
-                assertTrue("the other texts stay in $name", "settings_back_game_bar_title" in text)
+                assertTrue("the other texts stay in $name", "settings_native_menu_swipe_title" in text)
             }
         }
     }
@@ -66,7 +66,7 @@ class PublicJarTest : ShellSceneTest() {
                     for (i in 0 until 40) { window.run(3); if (results.value == null) break }
                     assertNull("$side: the shell took $kind", results.value)
                 }
-                for (screen in listOf(Screen.Settings, Screen.SettingsSearch, Screen.PsSettings(ps5 = true), Screen.DeviceDetails)) {
+                for (screen in listOf(Screen.Settings, Screen.SettingsSearch, Screen.PsSettings(ps5 = true), Screen.DeviceDetails())) {
                     onUi { shell.navigate(screen) }
                     window.run(10)
                 }
@@ -86,11 +86,30 @@ class PublicJarTest : ShellSceneTest() {
             "ShellKt.HintBarLayer -> XboxCloudScreenKt",
             // The stream has the cloud's hours
             "StreamMenuBarKt.StreamMenuDock -> XboxHours", "StreamMenuLayoutKt.dockHeadTop -> StreamHoursLayout", "StreamMenuRootKt.StreamMenuRoot -> XboxHours",
+            // The sides a copy offers are PlatformSide.shown's
+            "ScopeCopy\$Companion.of -> XboxPrefs", "ScopeCopy\$Companion.of -> XboxSettingsRowsKt",
             // xboxSideMenu asks XBOX_SUPPORTED
-            "XboxSideMenuKt.XboxSideHeader -> XboxAccountCircleKt", "XboxSideMenuKt.XboxSideHeader -> XboxAccountFacts", "XboxSideMenuKt.XboxSideHeader -> XboxWorldKt",
-            "XboxSideMenuKt.XboxSideHeader -> XboxAccountState", "XboxSideMenuKt.XboxSideHeader -> XboxPlayer", "XboxSideMenuKt.XboxSideRows -> XboxWorldKt",
-            "XboxSideMenuKt.XboxSideRows -> XboxAccountState", "XboxSideMenuKt.XboxSideRows -> XboxStartKt", "XboxSideMenuKt.XboxSideRows -> XboxStep",
+            "ShellKt.Shell -> XboxSideRow",
+            "SideMenuHeaderKt.AsideReading -> XboxAccountCircleKt",
+            "XboxSideMenuKt\$WhenMappings.<clinit> -> XboxSideRow",
+            "XboxSideMenuKt.XboxSideHeader -> XboxAccountCircleKt",
+            "XboxSideMenuKt.XboxSideHeader -> XboxAccountFacts",
+            "XboxSideMenuKt.XboxSideHeader -> XboxAccountState",
+            "XboxSideMenuKt.XboxSideHeader -> XboxPlayer",
+            "XboxSideMenuKt.XboxSideHeader -> XboxWorldKt",
+            "XboxSideMenuKt.XboxSideRows -> XboxSideRow",
+            "XboxSideMenuKt.XboxSideRows -> XboxStartKt",
+            "XboxSideMenuKt.XboxSideRows -> XboxStep",
             "XboxSideMenuKt.XboxSideRows -> XboxWant",
+            "XboxSideMenuKt.XboxSideRows -> XboxWorldKt",
+            "XboxSideMenuKt.xboxSideRows -> XboxAccountState",
+            "XboxSideMenuKt.xboxSideRows -> XboxSideRow",
+            "XboxSideMenuKt.xboxSideRows -> XboxWorldKt",
+            "XboxSideMenuKt.xboxSideStats -> XboxAccountCircleKt",
+            "XboxSideMenuKt.xboxSideStats -> XboxAccountFacts",
+            "XboxSideMenuKt.xboxSideStats -> XboxAccountState",
+            "XboxSideMenuKt.xboxSideStats -> XboxPlayer",
+            "XboxSideMenuKt.xboxSideStats -> XboxWorldKt",
         )
     }
 }

@@ -66,9 +66,6 @@ internal val platformHdrEdrNote: Boolean get() = false
 /** Whether DELOS can show its game on Discord ([DISCORD_PRESENCE_KEY]): not on Android, where Discord takes no Rich Presence from apps. */
 internal val discordPresenceAvailable: Boolean get() = false
 
-/** Catalog categories whose feature this platform has not ported: none on Android. */
-internal val platformUnportedCategories: Set<String> get() = emptySet()
-
 internal val platformUnportedFramePacing: Set<String> get() = emptySet()
 
 /** The API level that decides the external gamepad's motion rows: Android forwards a gamepad's sensors from Android 12 (31). */

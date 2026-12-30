@@ -227,6 +227,26 @@ object SdlController {
         if (initialized) runCatching { nativeSetStreamInput(held, controlsHeld, guide, guideInstance) }
     }
 
+    /**
+     * What two buttons are in this stream: Home a tap or a hold ([homeTaps], a PC: another button used with it makes it Guide at once,
+     * [decideHome]), a pad's Share DELOS' screenshot, of which the host hears nothing ([shareTaken]).
+     */
+    fun setStreamButtons(homeTaps: Boolean, shareTaken: Boolean) {
+        if (initialized) runCatching { nativeSetStreamButtons(homeTaps, shareTaken) }
+    }
+
+    /** Home of the pad [instance] was held for its time: whether it is Task View now, or was used with something else or let go before. */
+    fun decideHome(instance: Int): Boolean = !initialized || runCatching { nativeDecideHome(instance) }.getOrDefault(true)
+
+    /** Whether Home of the pad [instance] was Guide with something else in its newest press. */
+    fun homeChorded(instance: Int): Boolean = initialized && runCatching { nativeHomeChorded(instance) }.getOrDefault(false)
+
+    /** [INPUT_CONTROLLER] and [INPUT_MOUSE] of what the pads sent the PC since the last call. */
+    fun takeInputUsed(): Int = if (initialized) runCatching { nativeTakeInputUsed() }.getOrDefault(0) else 0
+
+    const val INPUT_CONTROLLER = 1
+    const val INPUT_MOUSE = 2
+
     /** ControllerHandler's mouse emulation of the pad [instance] [on] or off; [scrollStick] is the AnalogStickForScrolling ordinal. */
     fun setMouseEmulation(instance: Int, on: Boolean, scrollStick: Int) {
         if (initialized) runCatching { nativeSetMouseEmulation(instance, on, scrollStick) }
@@ -478,6 +498,10 @@ object SdlController {
     private external fun nativeCueRumble(low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
+    private external fun nativeSetStreamButtons(home: Boolean, share: Boolean)
+    private external fun nativeDecideHome(instance: Int): Boolean
+    private external fun nativeHomeChorded(instance: Int): Boolean
+    private external fun nativeTakeInputUsed(): Int
     private external fun nativeSetStreamInput(held: Boolean, controlsHeld: Boolean, guide: Boolean, guideInstance: Int)
     private external fun nativeSetPadSink(sink: PadSink?): Boolean
     private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,

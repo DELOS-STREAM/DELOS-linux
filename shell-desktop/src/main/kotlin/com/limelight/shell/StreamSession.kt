@@ -174,7 +174,11 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
      */
     open val touchControlsSupported: Boolean get() = false
     open fun areTouchControlsShown(): Boolean = false
-    open fun setTouchControl(key: String, value: Any) {}
+    /** False where the settings stay as they were: the switch may show the controls beside a controller for now. */
+    open fun setTouchControl(key: String, value: Any): Boolean = false
+
+    /** Whether a swipe up opens the stream menu, for the hints that name it. */
+    open val menuSwipeOn: Boolean get() = true
 
     /** Whether the picture can be zoomed and panned by touch now (StreamPointerHandler's pan and zoom mode). */
     open val zoomAvailable: Boolean get() = false

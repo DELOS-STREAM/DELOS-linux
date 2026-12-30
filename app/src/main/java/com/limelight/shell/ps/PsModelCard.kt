@@ -51,6 +51,7 @@ import com.limelight.shell.ui.dialogExit
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
+import com.limelight.shell.ui.glassWindow
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.rowNavScope
 import com.limelight.shell.ui.staggerEntrance
@@ -96,9 +97,7 @@ internal fun PsModelLayer(open: Boolean, haze: HazeState, onPick: (PsModel) -> U
                     .focusProperties { onExit = { if (isOpen) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
-                    .glassHalo(shape, haze)
-                    .clip(shape)
-                    .glass(GlassRole.PANEL, colors.surface, shape, haze)
+                    .glassWindow(shape, haze, still = colors.surface)
                     .border(1.px, colors.line, shape)
                     .width(cardWidth.px)
                     .padding(horizontal = padX.px, vertical = sizes.padY.px),

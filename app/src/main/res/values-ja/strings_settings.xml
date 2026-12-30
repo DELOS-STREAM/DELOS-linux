@@ -52,7 +52,6 @@
     <string name="settings_fps_custom">カスタム（%1$s FPS）</string>
     <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">カスタム</string>
-    <string name="settings_layout_number">レイアウト%1$d</string>
     <string name="settings_choice_unavailable">%1$s（利用不可）</string>
 
     <string name="settings_error_resolution_format">幅x高さの形式で入力してください（例：1920x1080）</string>

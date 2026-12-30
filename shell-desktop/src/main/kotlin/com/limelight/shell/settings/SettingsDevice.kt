@@ -98,7 +98,6 @@ internal val platformSdk: Int get() = 0
  */
 private val platformUnportedRows: Set<String> = setOf(
     "seekbar_trackpad_sensitivity_x",
-    "seekbar_trackpad_sensitivity_y",
     "checkbox_trackpad_swap_axis",
     "checkbox_trackpad_drag_drop_vibration",
     "seekbar_trackpad_drag_drop_threshold",
@@ -126,11 +125,11 @@ private val platformUnportedRows: Set<String> = setOf(
     "checkbox_ignore_synth_events",
 
     // The device's own vibration motor, which a computer has none of (a controller's motors have the Rumble feel and strength rows)
-    "checkbox_vibrate_fallback",
+    com.limelight.preferences.PreferenceConfiguration.DEVICE_VIBRATION_PREF_STRING,
     "seekbar_vibrate_fallback_strength",
-    "checkbox_vibrate_osc",
+    // The Full keyboard's vibration (a desktop has no vibrator) and leaving out the default key combinations
     "checkbox_vibrate_keyboard",
-    "checkbox_enable_device_rumble",
+    "checkbox_enable_clear_default_special_button",
 )
 
 /** Rows of DELOS Geranos about the device's own vibration motor, which a computer has none of. */
@@ -143,11 +142,6 @@ private val touchControlsWithoutMotor: Set<String> = GeranosPrefs.PLACES.keys + 
 internal val platformUnportedKeys: Set<String> get() = platformUnportedRows + touchControlsWithoutMotor +
     (if (DesktopDecoders.delosOutput) emptyList() else UPSCALER_KEYS) +
     (if (DesktopDecoders.frameGeneration) emptyList() else listOf("list_frame_generation"))
-
-/**
- * Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the special keys' layout overlay.
- */
-internal val platformUnportedCategories: Set<String> = setOf("category_special_key_layout")
 
 /** Frame pacing modes the desktop presentation does not run: none, Warp and Warp 2 are ported. */
 internal val platformUnportedFramePacing: Set<String> = emptySet()

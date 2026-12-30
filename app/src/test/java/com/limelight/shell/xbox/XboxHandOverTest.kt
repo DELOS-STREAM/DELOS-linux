@@ -71,6 +71,7 @@ class XboxHandOverTest {
         override fun unreached(id: String) { unreached += id }
         override fun signOut() = { }
         override fun add(console: com.limelight.xbox.XboxConsole) = Unit
+        override fun rename(id: String, name: String) = Unit
         override fun remove(id: String) = { }
     }
 

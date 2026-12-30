@@ -6,6 +6,7 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.platform.LocaleList
 import androidx.annotation.StringRes
+import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.shell.ui.Symbols
 
@@ -18,6 +19,8 @@ enum class SettingsTab(@StringRes val labelRes: Int, val icon: String, @StringRe
     APPEARANCE(R.string.settings_tab_appearance, Symbols.APPEARANCE, R.string.settings_tab_appearance_description),
     COVERS(R.string.settings_tab_covers, Symbols.PHOTO_LIBRARY, R.string.settings_tab_covers_description),
     DEVICES(R.string.settings_tab_devices, Symbols.DESKTOP_WINDOWS, R.string.settings_tab_devices_description),
+    /** An XBOX's alone, before About. */
+    ACCOUNT(R.string.xbox_settings_tab_account, Symbols.ACCOUNT_CIRCLE, R.string.xbox_settings_note),
     ABOUT(R.string.settings_tab_about, Symbols.INFO, R.string.settings_tab_about_description);
 
     fun label(res: ShellText): String = res.getString(labelRes)
@@ -26,6 +29,9 @@ enum class SettingsTab(@StringRes val labelRes: Int, val icon: String, @StringRe
 }
 
 enum class SettingKind { TOGGLE, CHOICE, SLIDER, TEXT, ACTION }
+
+/** Opens Debug info; only a debug build has it (owner, 2026-12-30). */
+internal const val DEBUG_INFO = "pref_debug_info"
 
 data class SettingChoice(val label: String, val value: String)
 
@@ -69,8 +75,10 @@ data class SettingSpec(
     val url: String? = null,
     /** The name of the row that lists it: its key, or the id of a second place ([GeranosPrefs.PLACES]). */
     val row: String = key,
+    /** The icon of a row that is no setting: a subpage's entry, the advanced rows' switch. */
+    val symbol: String? = null,
 ) {
-    val icon: String get() = settingIcon(key) ?: tab.icon
+    val icon: String get() = symbol ?: settingIcon(key) ?: tab.icon
 }
 
 /** Settings whose rows carry the Beta badge under their name: DELOS Tide and the upscaler (owner, 2026-11-28), DELOS Geranos (owner, 2026-12-22). */
@@ -140,16 +148,16 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_gamepad_touchpad_as_mouse" -> Symbols.TOUCHPAD
     "checkbox_gamepad_motion_sensors" -> Symbols.MOTION_SENSORS
     "checkbox_gamepad_motion_other_pads" -> Symbols.PLAYSTATION_MARK
-    "checkbox_gamepad_motion_fallback" -> Symbols.MOTION_FALLBACK
-    "checkbox_force_device_motion" -> Symbols.DEVICE_MOTION
+    PreferenceConfiguration.DEVICE_MOTION_PREF_STRING -> Symbols.DEVICE_MOTION
     "seekbar_gyro_smoothing" -> Symbols.SMOOTHING
     "checkbox_enable_joyconfix" -> Symbols.JOYCON_FIX
     "checkbox_gamepad_enable_battery_report" -> Symbols.BATTERY_FULL
     "checkbox_enable_rumble" -> Symbols.VIBRATION
     "list_rumble_feel" -> Symbols.PRESET
     "controller_rumble_intensity" -> Symbols.EQUALIZER
-    "checkbox_vibrate_fallback" -> Symbols.DEVICE_VIBRATION
+    PreferenceConfiguration.DEVICE_VIBRATION_PREF_STRING -> Symbols.DEVICE_VIBRATION
     GeranosPrefs.ENABLED -> Symbols.DELOS_GERANOS
+    GeranosPrefs.ONLY_WITHOUT -> Symbols.DISCONNECT_APP
     GeranosPrefs.LAYOUT -> Symbols.GERANOS_LAYOUT
     GeranosPrefs.MAIN -> Symbols.GERANOS_MAIN
     GeranosPrefs.PINS -> Symbols.GERANOS_PINS
@@ -162,7 +170,6 @@ fun settingIcon(key: String): String? = when (key) {
     GeranosPrefs.HAPTICS -> Symbols.GERANOS_HAPTICS
     GeranosPrefs.RUMBLE -> Symbols.DEVICE_VIBRATION
     "checkbox_vibrate_keyboard" -> Symbols.KEYBOARD_HAPTICS
-    "checkbox_enable_device_rumble" -> Symbols.DEVICE_FORCE
     "seekbar_vibrate_fallback_strength" -> Symbols.STRENGTH
     "mouse_mode_list" -> Symbols.TOUCH_APP
     "checkbox_enable_touch_sensitivity" -> Symbols.TOUCH_SENSITIVITY
@@ -171,28 +178,19 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_absolute_mouse_mode" -> Symbols.ABSOLUTE_MOUSE
     "checkbox_multi_touch_gestures" -> Symbols.TOUCH_GESTURES
     "checkbox_mouse_nav_buttons" -> Symbols.MOUSE_NAV_BUTTONS
-    "seekbar_trackpad_sensitivity_x" -> Symbols.AXIS_X
-    "seekbar_touch_sensitivity_opacity_x" -> Symbols.TOUCH_AXIS_X
-    "seekbar_touchpad_sensitivity_opacity" -> Symbols.TOUCHPAD_AXIS_X
-    "seekbar_trackpad_sensitivity_y" -> Symbols.AXIS_Y
-    "seekbar_touch_sensitivity_opacity_y" -> Symbols.TOUCH_AXIS_Y
-    "seekbar_touchpad_sensitivity_y_opacity" -> Symbols.TOUCHPAD_AXIS_Y
+    "seekbar_trackpad_sensitivity_x", "seekbar_touchpad_sensitivity_opacity" -> Symbols.POINTER_SPEED
+    "seekbar_touch_sensitivity_opacity_x" -> Symbols.TOUCH_LEVEL
     "checkbox_trackpad_drag_drop_vibration" -> Symbols.DRAG_DROP
     "seekbar_trackpad_drag_drop_threshold" -> Symbols.HOLD_DURATION
     "checkbox_force_qwerty" -> Symbols.FORCE_QWERTY
-    "keyboard_axi_list" -> Symbols.KEY_LAYOUT
     "checkbox_right_alt_as_meta" -> Symbols.KEYBOARD_COMMAND_KEY
     "checkbox_ignore_synth_events" -> Symbols.SYNTHETIC_INPUT
     "checkbox_enable_commit_text" -> Symbols.TEXT_INPUT
     "checkbox_smart_clipboard_sync" -> Symbols.CLIPBOARD_SYNC
     "checkbox_smart_clipboard_sync_toast" -> Symbols.NOTIFICATIONS
     "checkbox_hide_clipboard_content" -> Symbols.CLIPBOARD_PRIVACY
-    "seekbar_keyboard_axi_opacity", PreferenceConfiguration.KEY_GRID_OPACITY, GeranosPrefs.OPACITY -> Symbols.OPACITY
+    "seekbar_keyboard_axi_opacity", GeranosPrefs.OPACITY -> Symbols.OPACITY
     "checkbox_system_text_keyboard" -> Symbols.ANDROID_KEYBOARD
-    "onscreen_keyboard_autofit" -> Symbols.FIT_SCREEN
-    "seekbar_onscreen_keyboard_height" -> Symbols.HEIGHT
-    "seekbar_onscreen_keyboard_width" -> Symbols.WIDTH
-    "list_onscreen_keyboard_align_mode" -> Symbols.ALIGNMENT
     "checkbox_enable_sticky_modifier_key_virtual_keyboard" -> Symbols.STICKY_KEYS
     "checkbox_disable_warnings" -> Symbols.WARNING
     "checkbox_ignore_gpu_fit" -> Symbols.WARNING
@@ -204,13 +202,8 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_ambient_remove_letterbox" -> Symbols.ASPECT_RATIO
     "checkbox_enable_pip" -> Symbols.PICTURE_IN_PICTURE
     "checkbox_window_fullscreen" -> Symbols.FULLSCREEN
-    PreferenceConfiguration.KEY_GRID_FREE_STICK -> Symbols.FREE_STICK
-    "option_reset_osc" -> Symbols.RESET
-    "checkbox_enable_keyboard" -> Symbols.KEYBOARD
     "checkbox_enable_clear_default_special_button" -> Symbols.CLEAR_DEFAULTS
-    "checkbox_enable_keyboard_square" -> Symbols.SQUARE_BUTTONS
-    "import_keyboard_file", "import_special_button_file" -> Symbols.IMPORT
-    "export_keyboard_file" -> Symbols.EXPORT
+    "import_special_button_file" -> Symbols.IMPORT
     "checkbox_enable_global_touch_sensitivity" -> Symbols.PUBLIC
     "checkbox_enable_touch_sensitivity_rotation_auto" -> Symbols.AUTO_SENSITIVITY
     "checkbox_enable_perf_overlay" -> Symbols.OVERLAY
@@ -220,7 +213,7 @@ fun settingIcon(key: String): String? = when (key) {
     "ui_stats_position" -> Symbols.STATS_POSITION
     "list_languages" -> Symbols.LANGUAGE
     "option_help_custom_keys" -> Symbols.HELP
-    "pref_debug_info" -> Symbols.DEBUG
+    DEBUG_INFO -> Symbols.TERMINAL
     else -> null
 }
 
@@ -240,7 +233,7 @@ class SettingsCatalog(context: Context) {
     /** Every row of the XML catalogue, in the language of the last build. */
     val all: List<SettingSpec> get() = rows.all
 
-    /** Presentation-ordered rows for settings and search, without the [PhoneOnlySettings] items; a setting with a second place is there twice. */
+    /** Presentation-ordered rows for settings and search, in a release build without Debug info; a setting with a second place is there twice. */
     val visible: List<SettingSpec> get() = rows.visible
 
     /** Rebuilds the rows for the language of [resources] when it differs from the one they were built for. */
@@ -253,10 +246,10 @@ class SettingsCatalog(context: Context) {
         val touch = all.first { it.key == GeranosPrefs.ENABLED }
         // The touch controls decide whether these show and act, not what they depend on in their own section
         val places = GeranosPrefs.PLACES.map { (row, key) ->
-            all.first { it.key == key }.copy(row = row, category = touch.category, section = touch.section, tab = touch.tab, dependency = null)
+            all.first { it.key == key }.copy(row = row, category = touch.category, section = resources.getString(SettingsLayout.section(row)!!.title), tab = touch.tab, dependency = null)
         }
         return Rows(resources.configuration.locales, all,
-            (all.filterNot { PhoneOnlySettings.isHidden(it.key) } + places).sortedBy { SettingsLayout.order(it.row) })
+            (all.filterNot { !BuildConfig.DEBUG && it.key == DEBUG_INFO } + places).sortedBy { SettingsLayout.order(it.row) })
     }
 
     private fun read(resources: ShellText): List<SettingSpec> {
@@ -330,8 +323,8 @@ class SettingsCatalog(context: Context) {
             category == "category_advanced_settings" -> if (key in setOf("checkbox_full_range", "checkbox_reduce_refresh_rate")) SettingsTab.DISPLAY else SettingsTab.STREAM
             category == "category_perf_monitor_settings" -> SettingsTab.DISPLAY
             category in setOf("category_gamepad_settings", "category_input_settings", "category_general_settings",
-                "category_onscreen_controls", "category_special_key_layout", "category_virtual_trackpad_settings") -> SettingsTab.CONTROLS
-            key.contains("keyboard") || key == "list_onscreen_keyboard_align_mode" || key == "import_special_button_file" || key == "option_help_custom_keys" -> SettingsTab.CONTROLS
+                "category_onscreen_controls", "category_virtual_trackpad_settings") -> SettingsTab.CONTROLS
+            key.contains("keyboard") || key == "import_special_button_file" || key == "option_help_custom_keys" -> SettingsTab.CONTROLS
             category == "category_ui_settings" -> SettingsTab.APPEARANCE
             else -> SettingsTab.ABOUT
         }

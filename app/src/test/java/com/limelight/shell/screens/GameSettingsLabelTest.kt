@@ -33,8 +33,7 @@ class GameSettingsLabelTest {
         val catalog = com.limelight.shell.settings.SettingsCatalog(ApplicationProvider.getApplicationContext<android.content.Context>())
         fun rows(vararg values: Pair<String, Any>) = gameSettingRows(res, catalog, SettingsTab.CONTROLS, emptySet(), true, mapOf("checkbox_geranos" to true, *values)).map { it.row }
         val places = listOf("geranos_rumble_feel", "geranos_vibrate_strength")
-        val listed = rows()
-        assertEquals(places, listed.subList(listed.indexOf("checkbox_geranos_rumble") + 1, listed.indexOf("checkbox_geranos_rumble") + 3))
+        assertEquals(places, rows().filter { it in places })
         assertEquals(emptyList<String>(), rows("checkbox_geranos_rumble" to false).filter { it in places })
         assertEquals(emptyList<String>(), places.filter { it in GameSettingsStore.ROW_KEYS })
         assertEquals(1, GameSettingsStore.CONTROLS_KEYS.count { it == "seekbar_vibrate_fallback_strength" })

@@ -27,7 +27,7 @@ import com.limelight.shell.keyboard.KeyHaptic;
 
 /**
  * The Full keyboard over the stream (Delos: drawn by Compose, see {@code shell/keyboard} and docs/GUI.md, "Full keyboard").
- * This class is its bridge to the stream: the visibility the activities toggle, the size settings, haptics, the controller
+ * This class is its bridge to the stream: the visibility the activities toggle, its opacity, haptics, the controller
  * input the stream forwards while it is up, and the one path every key takes to the host ({@link #sendKeyEvent}).
  */
 public class KeyBoardLayoutController implements FullKeyboardHost {
@@ -92,12 +92,11 @@ public class KeyBoardLayoutController implements FullKeyboardHost {
     }
 
     /**
-     * Applies the size and opacity settings and puts the keyboard on top of the layout. The keyboard sizes itself from
+     * Applies the opacity setting and puts the keyboard on top of the layout. The keyboard sizes itself from
      * the room it is given (docked to the bottom, the width of the layout), so a new screen size needs no more than this.
      */
     public void refreshLayout() {
-        state.setPrefs(prefConfig.onscreenKeyboardAutoFitDisabled, prefConfig.onscreenKeyboardHeight,
-                prefConfig.onscreenKeyboardWidth, prefConfig.onscreenKeyboardAlignMode, prefConfig.oscKeyboardOpacity);
+        state.setOpacityPercent(prefConfig.oscKeyboardOpacity);
         if (keyboardView.getParent() == null) {
             frame_layout.addView(keyboardView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
@@ -128,13 +127,7 @@ public class KeyBoardLayoutController implements FullKeyboardHost {
 
     public static void sendKeyEvent(KeyEvent keyEvent) {
         ActiveKeyboardInput.Target target = ActiveKeyboardInput.connectedTarget();
-        if (target == null) {
-            return;
-        }
-        // 1-Mouse 0-Buttons 2-Stick 3-DPad
-        if (keyEvent.getSource() == 1) {
-            target.mouseButtonEvent(keyEvent.getKeyCode(), KeyEvent.ACTION_DOWN == keyEvent.getAction());
-        } else {
+        if (target != null) {
             target.onKey(null, keyEvent.getKeyCode(), keyEvent);
         }
     }

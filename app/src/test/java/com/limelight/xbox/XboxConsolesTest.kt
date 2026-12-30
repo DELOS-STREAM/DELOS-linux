@@ -71,6 +71,58 @@ class XboxConsolesTest {
         assertEquals(listOf("New", "b"), XboxConsoleStore(prefs).names())
     }
 
+    @Test fun thePlayersOwnNameStaysWhateverTheServiceSays() {
+        val store = XboxConsoleStore(prefs)
+        store.add(console("a", name = "Theirs"))
+        store.add(console("b"))
+        store.rename("a", "  Attic  ")
+        store.rename("unknown", "x")
+        assertEquals(listOf("Attic", "b"), store.names())
+        // A new list, one with another name of Microsoft's, a second press on it in the account's list and a restart
+        store.update(listOf(console("a", name = "Theirs"), console("b")))
+        store.update(listOf(console("a", name = "Renamed there"), console("b")))
+        store.add(console("a", name = "Renamed there"))
+        assertEquals(listOf("Attic", "b"), XboxConsoleStore(prefs).names())
+        // Empty: Microsoft's own again, the newest one
+        XboxConsoleStore(prefs).rename("a", "   ")
+        assertEquals(listOf("Renamed there", "b"), XboxConsoleStore(prefs).names())
+    }
+
+    @Test fun aNameThatWasNotChangedGoesOnFollowingTheConsole() {
+        val store = XboxConsoleStore(prefs)
+        store.add(console("a", name = "Theirs"))
+        store.rename("a", "Theirs")
+        store.update(listOf(console("a", name = "New")))
+        assertEquals(listOf("New"), store.names())
+    }
+
+    @Test fun theOwnNameGoesWithTheConsoleAndComesBackWithIt() {
+        val store = XboxConsoleStore(prefs)
+        store.belongTo("me")
+        store.add(console("a"))
+        store.rename("a", "Attic")
+        store.remove("a")()
+        assertEquals(listOf("Attic"), store.names())
+        store.clear()()
+        assertEquals("the sign-out was undone", listOf("Attic"), store.names())
+        store.belongTo("me")
+        assertEquals("the same account signs in again", listOf("Attic"), store.names())
+        store.clear()
+        assertFalse("nothing of it is left", "Attic" in prefs.all.toString())
+        store.belongTo("me")
+        store.add(console("a"))
+        store.rename("a", "Attic")
+        store.belongTo("other")
+        assertFalse("Attic" in prefs.all.toString())
+        store.add(console("a"))
+        assertEquals(listOf("a"), store.names())
+    }
+
+    @Test fun theAccountsListNamesAKnownConsoleAsThePlayerDoes() {
+        val kept = listOf(XboxKept("a", "Theirs", "XboxSeriesX", "Attic"), XboxKept("b", "b", "XboxSeriesX"))
+        assertEquals(listOf("Attic", "b", "new"), listOf(console("a", name = "Theirs"), console("b"), console("new")).map { it.named(kept).name })
+    }
+
     @Test fun everyStateAndModelOfTheServiceHasItsMeaning() {
         for ((power, status) in listOf("On" to XboxStatus.ON, "ConnectedStandby" to XboxStatus.ASLEEP, "Off" to XboxStatus.OFF, "Unknown" to XboxStatus.UNKNOWN, "Updating" to XboxStatus.UNKNOWN))
             assertEquals(power, status, XboxStatus.of(power))
@@ -122,5 +174,6 @@ class XboxConsolesTest {
 
     @Test fun nothingPersonalIsInWhatMayBeLogged() {
         assertFalse(Secrets.CONSOLE_NAME in "${XboxKept(Secrets.CONSOLE_ID, Secrets.CONSOLE_NAME, "XboxOne")}")
+        assertEquals("XboxOne", "${XboxKept(Secrets.CONSOLE_ID, "x", "XboxOne", Secrets.CONSOLE_NAME)}")
     }
 }

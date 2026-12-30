@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_report_saved">Log salvo em Downloads como %1$s. Anexe-o ao relato.</string>
-    <string name="shell_report_save_failed">Não foi possível salvar o log. Compartilhe-o em Configurações → Sobre → Informações de depuração.</string>
+    <string name="shell_report_save_failed">Não foi possível salvar o log. Compartilhe-o em Configurações → Sobre → Diagnóstico.</string>
     <string name="shell_report_no_browser">Nenhum navegador disponível</string>
     <string name="shell_retry_unreachable">Não foi possível acessar %1$s</string>
     <string name="shell_retry_game_missing">%1$s não está disponível em %2$s</string>
@@ -22,5 +22,6 @@
     <string name="toast_description">%1$s. %2$s</string>
     <!-- %1$s: the kind word, %2$s: the message, %3$s: the label of the toast's action button -->
     <string name="toast_description_action">%1$s. %2$s. %3$s</string>
+    <string name="stream_screenshot_saved">Captura de tela salva</string>
     <string name="stream_screenshot_failed">Não foi possível salvar a captura</string>
 </resources>

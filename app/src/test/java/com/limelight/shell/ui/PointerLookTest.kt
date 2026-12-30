@@ -16,7 +16,7 @@ class PointerLookTest {
     /** A list's focus scroller as the screens make it; reduced motion applies a scroll at once, so the test sees it. */
     private fun list(): Pair<ScrollState, MarginBringIntoView> {
         val state = ScrollState(0)
-        return state to MarginBringIntoView(before = 50f, after = 50f, scroller = FocusScroller(state, CoroutineScope(Dispatchers.Unconfined), 1f, reducedMotion = true))
+        return state to MarginBringIntoView(room = 50f, after = 50f, scroller = FocusScroller(state, CoroutineScope(Dispatchers.Unconfined), 1f, reducedMotion = true))
     }
 
     @Test fun `a focus the pointer moved never scrolls its list`() {

@@ -21,7 +21,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The look of the on-screen controls (DELOS Geranos and the key grid) in the Delos style: thin light outlines over a faint dark glass,
+ * The look of the on-screen controls (DELOS Geranos) in the Delos style: thin light outlines over a faint dark glass,
  * labels in Figtree, and the main color of the stream's platform filling whatever is pressed (with its contrasting color
  * for the label). [opacity] is the element's opacity.
  */
@@ -67,18 +67,14 @@ object OscStyle {
 
     /**
      * A button: a circle when it is about square (face buttons, L3 / R3), else a pill (shoulders, triggers,
-     * Back / Start), or a rounded square ([square], the keyboard's square keys). Pressed: filled with the
-     * main color. A [label] that is one icon glyph ([isGlyph], a PlayStation stream's ✕ ○ □ △, Create, Options, PS and touchpad)
+     * Back / Start). Pressed: filled with the main color. A [label] that is one icon glyph ([isGlyph], a PlayStation stream's ✕ ○ □ △, Create, Options, PS and touchpad)
      * is drawn from the icon font.
      */
-    @JvmStatic
-    @JvmOverloads
-    fun drawButton(canvas: Canvas, width: Float, height: Float, label: String?, pressed: Boolean, opacity: Float, density: Float, square: Boolean = false) {
+    fun drawButton(canvas: Canvas, width: Float, height: Float, label: String?, pressed: Boolean, opacity: Float, density: Float) {
         val s = stroke(density)
         rect.set(s, s, width - s, height - s)
-        val round = abs(width - height) < max(width, height) * .15f && !square
+        val round = abs(width - height) < max(width, height) * .15f
         val radius = when {
-            square -> min(rect.width(), rect.height()) * .24f
             round -> min(rect.width(), rect.height()) / 2f
             else -> rect.height() / 2f
         }

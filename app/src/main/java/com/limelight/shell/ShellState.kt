@@ -19,6 +19,7 @@ import com.limelight.diag.Problem
 import com.limelight.shell.data.App
 import com.limelight.shell.data.Pc
 import com.limelight.shell.settings.SettingsTab
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.MenuPath
 import com.limelight.shell.ui.RowPopup
 import com.limelight.shell.ui.RowPopupRequest
@@ -87,17 +88,16 @@ sealed interface Screen {
     data class PairPs(val step: com.limelight.shell.ps.PsPairStep, override val back: Screen?) : Screen
 
     /**
-     * The PlayStation stream settings of a PS5 ([ps5]) or a PS4, separate from the PC settings (#180): the button under the consoles
-     * on the start screen asks which ([com.limelight.shell.ps.PsModelLayer]). [startTab] (a PsSettingsTab name) and [startRow] open it
-     * on a tab and row: back from internet play's sign-in, to its switch.
+     * The PlayStation settings of a PS5 ([ps5]) or a PS4 (#180): the button under the consoles on the start screen asks which
+     * ([com.limelight.shell.ps.PsModelLayer]). [row] opens them on that row: back from internet play's sign-in, to its switch.
      */
-    data class PsSettings(val ps5: Boolean, val startTab: String? = null, val startRow: String? = null) : Screen {
+    data class PsSettings(val ps5: Boolean, val row: String? = null) : Screen {
         override val back: Screen get() = Start
     }
 
-    /** The settings search on a console's PlayStation settings, opened from [fromTab]'s [fromRow]: B returns there. */
-    data class PsSettingsSearch(val ps5: Boolean, val fromTab: String? = null, val fromRow: String? = null) : Screen {
-        override val back: Screen get() = PsSettings(ps5, fromTab, fromRow)
+    /** The settings search on a console's PlayStation settings: B returns there. */
+    data class PsSettingsSearch(val ps5: Boolean) : Screen {
+        override val back: Screen get() = PsSettings(ps5)
     }
 
     /** A page of the XBOX side: the sign-in, the account's consoles, a start that failed. */
@@ -108,14 +108,14 @@ sealed interface Screen {
         override val back: Screen get() = Start
     }
 
-    /** The XBOX stream settings and the account; [startTab] (an XboxSettingsTab name) and [startRow] open them on a tab and row. */
-    data class XboxSettings(val startTab: String? = null, val startRow: String? = null) : Screen {
+    /** The XBOX settings with the account; [row] opens them on that row. */
+    data class XboxSettings(val row: String? = null) : Screen {
         override val back: Screen get() = Start
     }
 
-    /** The settings search on the XBOX settings, opened from [fromTab]'s [fromRow]: B returns there. */
-    data class XboxSettingsSearch(val fromTab: String? = null, val fromRow: String? = null) : Screen {
-        override val back: Screen get() = XboxSettings(fromTab, fromRow)
+    /** The settings search on the XBOX settings: B returns there. */
+    data object XboxSettingsSearch : Screen {
+        override val back: Screen get() = XboxSettings()
     }
 
     /** One-time local SteamGridDB key entry (Settings → Covers). */
@@ -126,20 +126,14 @@ sealed interface Screen {
     /** An uploaded log or its GitHub draft as a QR code for the phone (an Android TV, docs/DIAGNOSTICS.md); B returns to where the report started. */
     data class ReportCode(val code: com.limelight.diag.ReportCode, override val back: Screen) : Screen
 
-    /** Debug info: the device, a vibration test and the connected controllers (Settings → About). */
-    data object DebugInfo : Screen {
-        override val back: Screen get() = Settings
-    }
+    /** Debug info: the device, a vibration test and the connected controllers (Settings → About); [back]: the settings it was opened from. */
+    data class DebugInfo(override val back: Screen = Settings) : Screen
 
     /** What DELOS found on this device (Settings → About → Device details), the device benchmark's second slide as a page. */
-    data object DeviceDetails : Screen {
-        override val back: Screen get() = Settings
-    }
+    data class DeviceDetails(override val back: Screen = Settings) : Screen
 
     /** The touch controls without a stream, to try them (Debug info). */
-    data object OscPreview : Screen {
-        override val back: Screen get() = DebugInfo
-    }
+    data class OscPreview(override val back: Screen) : Screen
 
     /** Selected stream/display overrides for one game, within the current user profile. */
     data class GameSettings(val pc: Pc, val app: App) : Screen {
@@ -155,6 +149,15 @@ sealed interface Screen {
     data class Pin(val pcUuid: String, val pcName: String, val otp: Otp?, override val back: Screen) : Screen
 }
 
+/** The platform whose settings this screen shows, their search included; null: another screen. */
+val Screen.settingsSide: PlatformSide?
+    get() = when (this) {
+        Screen.Settings, Screen.SettingsSearch -> PlatformSide.PC
+        is Screen.PsSettings, is Screen.PsSettingsSearch -> PlatformSide.PLAYSTATION
+        is Screen.XboxSettings, Screen.XboxSettingsSearch -> PlatformSide.XBOX
+        else -> null
+    }
+
 /** A one-time PIN and passphrase created in the Vibepollo web UI. */
 data class Otp(val pin: String, val passphrase: String)
 
@@ -164,7 +167,7 @@ data class Otp(val pin: String, val passphrase: String)
  * back (shown without a controller) or a desktop window has its buttons; else only the brand.
  */
 fun Screen.barReach(windowControls: Boolean): com.limelight.shell.ui.BarReach = when {
-    main || this == Screen.Start || this == Screen.XboxCloud || this is Screen.PsSettings || this is Screen.PsSettingsSearch || this is Screen.XboxSettings || this is Screen.XboxSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
+    main || this == Screen.Start || this == Screen.XboxCloud || settingsSide.let { it != null && it != PlatformSide.PC } -> com.limelight.shell.ui.BarReach.PILLS
     back != null || windowControls -> com.limelight.shell.ui.BarReach.BACK
     else -> com.limelight.shell.ui.BarReach.BRAND
 }
@@ -368,12 +371,12 @@ class FocusTracker {
     internal fun anchor(): LayoutCoordinates? = if (held != null) heldCoordinates else coordinates
 
     /**
-     * The focus goes back to the tracked element (the game that was started, after its launch or stream); when that element cannot
+     * The focus goes back to [to], the tracked element (the game that was started, after its launch or stream); when that element cannot
      * take it (it left the screen meanwhile), [screen] (the screen's own element, [ShellState.restoreScreenFocus]) takes it.
      * Returns whether an element took it.
      */
-    fun returnFocus(screen: (() -> Boolean)?): Boolean =
-        requester?.let { runCatching { it.requestFocus() }.getOrDefault(false) } == true ||
+    fun returnFocus(to: FocusRequester? = requester, screen: (() -> Boolean)?): Boolean =
+        to?.let { runCatching { it.requestFocus() }.getOrDefault(false) } == true ||
             runCatching { screen?.invoke() == true }.getOrDefault(false)
 
     /** Performs the focused control's semantic click without manufacturing a key event. */
@@ -483,8 +486,23 @@ class ShellState(initial: Screen) {
     var onArtworkFilter: (() -> Unit)? = null
     var onArtworkSearch: (() -> Unit)? = null
     var artworkSheetOpen by mutableStateOf(false)
-    var settingsTab by mutableStateOf(SettingsTab.STREAM)
-    var settingsFocus by mutableStateOf<String?>(null)
+
+    private val settingsAt = PlatformSide.entries.associateWith { com.limelight.shell.settings.SettingsAt(it) }
+
+    /** Where the player stands in the settings of [side]. */
+    internal fun settings(side: PlatformSide): com.limelight.shell.settings.SettingsAt = settingsAt.getValue(side)
+
+    /** The entry of a subpage that has the focus (its key): the hint bar's A opens it. */
+    var pageEntry by mutableStateOf<String?>(null)
+
+    /** The settings row that has the focus and offers more than its values (its key): holding A opens its Options. */
+    internal var heldRow: String? = null
+
+    /** Whether holding A now is the focused settings row's Options. */
+    internal val holdsRow: Boolean get() = heldRow != null && picker == null && layer == null && launch == null
+
+    /** B on an open subpage of a settings screen: back to its tab's entries. */
+    var onPageBack: (() -> Unit)? = null
     var onSettingsSearch: (() -> Unit)? = null
 
     /** The start screen's focused element (a PC's uuid, a console's id or a `StartFocus` key): the hint bar's A says what it does. */
@@ -511,6 +529,9 @@ class ShellState(initial: Screen) {
 
     /** Focus to return to when the current layer closes. */
     private var returnFocus: FocusRequester? = null
+
+    /** The side menu's focused row opens or does something instead of changing a setting: the hint's word for A. */
+    var sideRowOpens by mutableStateOf(false)
 
     /**
      * The popup of a settings row (an options list or a slider's popup, issue #92), open over the screen and over whatever layer is open: a
@@ -548,6 +569,12 @@ class ShellState(initial: Screen) {
         if (to == Screen.Settings) {
             if (screen == Screen.Start) settingsFromStart = true
             else if (screen.main) settingsFromStart = false
+            if (screen == Screen.Start || screen.main) settings(PlatformSide.PC).place.leave()
+        }
+        // A console's settings open on their first tab, unless the player comes back from a screen they opened
+        if (to is Screen.PsSettings || to is Screen.XboxSettings) settings(to.settingsSide!!).let { at ->
+            val row = (to as? Screen.PsSettings)?.row ?: (to as? Screen.XboxSettings)?.row
+            if (row != null) at.open(row) else if (screen == Screen.Start || screen == Screen.XboxCloud || screen.main) at.start()
         }
         if (to == Screen.Start || to == Screen.Home) fromCloud = false else if (screen == Screen.XboxCloud) fromCloud = true
         layer = null
@@ -568,6 +595,10 @@ class ShellState(initial: Screen) {
             // A submenu of the context menu goes back to its parent first
             if (layer is Layer.Context && menuPath.isNotEmpty()) menuPath = MenuPath.back(menuPath)
             else closeLayer()
+            return true
+        }
+        onPageBack?.let {
+            it()
             return true
         }
         val to = when {

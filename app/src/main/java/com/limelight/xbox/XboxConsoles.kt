@@ -37,9 +37,15 @@ internal enum class XboxStatus {
 /** What the service warns about on a console (4.1). */
 internal enum class XboxWarning { WIRELESS, AWAY }
 
-/** A console the player put on the start screen. [id] and [name] are personal: shown, never logged. */
-internal class XboxKept(val id: String, val name: String, val type: String) {
-    override fun equals(other: Any?) = other is XboxKept && id == other.id && name == other.name && type == other.type
+/**
+ * A console the player put on the start screen: Microsoft's name for it ([given]) and the player's [own], which stays in DELOS on this
+ * device. [id] and the names are personal: shown, never logged.
+ */
+internal class XboxKept(val id: String, val given: String, val type: String, val own: String? = null) {
+    /** What it is called wherever DELOS names it. */
+    val name get() = own ?: given
+
+    override fun equals(other: Any?) = other is XboxKept && id == other.id && given == other.given && type == other.type && own == other.own
     override fun hashCode() = id.hashCode()
 
     /** Everything about it that may be logged. */
@@ -62,6 +68,10 @@ internal fun xboxModel(type: String): String = when (type) {
     "XboxOne" -> "XBOX One"
     else -> "XBOX"
 }
+
+/** A console of the account's list under the player's own name where it is one of [kept]. */
+internal fun XboxConsole.named(kept: List<XboxKept>): XboxConsole =
+    kept.firstOrNull { it.id == id }?.own?.let { XboxConsole(id, it, type, power, awayWarning, wirelessWarning) } ?: this
 
 internal val XboxConsole.warnings: Set<XboxWarning>
     get() = buildSet { if (wirelessWarning) add(XboxWarning.WIRELESS); if (awayWarning) add(XboxWarning.AWAY) }
@@ -116,24 +126,30 @@ internal class XboxConsoleStore(private val prefs: SharedPreferences) {
         return { if (flow.value.isEmpty()) save(gone) }
     }
 
-    /** A new list from the service: a console renamed on the console itself has its new name here too. */
-    fun update(listed: List<XboxConsole>) {
-        val next = flow.value.map { old -> listed.firstOrNull { it.id == old.id }?.kept() ?: old }
+    /** Names the console [id] in DELOS; a blank name, or the one it has anyway, goes back to Microsoft's. */
+    fun rename(id: String, name: String) {
+        val next = flow.value.map { c -> if (c.id != id) c else XboxKept(c.id, c.given, c.type, name.trim().takeIf { it.isNotEmpty() && it != c.given }) }
         if (next != flow.value) save(next)
     }
 
-    private fun XboxConsole.kept() = XboxKept(id, name, type)
+    /** A new list from the service: a console renamed on the console itself has its new name here too, under the player's own if there is one. */
+    fun update(listed: List<XboxConsole>) {
+        val next = flow.value.map { old -> listed.firstOrNull { it.id == old.id }?.kept(old.own) ?: old }
+        if (next != flow.value) save(next)
+    }
+
+    private fun XboxConsole.kept(own: String? = null) = XboxKept(id, name, type, own)
 
     private fun save(list: List<XboxKept>) {
         val array = JsonArray()
-        for (c in list) array.add(json("id" to c.id, "name" to c.name, "type" to c.type))
+        for (c in list) array.add(json("id" to c.id, "name" to c.given, "type" to c.type).apply { c.own?.let { addProperty("own", it) } })
         prefs.edit().putString(KEY, array.toString()).apply()
         flow.value = list
     }
 
     private fun load(): List<XboxKept> = runCatching {
         JsonParser.parseString(prefs.getString(KEY, null) ?: return emptyList()).asJsonArray.map { it.asJsonObject }
-            .map { XboxKept(it.text("id")!!, it.text("name")!!, it.text("type")!!) }
+            .map { XboxKept(it.text("id")!!, it.text("name")!!, it.text("type")!!, it.text("own")) }
     }.getOrDefault(emptyList())
 
     private companion object {

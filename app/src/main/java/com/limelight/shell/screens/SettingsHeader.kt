@@ -1,5 +1,8 @@
 package com.limelight.shell.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -24,7 +29,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import com.limelight.R
+import com.limelight.shell.platform.stringResource
+import com.limelight.shell.settings.SettingsPage
+import com.limelight.shell.ui.FadeThrough
 import com.limelight.shell.ui.LocalReducedMotion
+import com.limelight.shell.ui.Motion
+import com.limelight.shell.ui.TvLook
 import com.limelight.shell.ui.rememberScrollAnchor
 import com.limelight.shell.ui.rememberTv
 import com.limelight.shell.ui.stageUnit
@@ -49,6 +60,7 @@ import com.limelight.shell.ui.compactScale
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.targetPx
 import com.limelight.shell.ui.tpx
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /** One tab of a [TabStrip]: its icon (none: the label alone), its label and a count beside it (0: none). */
@@ -150,6 +162,18 @@ internal fun HeaderTitle(text: String) {
 }
 
 /**
+ * A settings screen's title: [entries] ("Settings", or a game's name), or on a subpage its [page]'s name under [over] (the look of one game's
+ * title, [EyebrowTitle]). They change as the content does (Directional fade-through).
+ */
+@Composable
+internal fun SettingsTitle(page: SettingsPage?, over: String, entries: @Composable () -> Unit = { HeaderTitle(stringResource(R.string.settings_screen_title)) }) {
+    val still = LocalReducedMotion.current || TvLook.on
+    FadeThrough(page, travel = { _, to -> if (still) 0 else if (to == null) -1 else 1 }, contentKey = { it?.id }, label = "settingsTitle") { shown ->
+        if (shown == null) entries() else EyebrowTitle(over, stringResource(shown.label), whole = true)
+    }
+}
+
+/**
  * The settings family's header row ([SettingsHeaderLayout]) at [y], [height] high: [title] at the content's left edge (it keeps its whole
  * width, or at most [titleKeeps] stage px where the tabs need the room: a game's name), the [tabs] placed by [TabRowLayout] between it and
  * [button] (exactly centred on the stage while that leaves them inside their room, else flush against the button; scrolling where they are
@@ -194,17 +218,27 @@ internal fun SettingsHeader(
     if (tv) list?.tabs = chosen
     var focusedTab by remember(tabs.size) { mutableIntStateOf(-1) }
     var anchored by remember { mutableStateOf(false) }
+    // A title of another width (a subpage's): the tabs glide to their new place, they never jump
+    var titleWants by remember { mutableFloatStateOf(Float.NaN) }
+    val titleWidth = remember { Animatable(Float.NaN) }
+    LaunchedEffect(titleWants) {
+        if (titleWidth.value.isNaN() || reduced) titleWidth.snapTo(titleWants)
+        else titleWidth.animateTo(titleWants, if (tv) tween(Motion.INFO_OUT, easing = Motion.Ease) else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, .5f))
+    }
     LaunchedEffect(selected, tabs.size, focusedTab) {
         if (selected !in tabs.indices) return@LaunchedEffect
-        // Once the row is laid out (its tab known and its length too); the first time at once, where the screen opens
-        while (starts[selected].isNaN() || scroll.maxValue == Int.MAX_VALUE) withFrameNanos { }
-        val target = if (tv) {
-            val shown = if (focusedTab in tabs.indices) focusedTab else selected
-            TabRowLayout.intoView(anchor.rest, starts[shown], ends[shown], scroll.viewportSize.toFloat(), TabRowLayout.SCROLL_SPARE * unit,
-                (scroll.maxValue + scroll.viewportSize).toFloat())
-        } else starts[selected] - TAB_SCROLL_FADE * unit
-        anchor.anchor(target - scroll.value, reduced || !anchored)
-        anchored = true
+        // Once the row is laid out (its tab known and its length too); the first time at once, where the screen opens. Again when the row or its
+        // room changes its length (a count on a tab, a subpage's title): the selected tab stays whole
+        snapshotFlow { scroll.maxValue to scroll.viewportSize }.collectLatest { (end, room) ->
+            if (end == Int.MAX_VALUE) return@collectLatest
+            while (starts[selected].isNaN()) withFrameNanos { }
+            val target = if (tv) {
+                val shown = if (focusedTab in tabs.indices) focusedTab else selected
+                TabRowLayout.intoView(anchor.rest, starts[shown], ends[shown], room.toFloat(), TabRowLayout.SCROLL_SPARE * unit, (end + room).toFloat())
+            } else starts[selected] - TAB_SCROLL_FADE * unit
+            anchor.anchor(target - scroll.value, reduced || !anchored)
+            anchored = true
+        }
     }
     SubcomposeLayout(modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
         val k = stage.dpPerPx * density
@@ -215,7 +249,9 @@ internal fun SettingsHeader(
         val gapPx = gap * k
         val action = button?.let { subcompose(Slot.BUTTON, it).first().measure(Constraints(maxHeight = rowHeight)) }
         val heading = subcompose(Slot.TITLE, title).first()
-        val titleRoom = if (titleFills) titleKeeps * k else minOf(heading.maxIntrinsicWidth(rowHeight).toFloat(), titleKeeps * k)
+        val whole = if (titleFills) titleKeeps * k else minOf(heading.maxIntrinsicWidth(rowHeight).toFloat(), titleKeeps * k)
+        titleWants = whole
+        val titleRoom = titleWidth.value.let { if (it.isNaN()) whole else it }
         val left = edge + titleRoom + gapPx
         val right = width - edge - (action?.let { it.width + SettingsLayout.SEARCH_GAP * k } ?: 0f)
         val collapse = SettingsHeaderLayout.collapses((right - left) / k, widths)
@@ -239,7 +275,7 @@ internal fun SettingsHeader(
         val row = strip.measure(Constraints(maxWidth = (placement.width.roundToInt().coerceAtMost(width) - badges).coerceAtLeast(0), maxHeight = rowHeight))
         // The title has what the placed row leaves it (its whole width, unless the tabs scroll and it is longer than [titleKeeps]); a row that
         // overhangs its room by up to TabRowLayout.OVERHANG takes that from the gap, never from the title
-        val name = heading.measure(Constraints(maxWidth = maxOf(titleRoom, placement.x + outset - gapPx - edge).roundToInt(), maxHeight = rowHeight))
+        val name = heading.measure(Constraints(maxWidth = maxOf(whole, placement.x + outset - gapPx - edge).roundToInt(), maxHeight = rowHeight))
         layout(width, rowHeight) {
             name.place(edge.roundToInt(), (rowHeight - name.height) / 2)
             val give = if (action != null && buttonBreath != null) {

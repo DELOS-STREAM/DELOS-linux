@@ -7,15 +7,11 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.io.InputStream
-import java.io.OutputStream
 
 /** A file the user picked in the desktop's file dialog. */
 internal class PickedDocument(private val file: File) {
     /** Its content to read; null when it cannot be opened. */
     fun openInput(): InputStream? = runCatching { file.inputStream() }.getOrNull()
-
-    /** A stream that writes its content; null when it cannot be opened. */
-    fun openOutput(): OutputStream? = runCatching { file.outputStream() }.getOrNull()
 }
 
 /**
@@ -26,24 +22,16 @@ internal class PickedDocument(private val file: File) {
 @Composable
 internal fun rememberOpenDocument(onResult: (PickedDocument?) -> Unit): (Array<String>) -> Unit {
     val current by rememberUpdatedState(onResult)
-    return { _ -> current(pick(FileDialog.LOAD, null)) }
-}
-
-/** The desktop's file dialog for a new file, suggesting the given name; [onResult] gets it, or null when the user cancelled. */
-@Composable
-internal fun rememberCreateDocument(@Suppress("UNUSED_PARAMETER") mimeType: String, onResult: (PickedDocument?) -> Unit): (String) -> Unit {
-    val current by rememberUpdatedState(onResult)
-    return { name -> current(pick(FileDialog.SAVE, name)) }
+    return { _ -> current(pick()) }
 }
 
 /**
  * The dialog belongs to DELOS's window ([owner]): the window manager keeps it above DELOS and gives it the focus (gamescope shows
  * only the focused app's windows), and it goes away with the window. Without a parent it could open behind a full-screen DELOS.
  */
-private fun pick(mode: Int, name: String?): PickedDocument? {
-    val dialog = FileDialog(owner(), null, mode)
+private fun pick(): PickedDocument? {
+    val dialog = FileDialog(owner(), null, FileDialog.LOAD)
     dialog.setLocationRelativeTo(dialog.owner)
-    if (name != null) dialog.file = name
     dialog.isVisible = true
     return dialog.files.firstOrNull()?.let(::PickedDocument)
 }

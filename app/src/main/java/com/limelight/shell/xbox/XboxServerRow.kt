@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.R
 import com.limelight.shell.platform.ShellText
-import com.limelight.shell.screens.ConsoleRow
+import com.limelight.shell.screens.SettingsItem
+import com.limelight.shell.screens.settingsItem
+import com.limelight.shell.settings.XBOX_SERVER
 import com.limelight.shell.ui.LiveEntry
 import com.limelight.shell.ui.LocalRowPicker
 import com.limelight.shell.ui.Reading
@@ -18,8 +20,6 @@ import com.limelight.xbox.CloudServers
 import com.limelight.xbox.XboxServers
 import java.util.Locale
 
-/** The row's key. Not a setting of the file: the choice is kept for each account ([com.limelight.xbox.XboxPrefs.server]). */
-internal const val SERVER = "xbox_server"
 
 /** Where the service's server [name] stands, in the app's language [locale]; an unknown one by its own name, made readable. */
 internal fun serverName(text: (Int) -> String, locale: Locale, name: String): String {
@@ -90,7 +90,7 @@ internal fun serverNote(state: CloudServers): Int? = if (state.gone) R.string.xb
 
 /** The row "Server" of the XBOX settings, which opens the list of [servers]. */
 @Composable
-internal fun serverRow(servers: XboxServers): ConsoleRow {
+internal fun serverRow(servers: XboxServers): SettingsItem {
     val res = textResources()
     val state by servers.state.collectAsStateWithLifecycle()
     val picker = LocalRowPicker.current
@@ -99,7 +99,7 @@ internal fun serverRow(servers: XboxServers): ConsoleRow {
     val note = serverNote(state)?.let { res.getString(it, res.server(state.chosen.orEmpty())) }
     // Automatic where the chosen one cannot play: the value is what plays
     val value = state.chosen?.takeIf { note == null }?.let(res::server) ?: res.getString(R.string.xbox_settings_resolution_auto)
-    return ConsoleRow(SERVER, Symbols.CLOUD, label, help, listOfNotNull(note, help).joinToString("\n\n"), RowValue.Text(value, reading(res, state, state.plays)) {
+    return settingsItem(res, XBOX_SERVER, Symbols.CLOUD, label, help, detail = listOfNotNull(note, help).joinToString("\n\n"), value = RowValue.Text(value, reading(res, state, state.plays)) {
         servers.arrange()
         picker?.invoke(RowPopup.Live(label, MOST, state.chosen ?: AUTOMATIC,
             entries = {

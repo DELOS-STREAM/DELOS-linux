@@ -52,7 +52,6 @@
     <string name="settings_fps_custom">Personalizada (%1$s FPS)</string>
     <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">Personalizado</string>
-    <string name="settings_layout_number">Layout %1$d</string>
     <string name="settings_choice_unavailable">%1$s (indisponível)</string>
 
     <string name="settings_error_resolution_format">Use largura x altura, por exemplo 1920x1080</string>

@@ -20,6 +20,7 @@ import com.limelight.shell.xbox.XboxStep
 import com.limelight.shell.xbox.XboxWant
 import com.limelight.shell.xbox.xboxIcon
 import com.limelight.shell.xbox.xboxTime
+import com.limelight.xbox.XboxEntry
 
 /** The console focused on the start screen's XBOX side: its model, its state in words ([online]: it is on) and what can be done with it. */
 internal data class XboxConsolePage(val id: String, val name: String, val icon: String, val model: String, val status: String, val online: Boolean, val actions: List<CompanionAction>) : CompanionPage {
@@ -67,12 +68,13 @@ internal data class XboxStepPage(val title: String, val text: String, val icon: 
 
 /** What the XBOX side of the start screen shows on the companion window for the [focused] element (null: another side is shown): a console, the account or a way to begin. */
 @Composable
-internal fun PublishCompanionXbox(start: XboxStart, focused: String?) {
+internal fun PublishCompanionXbox(start: XboxStart, focused: String?, onRename: (XboxEntry) -> Unit) {
     val shell = LocalShell.current
     val res = textResources()
     val context = com.limelight.shell.platform.LocalContext.current
     val feedback = com.limelight.shell.ui.LocalFeedback.current
     val current by rememberUpdatedState(start)
+    val rename by rememberUpdatedState(onRename)
     val console = start.content.consoles.firstOrNull { it.id == focused }
     val status = console?.let { com.limelight.shell.xbox.consoleStatus(it, start.account).text }
     val page = remember(focused, status, console?.name, start.player, res, shell, context, feedback) {
@@ -80,6 +82,7 @@ internal fun PublishCompanionXbox(start: XboxStart, focused: String?) {
             console != null -> XboxConsolePage(console.id, console.name, xboxIcon(console.console.type), console.model, status.orEmpty(), console.status == com.limelight.xbox.XboxStatus.ON, listOf(
                 CompanionAction(res.getString(R.string.ps_play_now), Symbols.PLAY_ARROW, { XboxHandOver.play(shell, context, feedback, console, current.account) }, primary = true),
                 CompanionAction(res.getString(R.string.companion_screen_settings), Symbols.SETTINGS, { shell.navigate(Screen.XboxSettings()) }),
+                CompanionAction(res.getString(R.string.devices_menu_rename), Symbols.EDIT, { rename(current.content.consoles.firstOrNull { it.id == console.id } ?: console) }),
             ))
             focused == StartFocus.CARD -> XboxCardPage(start.shownPlayer)
             focused == StartFocus.ADD -> XboxStepPage(res.getString(R.string.xbox_add_console), res.getString(R.string.xbox_consoles_missing), Symbols.CONSOLE_XBOX,

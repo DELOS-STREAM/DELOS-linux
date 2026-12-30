@@ -35,8 +35,7 @@
     <string name="tutorial_stream_chord_body">Drücke beim Spielen %1$s gleichzeitig und lasse die Tasten los, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate und mehr. Guide geht an deinen PC.</string>
     <string name="tutorial_stream_chord_try">%1$s gleichzeitig drücken, dann loslassen</string>
     <string name="hint_guide_title">Guide am PC</string>
-    <string name="hint_guide_handheld">Drücke Guide oder halte Zurück eine halbe Sekunde gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
-    <string name="hint_guide_back">Drücke Guide oder kurz Zurück, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Halte Zurück unter Windows für Task View gedrückt.</string>
+    <string name="hint_guide_back">Drücke Guide oder kurz Zurück, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Halte eine der beiden Tasten unter Windows für Task View gedrückt.</string>
     <string name="tutorial_leave_title">Trennen oder beenden</string>
     <string name="tutorial_leave_body">Trennen lässt das Spiel auf deinem PC weiterlaufen, damit du später weiterspielen kannst. App beenden schließt das Spiel auf deinem PC ohne Nachfrage.</string>
     <string name="tutorial_leave_try">Wähle Trennen</string>
@@ -50,7 +49,7 @@
     <string name="tutorial_tap_try">Tippe auf das ausgewählte Spiel</string>
     <string name="tutorial_pull_try">Ziehe das Spiel nach oben</string>
     <string name="tutorial_hold_touch_try">Halte das Spiel gedrückt</string>
-    <string name="tutorial_stream_touch_body">Wische beim Spielen vom unteren Rand nach oben oder nutze die Zurück-Geste deines Smartphones, um das Stream-Menü zu öffnen.</string>
+    <string name="tutorial_stream_touch_body">Wische beim Spielen von der Mitte des unteren Rands nach oben oder nutze die Zurück-Geste deines Smartphones, um das Stream-Menü zu öffnen.</string>
     <string name="tutorial_stream_touch_try">Wische von unten nach oben</string>
     <string name="tutorial_ps_touch_body">Bei einem PlayStation-Stream wird dein Bildschirm zum DualSense-Touchpad: Wische und tippe wie auf dem Controller.</string>
 

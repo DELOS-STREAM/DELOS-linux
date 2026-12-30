@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Controles táctiles</string>
-    <string name="help_checkbox_geranos">Controles táctiles (beta): un stick y botones en la pantalla para jugar sin mando. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Se ocultan mientras hay un mando conectado; el menú del stream permite mostrarlos u ocultarlos.</string>
+    <string name="help_checkbox_geranos">Controles táctiles (beta): un stick y botones en la pantalla para jugar sin mando. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. El menú del stream permite mostrarlos u ocultarlos.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Solo sin mando</string>
+    <string name="help_checkbox_geranos_only_without_controller">Los controles táctiles aparecen mientras no hay ningún mando conectado, ni integrado ni por USB o Bluetooth, y desaparecen en cuanto conectas uno. Desactivado, se quedan también con un mando. El menú del stream puede mostrarlos hasta que se conecte o desconecte un mando.</string>
     <string name="title_list_geranos_layout">Distribución</string>
     <string name="help_list_geranos_layout">Qué botones hay en la pantalla y dónde.</string>
     <string name="geranos_layout_clean">Limpio</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">Un deslizamiento hacia arriba mira abajo y un deslizamiento hacia abajo mira arriba.</string>
     <string name="title_seekbar_geranos_dead_zone">Zona muerta del juego</string>
     <string name="help_seekbar_geranos_dead_zone">Cuánto deja el juego mover un stick antes de reaccionar. Súbela cuando deslizamientos pequeños no giran la cámara, bájala cuando la cámara salta al empezar un deslizamiento.</string>
-    <string name="title_seekbar_geranos_size">Tamaño de los botones</string>
-    <string name="help_seekbar_geranos_size">El tamaño de los controles. Mantienen el mismo tamaño real en cada pantalla; en una muy pequeña se hacen más pequeños para caber.</string>
+    <string name="title_seekbar_geranos_scale">Tamaño de los botones</string>
+    <string name="help_seekbar_geranos_scale">El tamaño de los controles. 100 %% es lo adecuado para esta pantalla: más grandes en una tableta, para que todo quede al alcance. En una pantalla muy pequeña se hacen más pequeños para caber.</string>
     <string name="title_seekbar_geranos_opacity">Opacidad</string>
     <string name="help_seekbar_geranos_opacity">Qué tan visibles son los controles. Un botón presionado siempre se ve claro. El menú del stream tiene la misma barra deslizante.</string>
     <string name="title_checkbox_geranos_toggle">Mantener LT, LB y L3 al tocar</string>

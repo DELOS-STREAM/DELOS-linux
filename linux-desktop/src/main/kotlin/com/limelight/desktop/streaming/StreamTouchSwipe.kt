@@ -17,16 +17,21 @@ internal class StreamTouchSwipe {
 
     /**
      * A finger went down, moved or came up at ([x], [y]) of a [height] pixel high stream; [fingersDown] is how many fingers are down
-     * after it, [density] the window's pixels per dp.
+     * after it, [density] the window's pixels per dp. [beside]: what the touch controls say of the first finger's place; null without them.
      */
-    fun onTouch(kind: Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float): StreamMenuSwipeGesture.Decision =
+    fun onTouch(kind: Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float, beside: Boolean? = null): StreamMenuSwipeGesture.Decision =
         when (kind) {
             // ACTION_DOWN / ACTION_POINTER_DOWN
             Kind.PRESS -> if (fingersDown <= 1) {
-                gesture.down(StreamMenuSwipe.zone(height, 0, (StreamMenuSwipe.MIN_DEAD_EDGE_DP * density).roundToInt()), x, y)
+                gesture.down(beside ?: StreamMenuSwipe.starts(StreamMenuSwipe.zone(height, 0, deadEdge(density).roundToInt()), y), x, y)
             } else gesture.additionalPointer()
             Kind.MOVE -> gesture.move(x, y, height)
             // ACTION_POINTER_UP / ACTION_UP
             Kind.RELEASE -> if (fingersDown > 0) gesture.additionalPointer() else gesture.end()
         }
+
+    companion object {
+        /** The strip above the bottom edge where no swipe begins, window pixels. */
+        fun deadEdge(density: Float): Float = StreamMenuSwipe.MIN_DEAD_EDGE_DP * density
+    }
 }

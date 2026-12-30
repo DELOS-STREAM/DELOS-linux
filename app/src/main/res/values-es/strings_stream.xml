@@ -17,7 +17,6 @@
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">Emulación de ratón activada</string>
     <string name="stream_mouse_emulation_off">Emulación de ratón desactivada</string>
-    <string name="keyboard_custom_keys_error">No se han podido cargar las teclas personalizadas</string>
     <!-- An opened .art shortcut file that is damaged, too large or not readable -->
     <string name="scut_art_unreadable">No se puede leer este archivo de acceso directo</string>
 

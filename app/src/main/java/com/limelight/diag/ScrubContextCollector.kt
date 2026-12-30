@@ -90,7 +90,7 @@ object ScrubContextCollector {
         runCatching {
             val consoles = JSONArray(app.getSharedPreferences("xbox", Context.MODE_PRIVATE).getString("consoles", null) ?: "[]")
             for (i in 0 until consoles.length()) {
-                pcNames += consoles.getJSONObject(i).optString("name")
+                listOf("name", "own").forEach { key -> pcNames += consoles.getJSONObject(i).optString(key) }
                 identifiers += consoles.getJSONObject(i).optString("id")
             }
         }

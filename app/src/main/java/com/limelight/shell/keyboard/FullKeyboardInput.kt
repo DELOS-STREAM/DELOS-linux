@@ -344,32 +344,6 @@ fun isControllerSource(source: Int): Boolean =
         (source and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD ||
         (source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
 
-/** How the user's size settings lay the keyboard out: see [keyboardMetrics]. */
-data class KeyboardPrefs(
-    /** `onscreen_keyboard_autofit` is the setting that turns the automatic fit *off*. */
-    val autoFitDisabled: Boolean = false,
-    /** `seekbar_onscreen_keyboard_height`, dp. */
-    val heightDp: Int = 200,
-    /** `seekbar_onscreen_keyboard_width`, dp; 1000 means the full width. */
-    val widthDp: Int = 1000,
-    val align: KeyboardAlign = KeyboardAlign.CENTER,
-    /** `seekbar_keyboard_axi_opacity`, percent. */
-    val opacityPercent: Int = 90,
-)
-
-enum class KeyboardAlign {
-    LEFT, CENTER, RIGHT;
-
-    companion object {
-        /** The stored `list_onscreen_keyboard_align_mode` value; anything unknown is the center. */
-        fun parse(value: String?): KeyboardAlign = when (value) {
-            "left" -> LEFT
-            "right" -> RIGHT
-            else -> CENTER
-        }
-    }
-}
-
 /**
  * The measures of the keyboard in stage pixels, see [keyboardMetrics] and [KeyboardFit]: the [arrangement] of its rows and, where
  * [KeyboardFit] laid them out with floors, each key's track width with its margins ([tracks], by row); null: the keys share each row
@@ -388,9 +362,6 @@ data class KeyboardMetrics(
     val popupRoom: Float get() = keyHeight * 1.2f
 
     companion object {
-        /** The rows of the custom size, whose bar height the setting gives. */
-        const val ROWS = 6
-
         /** The most rows an arrangement has ([KeyboardArrangement.SEVEN_ROWS]). */
         const val MAX_ROWS = 7
         const val GAP = 6f
@@ -398,7 +369,7 @@ data class KeyboardMetrics(
 
         /** The keys' focus spacing: no lift, the ring ([KeyRing]) inside the key, so [GAP] stays clear (the key's size does not matter). */
         val KEYS = com.limelight.shell.ui.FocusGap(
-            com.limelight.shell.ui.FocusLook(scale = 1f, outset = KeyRing.gap, band = KeyRing.width), size = 0f, gap = GAP,
+            com.limelight.shell.ui.FocusLook(scale = 1f, outset = KeyRing.gap, band = KeyRing.width, drops = KeyRing.drops), size = 0f, gap = GAP,
         )
         const val SIDE = 24f
         const val TOP_PAD = 22f
@@ -409,27 +380,15 @@ data class KeyboardMetrics(
         const val MIN_KEY = 44f
         const val MAX_KEY = 68f
         const val WIDTH_PER_KEY = .0365f
-        const val MIN_CUSTOM_KEY = 24f
-        const val MAX_CUSTOM_KEY = 130f
-        const val FULL_WIDTH_DP = 1000
     }
 }
 
 /**
- * The size of the keys and of the keyboard: by default the keys span the width of the screen less 24 on each side, at most
- * 1840, and are 3.65 % of that tall (44 to 68), so a 21:9 screen centers a keyboard of the same width and a 4:3 one gets
- * smaller keys instead of a taller keyboard. With the automatic fit off the settings apply: the width (1000 dp = the full
- * width) and the height of the whole bar in dp, from which the key height follows. [screenWidth] is in stage pixels,
- * [dpPerPx] the dp one stage pixel is.
+ * The size of the keys and of the keyboard: the keys span the width of the screen less 24 on each side, at most 1840, and are 3.65 % of
+ * that tall (44 to 68), so a 21:9 screen centers a keyboard of the same width and a 4:3 one gets smaller keys instead of a taller
+ * keyboard. [screenWidth] is in stage pixels.
  */
-fun keyboardMetrics(screenWidth: Float, prefs: KeyboardPrefs, dpPerPx: Float): KeyboardMetrics {
+fun keyboardMetrics(screenWidth: Float): KeyboardMetrics {
     val widest = min(screenWidth - 2f * KeyboardMetrics.SIDE, KeyboardMetrics.MAX_BODY_WIDTH).coerceAtLeast(1f)
-    if (!prefs.autoFitDisabled) {
-        val key = (widest * KeyboardMetrics.WIDTH_PER_KEY).coerceIn(KeyboardMetrics.MIN_KEY, KeyboardMetrics.MAX_KEY)
-        return KeyboardMetrics(widest, key)
-    }
-    val width = if (prefs.widthDp >= KeyboardMetrics.FULL_WIDTH_DP) widest else min(prefs.widthDp / dpPerPx, widest)
-    val chrome = KeyboardMetrics.TOP_PAD + (KeyboardMetrics.ROWS - 1) * KeyboardMetrics.GAP + KeyboardMetrics.BOTTOM_PAD
-    val key = ((prefs.heightDp / dpPerPx - chrome) / KeyboardMetrics.ROWS).coerceIn(KeyboardMetrics.MIN_CUSTOM_KEY, KeyboardMetrics.MAX_CUSTOM_KEY)
-    return KeyboardMetrics(width, key)
+    return KeyboardMetrics(widest, (widest * KeyboardMetrics.WIDTH_PER_KEY).coerceIn(KeyboardMetrics.MIN_KEY, KeyboardMetrics.MAX_KEY))
 }

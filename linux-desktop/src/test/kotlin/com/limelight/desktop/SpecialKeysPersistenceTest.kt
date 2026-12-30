@@ -22,7 +22,7 @@ class SpecialKeysPersistenceTest {
             PreferenceManager.getDefaultSharedPreferences(reopen()).edit()
                 .putBoolean("checkbox_enable_clear_default_special_button", true).apply()
             assertTrue(SpecialKeys.combinations(reopen()).isEmpty())
-            reopen().getSharedPreferences(SpecialKeys.PREF_NAME, Context.MODE_PRIVATE).edit()
+            com.limelight.shell.settings.ProfileShortcuts.preferences(reopen()).edit()
                 .putString(SpecialKeys.KEY_NAME, """{"data":[{"name":"Save","keys":["VK_LCONTROL","0x53"]}]}""").apply()
             val cleared = SpecialKeys.combinations(reopen())
             assertEquals(listOf("Save"), cleared.map { it.label })

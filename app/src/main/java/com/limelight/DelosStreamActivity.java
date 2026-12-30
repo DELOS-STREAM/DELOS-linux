@@ -20,7 +20,7 @@ import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
 import com.limelight.binding.input.geranos.GeranosControls;
-import com.limelight.binding.input.keyboard.KeyBoardController;
+import com.limelight.binding.input.geranos.GeranosOnStream;
 import com.limelight.binding.input.keyboard.KeyBoardLayoutController;
 import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.DisplayVrr;
@@ -141,9 +141,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
-    private GeranosControls touchControls;
+    private GeranosOnStream touchControls;
+    private boolean reducedMotion;
 
-    private KeyBoardController keyBoardController;
 
     private KeyBoardLayoutController keyBoardLayoutController;
 
@@ -481,7 +481,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             windowController.lockLandscape();
         } else {
             boolean portraitMode = windowController.chooseOrientation() == Configuration.ORIENTATION_PORTRAIT;
-            shouldInvertDecoderResolution = portraitMode && prefConfig.autoInvertVideoResolution;
+            // A console sends the same picture whichever way the device is held
+            shouldInvertDecoderResolution = portraitMode && prefConfig.autoInvertVideoResolution && !isConsole();
 
             displayWidth = shouldInvertDecoderResolution ? prefConfig.height : prefConfig.width;
             displayHeight = shouldInvertDecoderResolution ? prefConfig.width : prefConfig.height;
@@ -513,7 +514,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         streamContainer.setInputCallbacks(this);
         streamContainer.setCommitTextEnabled(prefConfig.enableCommitText);
         // Reduced motion (Settings → Appearance) makes the letterbox trim jump (#289)
-        boolean reducedMotion = new com.limelight.shell.settings.AppearanceStore(() -> ProfileStore.Companion.currentSettings(this))
+        reducedMotion = new com.limelight.shell.settings.AppearanceStore(() -> ProfileStore.Companion.currentSettings(this))
                 .getAppearance().getValue().getReducedMotion();
         ambientLayer = new com.limelight.ui.AmbientLayer(findViewById(R.id.ambientView), streamContainer.getSurfaceView(), prefConfig.ambient,
                 reducedMotion);
@@ -849,15 +850,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             mouseModeController.initMouseMode();
         }
 
-        // With a gamepad connected the touch controls stay away until the stream menu calls them
-        if (prefConfig.geranos && !controllerHandler.hasController()) {
-            initTouchControls();
-        }
-
-        // On-screen special keys layout
-        if(prefConfig.enableKeyboard){
-            initKeyboardController();
-        }
+        touchControls = new GeranosOnStream(prefConfig, controllerHandler, this::createTouchControls, reducedMotion, this::onTouchControlsMoved);
+        touchControls.start(controllerHandler.awaitsUsbController());
 
         if (!decoderRenderer.isAvcSupported()) {
             // If we can't find an AVC decoder, we can't proceed
@@ -913,27 +907,24 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
 
-    private void initKeyboardController(){
-        keyBoardController = new KeyBoardController(conn,(FrameLayout)rootView, this, PlatformSideKt.streamSide(getIntent()));
-        keyBoardController.refreshLayout();
-        keyBoardController.show();
-    }
-
     public Boolean isKeyboardLayoutVisible() {
         return keyBoardLayoutController != null && keyBoardLayoutController.shown;
     }
 
-    private void initTouchControls(){
-        touchControls = new GeranosControls(controllerHandler, (FrameLayout)rootView, this, prefConfig.geranosSettings, prefConfig.geranosHaptics,
+    private GeranosControls createTouchControls(){
+        GeranosControls controls = new GeranosControls(controllerHandler, (FrameLayout)rootView, this, prefConfig.geranosSettings, prefConfig.geranosHaptics,
                 PlatformSideKt.streamSide(getIntent()), prefConfig.geranosOpacity, conn::sendMouseMove,
                 conn instanceof PsConnection ? ((PsConnection) conn)::touchpadContact : null);
         // The full statistics keep clear of the controls, which make room for the compact ones
         if (statsPanel != null) {
-            touchControls.watch(statsPanel::setControls);
-            statsPanel.setRoomMaker(touchControls::makeRoom);
+            controls.watch(statsPanel::setControls);
+            statsPanel.setRoomMaker(controls::makeRoom);
         }
-        touchControls.refreshLayout();
-        touchControls.show();
+        return controls;
+    }
+
+    private void onTouchControlsMoved() {
+        if (streamMenu != null) streamMenu.touchControlsMoved(inputOnly);
     }
 
     /** Delos: the Full keyboard that is up, on this display or on the external control display; null when there is none. */
@@ -978,28 +969,29 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         return touchControls != null && touchControls.isShown();
     }
 
+    /** Whether a finger that lands beside the touch controls begins the stream menu's swipe ({@link GeranosControls#beginsMenuSwipe}); null without them. */
+    public Boolean touchControlsBeginMenuSwipe(float x, float y, float dead) {
+        return touchControls == null ? null : touchControls.beginsMenuSwipe(x, y, dead);
+    }
+
+    /** Whether a swipe up opens the stream menu (Settings), for the hints that name it. */
+    public boolean isMenuSwipeOn() {
+        return streamMenu == null || streamMenu.getSwipe();
+    }
+
     /**
-     * The stream menu's page of DELOS Geranos: a row's new {@code value}, at once. Its switch puts it over the stream, also with a gamepad
-     * connected, or takes it away; a row of controls that are up lays them out again.
+     * The stream menu's page of DELOS Geranos: a row's new {@code value}, at once ({@link GeranosOnStream#set}). False where the settings stay as
+     * they were.
      */
-    public void setTouchControl(String key, Object value) {
+    public boolean setTouchControl(String key, Object value) {
         if (key.equals(com.limelight.binding.input.geranos.GeranosPrefs.STRENGTH)) {
             prefConfig.vibrateFallbackToDeviceStrength = (Integer) value;
             controllerHandler.refreshDeviceRumble();
-            return;
+            return true;
         }
-        java.util.Map<String, Object> values = new java.util.LinkedHashMap<>(prefConfig.geranosValues);
-        values.put(key, value);
-        prefConfig.setGeranos(values);
-        if (key.equals(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED)) {
-            if (touchControls != null) touchControls.remove();
-            touchControls = null;
-            if (prefConfig.geranos) initTouchControls();
-        } else if (touchControls != null) {
-            touchControls.update(prefConfig.geranosSettings, prefConfig.geranosHaptics, prefConfig.geranosOpacity);
-            if (inputOnly && streamMenu != null) streamMenu.onScreenControlsMoved();
-        }
-        controllerHandler.refreshDeviceRumble();
+        boolean stored = touchControls.set(key, value);
+        onTouchControlsMoved();
+        return stored;
     }
 
     @Override
@@ -1067,10 +1059,6 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 touchControls.refreshLayout();
             }
 
-            if(keyBoardController != null){
-                keyBoardController.refreshLayout();
-            }
-
             if(keyBoardLayoutController != null){
                 keyBoardLayoutController.refreshLayout();
             }
@@ -1078,13 +1066,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         @Override
         public void hideControlsForPip() {
-            if (touchControls != null) {
-                touchControls.hide(true);
-            }
-
-            if (keyBoardController != null && keyBoardController.shown) {
-                keyBoardController.hide(true);
-            }
+            if (touchControls != null) touchControls.pictureInPicture(true);
 
             if (keyBoardLayoutController!=null && keyBoardLayoutController.shown) {
                 keyBoardLayoutController.hide(true);
@@ -1095,13 +1077,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         @Override
         public void restoreControlsAfterPip() {
-            if (touchControls != null && touchControls.isShown()) {
-                touchControls.show();
-            }
-
-            if (keyBoardController != null && keyBoardController.shown) {
-                keyBoardController.show();
-            }
+            if (touchControls != null) touchControls.pictureInPicture(false);
 
             if(keyBoardLayoutController!=null && keyBoardLayoutController.shown){
                 keyBoardLayoutController.show();
@@ -1554,7 +1530,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         // Save zoom/pan before other cleanup
         if (prefConfig != null && pointerHandler != null) {
-            pointerHandler.saveZoomAndPan();
+            pointerHandler.saveZoomAndPan(isConsole() ? consoleSettings() : androidx.preference.PreferenceManager.getDefaultSharedPreferences(this));
         }
 
         if (connectedToUsbDriverService) {
@@ -1592,12 +1568,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (companionHost != null) companionHost.stop();
 
         if (touchControls != null) {
-            touchControls.hide(false);
+            touchControls.end();
         }
-        if (keyBoardController != null) {
-            keyBoardController.hide();
-        }
-
         if(keyBoardLayoutController!=null){
             keyBoardLayoutController.hide();
         }
@@ -2673,6 +2645,13 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     public boolean streamMenuKey(KeyEvent event) {
         return !inputBlocked && streamMenu != null && menuTook(streamMenu.onExternalKey(event));
+    }
+
+    @Override
+    public void takeStreamScreenshot() {
+        // Before the first picture there is none to save, and an input-only stream has none at all
+        if (inputBlocked || inputOnly || isStreamMenuOpen() || !firstPictureShown() || visibleFullKeyboard() != null) return;
+        streamMenu.takeScreenshot();
     }
 
     @Override

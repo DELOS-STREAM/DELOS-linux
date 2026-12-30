@@ -33,9 +33,8 @@ Glyph names are Phosphor 2.1.2 (Regular, with the Fill twin used on focus).
 | Glyph | Where | Why it is one meaning |
 |---|---|---|
 | `arrow-counter-clockwise` | Replay, the video player's back 10 s | turning time back |
-| `drop` (opacity) | Keyboard opacity, OSC opacity, Free stick opacity (Controls); Game background opacity (Appearance) | the same property on different targets |
-| `arrow-u-up-left` (reset) | Reset keyboard layout, Reset all, Reset to profile value, Reset filters, Reset metadata match, toasts | the same action |
-| `file-arrow-down` (import) | Import keyboard layout, Import special buttons | the same action |
+| `drop` (opacity) | Keyboard opacity, DELOS Geranos opacity (Controls); Game background opacity (Appearance) | the same property on different targets |
+| `arrow-u-up-left` (reset) | Reset all, Reset to profile value, Reset filters, Reset metadata match, toasts | the same action |
 | `floppy-disk` (remember) | Remember mouse mode (Controls), Remember zoom/pan (Appearance) | the same behavior |
 | `arrows-down-up` (swap axes) | Invert video resolution (Display), Swap trackpad axes (Controls) | swapping two axes |
 | `cards` | Card and board genre, the facts card's Series | a set of cards: the games that belong together |
@@ -160,6 +159,14 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Keep the sound on the device (PC and PlayStation) | `speaker-low` | `PLAYER_VOLUME_LOW` | device output; distinct from the host-speaker setting |
 | Interface sounds | `music-note` | `MUSIC_NOTE` | the Music genre has the piano keys |
 
+### Settings > Controls: subpages
+
+| Element | Glyph (Phosphor name) | Symbol constant | Note |
+|---|---|---|---|
+| Gamepad | `game-controller` | `SPORTS_ESPORTS` | the tab's own glyph: the page is its core |
+| Rumble, Gyroscope, DELOS Geranos, Mouse and trackpad, Keyboard, Stream menu | as their main row | `VIBRATION`, `MOTION_SENSORS`, `DELOS_GERANOS`, `MOUSE`, `KEYBOARD`, `STREAM_MENU_BUTTONS` | an entry stands for its rows |
+| Advanced | `gear-fine` | `ADVANCED` | as in Debug info |
+
 ### Settings > Controls: gamepad
 
 | Element | Glyph (Phosphor name) | Symbol constant | Note |
@@ -174,15 +181,13 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Flip face buttons | `circles-four` | `GAMEPAD_BUTTONS` |  |
 | Gamepad touchpad as mouse | `hand-pointing` | `TOUCHPAD` |  |
 | Motion sensors | `compass` | `MOTION_SENSORS` | the Adventure genre has the signpost |
-| Motion fallback | `navigation-arrow` | `MOTION_FALLBACK` |  |
-| Force device motion | `device-mobile` | `DEVICE_MOTION` |  |
+| Device gyroscope | `device-mobile` | `DEVICE_MOTION` |  |
 | Gyro smoothing | `bezier-curve` | `SMOOTHING` | bezier curve = smoothing (also the stream menu gyro row and the Debug smoothing row) |
 | Joy-Con fix | `shuffle` | `JOYCON_FIX` | the fix swaps the Joy-Con pair's mapping; `wrench` is the facts card's Engine |
 | Controller battery report | `battery-full` | `BATTERY_FULL` |  |
 | Enable rumble | `vibrate` | `VIBRATION` | the vibrate glyph is rumble; the haptics rows have their own |
 | Rumble feel | `playlist` | `PRESET` | playlist = a chosen preset (same as the Debug current preset) |
-| Emulate rumble with vibration | `device-mobile-speaker` | `DEVICE_VIBRATION` | the phone buzzing (same as Debug "Vibrate once") |
-| Force vibration on device | `hand-fist` | `DEVICE_FORCE` | the fist = forced |
+| Device rumble | `device-mobile-speaker` | `DEVICE_VIBRATION` | the phone buzzing (same as Debug "Vibrate once") |
 | Vibration strength | `faders` | `STRENGTH` | faders = strength (same as the Debug strength row) |
 
 ### Settings > Controls: touch, mouse and trackpad
@@ -195,37 +200,30 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Absolute mouse mode | `gps-fix` | `ABSOLUTE_MOUSE` | GPS fix = absolute position |
 | Multi-touch gestures | `hand-swipe-left` | `TOUCH_GESTURES` |  |
 | Mouse navigation buttons | `arrow-bend-double-up-left` | `MOUSE_NAV_BUTTONS` | back/forward; the horizontal arrows are the Adjust hint and Quit-and-start |
-| Trackpad sensitivity X | `arrows-horizontal` | `AXIS_X` |  |
-| Trackpad sensitivity Y | `arrows-vertical` | `AXIS_Y` |  |
+| Trackpad speed, Screen trackpad speed | `arrows-out-cardinal` | `POINTER_SPEED` | the pointer goes in every direction; the same property of two trackpads |
 | Trackpad drag-drop vibration | `hand-grabbing` | `DRAG_DROP` |  |
 | Trackpad drag-drop threshold | `hourglass` | `HOLD_DURATION` | Turn-based strategy has the calendar |
 | Swap trackpad axes | `arrows-down-up` | `AXIS_SWAP` | repeat: swapping two axes, see Invert video resolution |
 | Touch sensitivity | `fingerprint-simple` | `TOUCH_SENSITIVITY` | fingerprint (same as the stream menu row) |
 | Global touch sensitivity | `globe` | `PUBLIC` |  |
 | Auto touch sensitivity | `arrows-counter-clockwise` | `AUTO_SENSITIVITY` | counter-clockwise arrows = follows the rotation |
-| Touch sensitivity X | `arrows-in-line-horizontal` | `TOUCH_AXIS_X` | each of the three X/Y pairs has its own arrows |
-| Touch sensitivity Y | `arrows-in-line-vertical` | `TOUCH_AXIS_Y` | see above |
-| Touchpad sensitivity X | `arrow-line-right` | `TOUCHPAD_AXIS_X` | see above |
-| Touchpad sensitivity Y | `arrow-line-up` | `TOUCHPAD_AXIS_Y` | see above |
+| Touch sensitivity, its value | `arrows-in-line-horizontal` | `TOUCH_LEVEL` |  |
 
 ### Settings > Controls: keyboard, clipboard, on-screen controls
 
 | Element | Glyph (Phosphor name) | Symbol constant | Note |
 |---|---|---|---|
-| Force QWERTY | `text-t` | `FORCE_QWERTY` | the grid is the keyboard layout scheme row |
+| Force QWERTY | `text-t` | `FORCE_QWERTY` |  |
 | Right Alt as Meta | `command` | `KEYBOARD_COMMAND_KEY` | the row is labeled "Right Alt as Command (Mac)", so the Command glyph is the right one (the same glyph names the stream menu "Send keys" row, a different screen) |
 | Ignore synthetic events | `shield-check` | `SYNTHETIC_INPUT` |  |
 | Commit text | `chat-text` | `TEXT_INPUT` |  |
 | Smart clipboard sync | `clipboard-text` | `CLIPBOARD_SYNC` |  |
 | Clipboard toast | `notification` | `NOTIFICATIONS` |  |
 | Hide clipboard content | `lock-simple` | `CLIPBOARD_PRIVACY` |  |
-| Keyboard opacity | `drop` | `OPACITY` | repeat: same property on three rows |
-| Keyboard autofit | `corners-in` | `FIT_SCREEN` |  |
-| Keyboard height | `arrows-out-line-vertical` | `HEIGHT` |  |
-| Keyboard width | `arrows-out-line-horizontal` | `WIDTH` |  |
-| Keyboard alignment | `align-center-horizontal` | `ALIGNMENT` |  |
+| Keyboard opacity | `drop` | `OPACITY` | repeat: same property on two rows |
 | Sticky modifier keys | `push-pin` | `STICKY_KEYS` |  |
 | DELOS Geranos | local `delos-geranos` (U+F169, "Two cranes, one print") | `DELOS_GERANOS` | two cranes in a fingerprint = touch controls named after the crane dance |
+| Only without a gamepad | `plugs` | `DISCONNECT_APP` | the controller is unplugged |
 | Layout | `dots-nine` | `GERANOS_LAYOUT` | DELOS Geranos |
 | Always visible buttons | `push-pin-simple` | `GERANOS_PINS` | DELOS Geranos |
 | Large button | `record` | `GERANOS_MAIN` | DELOS Geranos |
@@ -236,17 +234,9 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Button size | `arrows-out-simple` | `GERANOS_SIZE` | DELOS Geranos |
 | Tap to hold LT, LB and L3 | `arrow-fat-line-down` | `GERANOS_TOGGLES` | DELOS Geranos |
 | Vibrate on touch | `fingerprint` | `GERANOS_HAPTICS` | DELOS Geranos |
-| Special keys: floating sticks | `arrows-out-cardinal` | `FREE_STICK` |  |
-| Special keys: opacity | `drop` | `OPACITY` | repeat: see Keyboard opacity |
-| Show virtual keys | `keyboard` | `KEYBOARD` | same glyph as the stream menu Keyboard tile: the Delos keyboard |
 | Clear default special buttons | `broom` | `CLEAR_DEFAULTS` | broom; the key is the SteamGridDB API key |
 | Keyboard haptics | `wave-square` | `KEYBOARD_HAPTICS` | |
-| Default layout scheme | `grid-nine` | `KEY_LAYOUT` |  |
-| Square buttons | `selection` | `SQUARE_BUTTONS` | the filled square is the AYN menu-button hint |
-| Reset keyboard layout | `arrow-u-up-left` | `RESET` | |
-| Import keyboard layout | `file-arrow-down` | `IMPORT` | repeat: same action as Import special buttons |
-| Export keyboard layout | `file-arrow-up` | `EXPORT` |  |
-| Import special buttons | `file-arrow-down` | `IMPORT` | repeat: see above |
+| Import special buttons | `file-arrow-down` | `IMPORT` |  |
 | Special key help | `question` | `HELP` |  |
 | Interface haptics | `bell-ringing` | `HAPTICS` | bell ringing = haptic feedback of the interface (also the side menu row) |
 | Stream menu buttons | `squares-four` | `STREAM_MENU_BUTTONS` | a grid of tiles = the stream menu |

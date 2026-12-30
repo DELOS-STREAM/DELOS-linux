@@ -98,7 +98,7 @@ class XboxShellTest : ShellSceneTest() {
     @Test fun theServersOpenAsAListWithTheirLatency() {
         XboxDebug.showDemo(true)
         for (theme in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) {
-            val window = shellAt(Screen.XboxSettings("NETWORK", "xbox_server"), DECK, theme, PlatformSide.XBOX)
+            val window = shellAt(Screen.XboxSettings("xbox_server"), DECK, theme, PlatformSide.XBOX)
             try {
                 window.run(40)
                 keep("xbox-server-row-${theme.name.lowercase()}", window)

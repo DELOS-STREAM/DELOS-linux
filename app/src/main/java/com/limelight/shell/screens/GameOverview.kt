@@ -152,6 +152,7 @@ import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.GameArt
 import com.limelight.shell.ui.HeroArea
 import com.limelight.shell.ui.HeroBitmaps
+import com.limelight.shell.ui.HeroShade
 import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.LocalBackdropHaze
 import com.limelight.shell.ui.LocalDelosColors
@@ -456,6 +457,11 @@ internal fun GameOverview(
         feedback.silenceNextFocus()
         runCatching { playRequester.requestFocus() }
     }
+    DisposableEffect(controller, focus) {
+        val take = { (focus.targets[focus.focused]?.requester ?: playRequester).requestFocus() }
+        controller.takeFocus = take
+        onDispose { if (controller.takeFocus === take) controller.takeFocus = null }
+    }
     // A debug screen preview focuses a section's first part (in page order) once the sections are there
     LaunchedEffect(app.id) {
         val wanted = OverviewPreview.section?.name ?: return@LaunchedEffect
@@ -693,6 +699,7 @@ internal fun GameOverview(
                             Spacer(Modifier.height((stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom + END_ROOM + OverviewScroll.END_PAD).px))
                         }
                     }
+                    focus.wave = com.limelight.shell.ui.rememberFocusWave()
                     Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind {
                         // The carousels scroll under the ring: reading their state redraws it with them
                         track.firstVisibleItemScrollOffset; similarRow.firstVisibleItemScrollOffset
@@ -835,6 +842,8 @@ private fun Header(
             // in it keeps its proportions (one scale, cropped to the frame), and the card as the row drew it ([card]: its own art,
             // a wide card's too, the current frame of its animation) crossfades into it on the way
             val pose = remember { CoverPose() }
+            val wave = com.limelight.shell.ui.rememberFocusWave()
+            androidx.compose.runtime.DisposableEffect(wave) { onDispose { wave?.land() } }
             Box(
                 Modifier
                     .size(fit.cover.px, fit.coverHeight.px)
@@ -862,7 +871,8 @@ private fun Header(
                         onDrawWithContent {
                             drawContent()
                             // The card's focus ring flies with it and fades out on the way (a finger sees the card's ring too)
-                            if (controller.opening || controller.closing) {
+                            if (!controller.opening && !controller.closing) wave?.land()
+                            else {
                                 val p = pose.update(controller, size.width, size.height, pull(), k)
                                 if (p.alpha <= 0f) return@onDrawWithContent
                                 val amount = (1f - controller.flight.value).coerceIn(0f, 1f)
@@ -876,8 +886,13 @@ private fun Header(
                                 drawRoundRect(colors.bg.copy(alpha = amount * p.alpha), Offset(left - g, top - g), Size(right - left + gap, bottom - top + gap),
                                     CornerRadius(corner + g), style = gapStroke)
                                 val o = gap + band / 2f
-                                ring.draw(this, left - o, top - o, right + o, bottom + o, corner + o, colors.accent.copy(alpha = amount * p.alpha),
+                                ring.draw(this, left - o, top - o, right + o, bottom + o, corner + o,
+                                    if (wave != null) Color.Transparent else colors.accent.copy(alpha = amount * p.alpha),
                                     colors.glow.copy(alpha = colors.glow.alpha * amount * p.alpha))
+                                // The card's drops fly along and are handed back where they are then
+                                wave?.fly()
+                                wave?.draw(this, left - o, top - o, right - left + 2f * o, bottom - top + 2f * o, corner + o, look.width, unit,
+                                    look.drops / HomeCompact.FOCUS_SCALE, amount * p.alpha, colors.accent)
                             }
                         }
                     }
@@ -1017,8 +1032,8 @@ private fun HeaderTags(pc: Pc, app: App, candidate: com.limelight.shell.data.Met
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(OverviewGaps.TAG_GAP.px), verticalArrangement = Arrangement.spacedBy(OverviewGaps.TAG_GAP.px)) {
         var index = 0
         fun next() = chip(index++)
-        genres.forEach { Box(next()) { OverviewTag(genreIcon(it.id), genreName(res, it), TagLook.GENRE, hue) } }
-        themes.forEach { Box(next()) { OverviewTag(themeIcon(it.id), themeName(res, it)) } }
+        genres.forEach { Box(next()) { OverviewTag(genreIcon(it.id), genreName(res, it), TagLook.GENRE, hue, onHero = true) } }
+        themes.forEach { Box(next()) { OverviewTag(themeIcon(it.id), themeName(res, it), onHero = true) } }
         when (hdr) {
             NativeHdr.HDR -> Box(next()) { NativeHdrChip() }
             NativeHdr.SDR -> Box(next()) { Chip(Symbols.SDR, "SDR") }
@@ -1340,8 +1355,8 @@ internal fun OverviewButton(
                 scaleX = s
                 scaleY = s
             }
-            // The shared ring's 4 px band sits 2..6 px outside the pill (b.html `inset: -6px`), with the capsule's own radius
-            .overviewTarget(id, requester, HEAD, group = "buttons", locked = true, ring = RingStyle(2f, 999f),
+            // The shared ring's 4 px band sits 3..7 px outside the pill, inside Play's sweep, with the capsule's own radius
+            .overviewTarget(id, requester, HEAD, group = "buttons", locked = true, ring = RingStyle.BUTTON,
                 visualMotion = { scale.value + pulse.amount }),
     ) {
         if (primary) PlayEffect(effectShown, effectShown && effectRunning && foreground && window.isWindowFocused, reduced)
@@ -2170,7 +2185,7 @@ internal fun OverviewBackdrop(enter: () -> Float, settled: () -> Boolean, hero: 
     val area = remember(stage.stageWidth, stage.stageHeight) { HeroArea.of(stage) }
     val bg = colors.bg
     val tv = com.limelight.shell.ui.rememberTv()
-    val shadeBottom = remember(bg) { Brush.verticalGradient(0f to Color.Transparent, .42f to Color.Transparent, 1f to bg) }
+    val shadeBottom = remember(bg) { Brush.verticalGradient(0f to Color.Transparent, HeroShade.BOTTOM to Color.Transparent, 1f to bg) }
     val depth = { BackdropDepth.at(scroll() / k, reduced) }
     Box(
         Modifier
@@ -2230,15 +2245,15 @@ internal fun OverviewBackdrop(enter: () -> Float, settled: () -> Boolean, hero: 
         // The shades under the page's text: the bottom one, and the left one under the header, which only begins below the top bar
         // (the bar, the brand and the PC keep the backdrop as it is: no band and no vignette behind them, owner 2026-11-20)
         // A TV draws both shades from one small bitmap ([smallBaked]): their shaders per pixel cost its GPU most of a frame
-        if (tv) Box(Modifier.fillMaxSize().smallBaked({ depth().shade * .7f }) {
+        if (tv) Box(Modifier.fillMaxSize().smallBaked({ depth().shade * HeroShade.OVERVIEW }) {
             // Drawn at a quarter of the size: the stage offsets scale with it
             drawRect(shadeBottom)
-            LeftShade(size.width, SHADE_TOP * k / 4f, SHADE_SOLID * k / 4f, bg).draw(this)
+            LeftShade(size.width, HeroShade.OVERVIEW_TOP * k / 4f, HeroShade.OVERVIEW_SOLID * k / 4f, bg).draw(this)
         })
         else Box(Modifier.fillMaxSize().drawWithCache {
-            val shade = LeftShade(size.width, SHADE_TOP * k, SHADE_SOLID * k, bg)
+            val shade = LeftShade(size.width, HeroShade.OVERVIEW_TOP * k, HeroShade.OVERVIEW_SOLID * k, bg)
             onDrawBehind {
-                val a = depth().shade * .7f
+                val a = depth().shade * HeroShade.OVERVIEW
                 drawRect(shadeBottom, alpha = a)
                 shade.draw(this, a)
             }
@@ -2246,9 +2261,6 @@ internal fun OverviewBackdrop(enter: () -> Float, settled: () -> Boolean, hero: 
     }
 }
 
-/** The backdrop's left shade starts under the top bar at [SHADE_TOP] and is whole from [SHADE_SOLID] down (stage pixels). */
-private const val SHADE_TOP = 140f
-private const val SHADE_SOLID = 260f
 
 /** How far up the storyline's cut edge fades out while it opens or closes (stage pixels, about two of its lines). */
 private const val STORY_FADE = 72f

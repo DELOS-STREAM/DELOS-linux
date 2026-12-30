@@ -3,6 +3,9 @@ package com.limelight.shell.ui
 import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
+import androidx.annotation.StringRes
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import com.limelight.shell.side.PlatformSide
 import com.limelight.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -83,6 +86,7 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
@@ -223,6 +227,12 @@ fun SettingRow(
     popupReset: (() -> Unit)? = null,
     /** A risky setting: the custom row's tint and ring in [StatusColors.danger], stronger (owner, 2026-12-14). */
     danger: Boolean = false,
+    /** What a game has of its own behind this row (a subpage's entry): the CUSTOM badge with this after it. */
+    custom: String? = null,
+    /** Whose value it is (a subpage's entry: whose values it holds): a badge behind the name. */
+    scopes: List<ValueScope> = emptyList(),
+    /** What the row's popup adds to its values, asked when it opens; with it a switch has a popup too, and holding the row opens it. */
+    more: (() -> RowMore?)? = null,
 ) {
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
@@ -262,9 +272,23 @@ fun SettingRow(
         is RowValue.Text -> value.onClick
         is RowValue.Info -> ({})
     }
+    val res = textResources()
+    val resetAction = popupReset?.let { RowAction(Symbols.RESET, stringResource(R.string.settings_game_reset_menu), it) }
+    // The popup of the row: a tap on a slider ([touch]) opens its value at once, its Options what it offers besides
+    fun popup(touch: Boolean): RowPopup? {
+        val more = if (touch && value is RowValue.Slider) null else more?.invoke()
+        val actions = listOfNotNull(resetAction)
+        return when {
+            value is RowValue.Toggle && more != null -> RowPopup.Options(label, listOf(res.getString(R.string.common_on), res.getString(R.string.common_off)), if (value.on) 0 else 1,
+                { value.onChange(it == 0) }, actions, more)
+            value is RowValue.Slider && more != null -> RowPopup.Options(label, emptyList(), -1, {},
+                listOf(RowAction(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(RowPopup.Value(label, value)) }) + actions, more)
+            else -> rowPopupFor(label, value, actions, more)
+        }
+    }
     // Touch (issue #92): a first tap focuses and shows the help; the focused row's tap changes it, or opens its options list / its slider popup
     val touchTap: (Boolean) -> Boolean = { wasFocused ->
-        val popup = rowPopupFor(label, value, popupReset)
+        val popup = popup(touch = true)
         when (rowTouch(value, wasFocused, enabled, picker != null && popup != null)) {
             RowTouch.ACTIVATE -> true
             RowTouch.PICK, RowTouch.ADJUST -> {
@@ -278,7 +302,7 @@ fun SettingRow(
     }
     // Options (the right menu button): the popup a tap opens, so a controller sees every value at once
     val options: (() -> Unit)? = if (picker == null || !enabled || (value is RowValue.Slider && popupReset != null)) null
-        else rowPopupFor(label, value, popupReset)?.let { popup -> { feedback.play(Cue.MENU_OPEN); picker(popup) } }
+        else if (more == null && rowPopupFor(label, value) == null) null else ({ popup(touch = false)?.let { feedback.play(Cue.MENU_OPEN); picker(it) } })
     // A tap on a part of the value that changes it directly (a choice's arrows, the switch): focus the row too, for its help
     val partTap: (() -> Unit) -> Unit = { change ->
         requester.requestFocus()
@@ -309,6 +333,10 @@ fun SettingRow(
                 }
                 true
             }
+            .then(if (more == null || options == null) Modifier else Modifier.onHold {
+                requester.requestFocus()
+                options()
+            })
             .rowGlideTarget(focused, press, if (danger) StatusColors.danger else null)
             .focusEffects(
                 onClick = { if (enabled) activate() else feedback.play(Cue.ERROR) },
@@ -366,7 +394,8 @@ fun SettingRow(
         // the pill; a switch and an action's chevron stay at the right
         val narrow = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
         val nameStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx)
-        val measurer = if (narrow) rememberTextMeasurer() else null
+        val pill = override != null && !override.touch
+        val measurer = if (narrow || pill) rememberTextMeasurer() else null
         // The list stacks as a whole (RowStack): this row reports whether it has to, and leaves the list with its report
         val stack = if (narrow) LocalRowStack.current else null
         val stackToken = remember { Any() }
@@ -389,13 +418,20 @@ fun SettingRow(
                 (impact ?: lastImpact[0])?.let { ImpactChips(it, focused, Modifier.padding(bottom = 2.px)) }
             }
         }
+        // BETA and the scope's badge stand behind the name; they go a line lower only where the name leaves no room
+        val badges: @Composable () -> Unit = {
+            if (beta) BetaBadge()
+            scopes.forEach { ScopeBadge(it) }
+        }
+        val badged = beta || scopes.isNotEmpty()
         // A switch's or a chevron's row never stacks: its long name wraps beside it on up to two lines (RowValueFit.NAME_LINES), the rest keep
         // one line that scrolls while focused
-        val nameLine: @Composable () -> Unit = if (value is RowValue.Toggle || value is RowValue.Action) {
+        val nameText: @Composable () -> Unit = if (value is RowValue.Toggle || value is RowValue.Action) {
             { BasicText(label, style = nameStyle, maxLines = RowValueFit.NAME_LINES, overflow = TextOverflow.Ellipsis) }
         } else {
             { MarqueeText(label, active = focused, style = nameStyle) }
         }
+        val nameLine: @Composable () -> Unit = if (badged) ({ BadgedName(nameText, badges) }) else nameText
         val subtitleLine: @Composable () -> Unit = {
             if (subtitle != null) BasicText(
                 subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -405,12 +441,12 @@ fun SettingRow(
         }
         val title: @Composable () -> Unit = { nameLine(); subtitleLine() }
         val notes: @Composable () -> Unit = {
-            if (beta) BetaBadge(Modifier.padding(top = 6.px))
-            if (override != null) {
+            val customLine = override?.profileLine ?: custom
+            if (customLine != null) {
                 Row(Modifier.padding(top = 4.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
                     CustomBadge()
                     BasicText(
-                        override.profileLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        customLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                     )
                 }
@@ -428,19 +464,7 @@ fun SettingRow(
                 if (status != null) ToneDot(status)
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box(greyed) {
-                    RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart)
-                    // Controller: the pill takes no room at all, not even its height (a taller box would lift the value off the name's centre
-                    // line): it is drawn over the free space left of the value, centred on the value's line, only while the row is focused, so
-                    // the title column never changes its width (and never re-wraps) when focus arrives
-                    if (override != null && !override.touch) {
-                        val resetGap = 14.px
-                        Box(Modifier.align(Alignment.CenterStart).layout { measurable, constraints ->
-                            val pill = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity))
-                            layout(0, 0) { pill.place(-pill.width - resetGap.roundToPx(), -pill.height / 2) }
-                        }) { RowResetButton(override, focused && enabled) }
-                    }
-                }
+                Box(greyed) { RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart) }
             }
         }
         // Stacked: the value's line across the whole width, a choice or a slider in its selector pill (a status dot and a touch reset before it)
@@ -451,8 +475,12 @@ fun SettingRow(
                 Box(greyed.weight(1f)) { RowValueView(value, focused, choice, calm, natural = true, pill = true, onPart = onPart) }
             }
         }
-        // Stacked, controller: the reset takes no room; it is drawn at the end of the name's line while the row is focused
-        val resetOverlay: @Composable () -> Unit = { if (override != null && !override.touch) RowResetButton(override, focused && enabled) }
+        // Controller: the reset pill, with its word and without it (ResetSlots), drawn over the free space left of the value (stacked: at the end of
+        // the name's line) while the row is focused, so the row never changes when the focus arrives
+        val resetWhole: @Composable () -> Unit = { if (override != null && pill) Box(greyed) { RowResetButton(override, focused && enabled) } }
+        val resetShort: @Composable () -> Unit = { if (override != null && pill) Box(greyed) { RowResetButton(override, focused && enabled, word = false) } }
+        val resetGap = RESET_GAP.px
+        val nameNatural = { measurer?.measure(label, nameStyle, maxLines = 1, softWrap = false)?.size?.width ?: 0 }
         val rowMin = if (compact) targetPx(80) else targetPx(92) + (targetPx(IMPACT_ROW_MIN_HEIGHT) - targetPx(92)) * chipsRoom
         // What the row's least height leaves its content: a name on two lines adds its second line to it (oneLineRow)
         val lineMin = rowMin - RowValueFit.VERTICAL_PADDING.cpx * 2
@@ -474,8 +502,9 @@ fun SettingRow(
             val chipsSlot: @Composable () -> Unit = { Column(greyed) { chips() } }
             val nameSlot: @Composable () -> Unit = { Column(greyed) { nameLine() } }
             val belowSlot: @Composable () -> Unit = { Column(greyed) { subtitleLine(); notes() } }
-            if (measurer == null) Layout(listOf(chipsSlot, nameSlot, valueGroup, belowSlot), Modifier.weight(1f)) { (chipsM, nameM, valueM, belowM), c ->
-                oneLineRow(c.maxWidth, gap.roundToPx(), c.minHeight, lineMin.roundToPx(), chipsM.first(), nameM.first(), valueM.first(), belowM.first())
+            if (!narrow) Layout(listOf(chipsSlot, nameSlot, valueGroup, belowSlot, resetWhole, resetShort), Modifier.weight(1f)) { m, c ->
+                oneLineRow(c.maxWidth, gap.roundToPx(), c.minHeight, lineMin.roundToPx(), m[0].first(), m[1].first(), m[2].first(), m[3].first(),
+                    ResetSlots.of(m[4], m[5], nameNatural(), resetGap.roundToPx()))
             } else {
                 // A narrow list: beside as above while every value row of the list fits its name and its value on one line (RowValueFit.under,
                 // RowStack), else stacked (owner, 2026-12-19; prototype build/stacked-row-proto, variant A): the name's line, the value's selector pill
@@ -487,28 +516,28 @@ fun SettingRow(
                 val stackBottom = RowValueFit.STACK_BOTTOM.cpx
                 val nameInk = RowValueFit.NAME_INK.px
                 val chipsInkPx = RowValueFit.CHIPS_INK.px
-                Layout(listOf(chipsSlot, { Column(greyed) { title() } }, valueGroup, pillLine, { Column(greyed) { notes() } }, resetOverlay, nameSlot, belowSlot),
+                Layout(listOf(chipsSlot, { Column(greyed) { title() } }, valueGroup, pillLine, { Column(greyed) { notes() } }, resetWhole, nameSlot, belowSlot, resetShort),
                     Modifier.weight(1f)) { m, c ->
                     val (chipsM, titleM, valueM, pillM, notesM) = m
                     val width = c.maxWidth
                     val gapPx = gap.roundToPx()
                     val valueNatural = valueM.first().maxIntrinsicWidth(Constraints.Infinity)
-                    val nameNatural = measurer.measure(label, nameStyle, maxLines = 1, softWrap = false).size.width
+                    val natural = nameNatural()
                     val loose = Constraints(maxWidth = width)
-                    val need = RowValueFit.under(width.toFloat(), nameNatural.toFloat(), valueNatural.toFloat(), gapPx.toFloat())
+                    val need = RowValueFit.under(width.toFloat(), natural.toFloat(), valueNatural.toFloat(), gapPx.toFloat())
                     stack?.report(stackToken, need)
                     if (stack?.stacked ?: need) {
-                        val n = titleM.first().measure(loose)
+                        val reset = ResetSlots.of(m[5], m[8], natural, resetGap.roundToPx())?.fit(width, natural)
+                        val n = titleM.first().measure(Constraints(maxWidth = width - (reset?.taken ?: 0)))
                         val p = pillM.first().measure(loose)
                         val ch = chipsM.first().measure(loose)
                         val notes = notesM.first().measure(loose)
-                        val reset = m[5].firstOrNull()?.measure(Constraints())
                         val gapY = stackGap.roundToPx()
-                        val resetTop = reset?.let { (n.height - it.height) / 2 }
+                        val resetTop = reset?.let { (n.height - it.pill.height) / 2 }
                         val inkTop = minOf(nameInk.roundToPx(), resetTop ?: Int.MAX_VALUE)
                         val top = stackBottom.roundToPx() - inkTop
                         // The pill STACK_GAP under the name's line, or under the reset pill where that reaches lower
-                        val lineBottom = maxOf(n.height, if (reset != null && resetTop != null) resetTop + reset.height else 0)
+                        val lineBottom = maxOf(n.height, if (reset != null && resetTop != null) resetTop + reset.pill.height else 0)
                         val pillY = top + lineBottom + gapY
                         val chipsY = pillY + p.height + (gapY * chipsRoom).roundToInt()
                         // The chips as the last line: the room under their bars is part of the inset
@@ -518,9 +547,9 @@ fun SettingRow(
                             p.place(0, pillY)
                             ch.place(0, chipsY)
                             notes.place(0, chipsY + ch.height)
-                            reset?.place(width - reset.width, top + (resetTop ?: 0))
+                            reset?.pill?.place(width - reset.pill.width, top + (resetTop ?: 0))
                         }
-                    } else oneLineRow(width, gapPx, c.minHeight, lineMin.roundToPx(), chipsM.first(), m[6].first(), valueM.first(), m[7].first())
+                    } else oneLineRow(width, gapPx, c.minHeight, lineMin.roundToPx(), chipsM.first(), m[6].first(), valueM.first(), m[7].first(), ResetSlots.of(m[5], m[8], natural, resetGap.roundToPx()))
                 }
             }
         }
@@ -538,9 +567,12 @@ fun SettingRow(
  */
 private fun MeasureScope.oneLineRow(
     width: Int, gap: Int, minHeight: Int, lineMin: Int, chips: Measurable, name: Measurable, value: Measurable, below: Measurable,
+    reset: ResetSlots?,
 ): MeasureResult {
     val v = value.measure(Constraints(maxWidth = width))
-    val textWidth = (width - v.width - gap).coerceAtLeast(0)
+    val free = (width - v.width - gap).coerceAtLeast(0)
+    val pill = reset?.fit(free, maxOf(reset.name, below.maxIntrinsicWidth(Constraints.Infinity)))
+    val textWidth = (free - (pill?.taken ?: 0)).coerceAtLeast(0)
     val text = Constraints(minWidth = textWidth, maxWidth = textWidth)
     val ch = chips.measure(text)
     val n = name.measure(text)
@@ -557,6 +589,32 @@ private fun MeasureScope.oneLineRow(
         n.place(0, at.blockTop + ch.height)
         b.place(0, at.blockTop + ch.height + n.height)
         v.place(width - v.width, at.valueTop)
+        pill?.pill?.let { it.place(free + gap - reset.gap - it.width, at.valueTop + (v.height - it.height) / 2) }
+    }
+}
+
+/** From the reset pill to the value and to the text before it, stage px. */
+private const val RESET_GAP = 14f
+
+/**
+ * A custom row's reset pill with its word ([whole]) and without it ([short]), [gap] from what is beside it, in a row
+ * whose name is [name] wide on one line. It takes no height. Where the
+ * text leaves the room, it has its word and the text keeps its width; where the word would lie over the text, it is the icon and the button's
+ * glyph alone and the text gives it that room, focused or not, so nothing moves when the focus arrives.
+ */
+private class ResetSlots(val whole: Measurable, val short: Measurable, val name: Int, val gap: Int) {
+    /** The [pill] to place, and what the text gives up for it. */
+    class Fit(val pill: Placeable, val taken: Int)
+
+    fun fit(room: Int, text: Int): Fit {
+        val whole = whole.measure(Constraints())
+        val short = short.measure(Constraints())
+        return if (RowValueFit.wholeReset(room, text, gap, whole.width)) Fit(whole, 0) else Fit(short, short.width + gap)
+    }
+
+    companion object {
+        fun of(whole: List<Measurable>, short: List<Measurable>, name: Int, gap: Int): ResetSlots? =
+            whole.firstOrNull()?.let { ResetSlots(it, short.first(), name, gap) }
     }
 }
 
@@ -569,6 +627,80 @@ internal fun Modifier.desaturated(): Modifier = drawWithContent {
         canvas.saveLayer(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size), paint)
         drawContent()
         canvas.restore()
+    }
+}
+
+/**
+ * [name] with its [badges] behind it, centred on its line; those that do not fit there go under it, on its left edge. The name's lines are the
+ * whole's ([FirstBaseline], [LastBaseline]).
+ */
+@Composable
+private fun BadgedName(name: @Composable () -> Unit, badges: @Composable () -> Unit) {
+    val gapDp = BADGE_GAP.px
+    val underDp = BADGE_UNDER.px
+    Layout(listOf(name, badges)) { (names, marks), c ->
+        val gap = gapDp.roundToPx()
+        val under = underDp.roundToPx()
+        val m = marks.map { it.measure(Constraints()) }
+        val whole = names.first().maxIntrinsicWidth(Constraints.Infinity)
+        // As many badges as the name leaves room for on its line; a name of two lines keeps them all under it
+        var beside = 0
+        var used = whole
+        while (beside < m.size && used + gap + m[beside].width <= c.maxWidth) used += gap + m[beside++].width
+        val n = names.first().measure(Constraints(maxWidth = c.maxWidth))
+        val rest = m.drop(beside)
+        val lineHeight = maxOf(n.height, m.take(beside).maxOfOrNull { it.height } ?: 0)
+        val nameTop = (lineHeight - n.height) / 2
+        val restHeight = rest.maxOfOrNull { it.height } ?: 0
+        val lines = buildMap<AlignmentLine, Int> {
+            for (line in listOf(FirstBaseline, LastBaseline)) n[line].takeIf { it != AlignmentLine.Unspecified }?.let { put(line, it + nameTop) }
+        }
+        layout(if (c.hasBoundedWidth) c.maxWidth else maxOf(used, rest.sumOf { it.width + gap }), lineHeight + if (rest.isEmpty()) 0 else under + restHeight, lines) {
+            n.place(0, nameTop)
+            var x = minOf(whole, n.width) + gap
+            for (badge in m.take(beside)) { badge.place(x, (lineHeight - badge.height) / 2); x += badge.width + gap }
+            x = 0
+            for (badge in rest) { badge.place(x, lineHeight + under); x += badge.width + gap }
+        }
+    }
+}
+
+/** From the name to a badge behind it, and from its line to the badges under it, stage px. */
+private const val BADGE_GAP = 14f
+private const val BADGE_UNDER = 4f
+
+/** Whose value a settings row holds: the player's one for every platform ([global]) or that of [side] alone. */
+@Immutable
+data class ValueScope(val global: Boolean, val side: PlatformSide) {
+    val icon: String get() = if (global) Symbols.PUBLIC else if (side == PlatformSide.PC) Symbols.MONITOR else side.logo
+    @get:StringRes val label: Int get() = if (global) R.string.settings_scope_global else side.label
+}
+
+/** The badge of [scope]: a globe on the accent's tint, or the platform's mark in a thin outline. */
+@Composable
+internal fun ScopeBadge(scope: ValueScope, modifier: Modifier = Modifier) {
+    val colors = LocalDelosColors.current
+    val color = if (scope.global) colors.accentText else colors.text2
+    Row(
+        modifier.height(maxOf(26f, LocalStage.current.textPx(16f) + 7f).px)
+            .then(if (scope.global) Modifier.clip(CircleShape).background(colors.accent.copy(alpha = .18f)) else Modifier.border(1.5.px, colors.text3.copy(alpha = .42f), CircleShape))
+            .padding(start = 8.px, end = 11.px),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.px),
+    ) {
+        Symbol(scope.icon, 21.tpx, color, filled = true)
+        BasicText(stringResource(scope.label), maxLines = 1, softWrap = false, style = TextStyle(color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx))
+    }
+}
+
+/** Touch: a finger that stays on the element runs [hold]; the tap's own handling is not reached after it. */
+@Composable
+private fun Modifier.onHold(hold: () -> Unit): Modifier {
+    val now by rememberUpdatedState(hold)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (awaitLongPressOrCancellation(down.id) != null) now()
+        }
     }
 }
 
@@ -615,7 +747,7 @@ internal fun BetaBadge(modifier: Modifier = Modifier) {
 
 /** The reset of a custom row: fades and pops in (a spring) while the row is focused, always shown for touch; reduced motion only fades. */
 @Composable
-private fun RowResetButton(override: RowOverride, focused: Boolean) {
+private fun RowResetButton(override: RowOverride, focused: Boolean, word: Boolean = true) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val visible = override.touch || focused
@@ -638,7 +770,7 @@ private fun RowResetButton(override: RowOverride, focused: Boolean) {
         if (override.touch) Symbol(Symbols.RESET, 28.tpx, colors.accent3Text)
         else {
             Symbol(Symbols.RESET, 24.tpx, colors.accent3Text)
-            BasicText(stringResource(R.string.row_reset), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx))
+            if (word) BasicText(stringResource(R.string.row_reset), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx))
             resetGlyph?.let { GlyphButton(it, 30) }
         }
     }
@@ -650,10 +782,10 @@ private const val IMPACT_ROW_MIN_HEIGHT = 120
 /** The look of a focused settings row, shared by [SettingRow] and the focus plate of a [SettingRowList]. */
 private const val ROW_CORNER = 24f
 private const val ROW_FOCUS_SCALE = 1.02f
-private val ROW_RING = FocusRing(width = 3f, gap = 0f)
+private val ROW_RING = FocusRing(width = 3f, gap = 0f, drops = Mercury.ROW)
 
 /** A focused row of a [SettingRowList]: it grows by [ROW_FOCUS_SCALE] and the plate draws [ROW_RING] around the grown bounds. */
-val SETTING_ROW_LOOK = FocusLook(ROW_FOCUS_SCALE, outset = ROW_RING.gap, band = ROW_RING.width, ringScales = false)
+val SETTING_ROW_LOOK = FocusLook(ROW_FOCUS_SCALE, outset = ROW_RING.gap, band = ROW_RING.width, ringScales = false, drops = ROW_RING.drops)
 
 /**
  * Between two rows of a [SettingRowList] (settings, their search results, per game, debug info, the side menu): the plate's reach on the

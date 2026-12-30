@@ -7,13 +7,14 @@
     <string name="report_uploading">Bereinigtes Protokoll wird hochgeladen…</string>
     <string name="report_uploaded">Protokoll hochgeladen, der Link steht im Entwurf. Es wird 30 Tage gespeichert.</string>
     <string name="report_upload_failed_saved">Das Protokoll wurde nicht hochgeladen (%1$s). Als %2$s in Downloads gespeichert. Hänge es an das Issue an.</string>
-    <string name="report_upload_failed_not_saved">Das Protokoll wurde nicht hochgeladen (%1$s) und ließ sich auch nicht speichern. Teile es über Einstellungen → Über → Debug-Info.</string>
+    <string name="report_upload_failed_not_saved">Das Protokoll wurde nicht hochgeladen (%1$s) und ließ sich auch nicht speichern. Teile es über Einstellungen → Über → Diagnose.</string>
     <string name="report_reason_offline">keine Verbindung</string>
     <string name="report_reason_timeout">keine Antwort in der Zeit</string>
     <string name="report_reason_busy">der Meldedienst ist ausgelastet, versuche es später</string>
     <string name="report_reason_too_large">das Protokoll ist zu groß</string>
     <string name="report_reason_service">der Meldedienst hat es nicht angenommen</string>
     <string name="debug_report_label">Problem melden</string>
+    <string name="debug_report_save_label">Bericht speichern</string>
     <string name="debug_report_save_description">Speichert dasselbe bereinigte Protokoll in Downloads und öffnet den GitHub-Entwurf, an den du es anhängst. Es wird nichts hochgeladen.</string>
     <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
     <string name="shell_problem_note_upload_tv">„Melden“ sendet ein bereinigtes Protokoll an den DELOS-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt einen QR-Code, der auf deinem Handy einen GitHub-Entwurf öffnet. Vor deiner Wahl wird nichts gesendet.</string>

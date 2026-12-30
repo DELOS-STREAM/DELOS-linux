@@ -84,7 +84,7 @@ fun UpdateOfferCard(
     // The card is centred in the content area (clear of the status bar and the hint bar); a compact stage keeps it 48 px from the sides, as the problem card
     val stage = LocalStage.current
     val compact = stage.compact
-    OfferScrim(state != null)
+    OfferScrim(state != null, haze)
     Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(state != null, enter = popEnter(origin, reducedMotion), exit = popExit(origin, reducedMotion)) {
             val s = shown ?: return@AnimatedVisibility
@@ -103,9 +103,7 @@ fun UpdateOfferCard(
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
             OfferCardLayout(
-                Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else UPDATE_CARD_WIDTH).px).glassHalo(shape, haze)
-                    .clip(shape)
-                    .glass(GlassRole.PANEL, colors.surface, shape, haze).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
+                Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else UPDATE_CARD_WIDTH).px).glassWindow(shape, haze, still = colors.surface).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(first, state != null).focusGroup(),
                 body = {

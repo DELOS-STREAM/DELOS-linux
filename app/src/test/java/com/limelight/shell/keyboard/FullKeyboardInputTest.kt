@@ -450,51 +450,23 @@ class FullKeyboardInputTest {
 
     @Test
     fun theAutomaticFitFillsTheWidthUpToTheCapAndSizesTheKeysFromIt() {
-        val prefs = KeyboardPrefs()
-        val sixteenNine = keyboardMetrics(1920f, prefs, .444f)
+        val sixteenNine = keyboardMetrics(1920f)
         assertEquals(1840f, sixteenNine.bodyWidth, 0f)
         assertEquals(1840f * .0365f, sixteenNine.keyHeight, .001f)
         // 21:9 keeps the width and the keys: it only centers
-        val ultrawide = keyboardMetrics(2520f, prefs, .444f)
+        val ultrawide = keyboardMetrics(2520f)
         assertEquals(1840f, ultrawide.bodyWidth, 0f)
         assertEquals(sixteenNine.keyHeight, ultrawide.keyHeight, 0f)
         // 4:3 is narrower: smaller keys, not a taller keyboard
-        val fourThree = keyboardMetrics(1440f, prefs, .444f)
+        val fourThree = keyboardMetrics(1440f)
         assertEquals(1440f - 48f, fourThree.bodyWidth, 0f)
         assertTrue(fourThree.keyHeight < sixteenNine.keyHeight && fourThree.keyHeight >= KeyboardMetrics.MIN_KEY)
-        assertEquals(KeyboardMetrics.MIN_KEY, keyboardMetrics(400f, prefs, .444f).keyHeight, 0f)
+        assertEquals(KeyboardMetrics.MIN_KEY, keyboardMetrics(400f).keyHeight, 0f)
     }
 
     @Test
     fun theBarIsAboutHalfTheScreenAtSixteenByNine() {
-        val bar = keyboardMetrics(1920f, KeyboardPrefs(), .444f).barHeight
+        val bar = keyboardMetrics(1920f).barHeight
         assertEquals(532f, bar, 1f)
-    }
-
-    @Test
-    fun theSizeSettingsApplyOnlyWithTheAutomaticFitOff() {
-        val ignored = keyboardMetrics(1920f, KeyboardPrefs(autoFitDisabled = false, heightDp = 400, widthDp = 300), .444f)
-        assertEquals(keyboardMetrics(1920f, KeyboardPrefs(), .444f), ignored)
-
-        val custom = keyboardMetrics(1920f, KeyboardPrefs(autoFitDisabled = true, heightDp = 200, widthDp = 500), .444f)
-        assertEquals(500f / .444f, custom.bodyWidth, .01f)
-        // The whole bar is as high as the setting says: 200 dp = 450 stage pixels
-        assertEquals(200f / .444f, custom.barHeight, .5f)
-
-        val tall = keyboardMetrics(1920f, KeyboardPrefs(autoFitDisabled = true, heightDp = 300, widthDp = 500), .444f)
-        assertTrue(tall.keyHeight > custom.keyHeight)
-        val full = keyboardMetrics(1920f, KeyboardPrefs(autoFitDisabled = true, heightDp = 200, widthDp = 1000), .444f)
-        assertEquals(1840f, full.bodyWidth, 0f)
-        // A width wider than the screen never overflows it
-        assertEquals(1840f, keyboardMetrics(1920f, KeyboardPrefs(autoFitDisabled = true, widthDp = 990), .444f).bodyWidth, 0f)
-    }
-
-    @Test
-    fun theAlignModeSettingIsParsedAndUnknownValuesCenter() {
-        assertEquals(KeyboardAlign.LEFT, KeyboardAlign.parse("left"))
-        assertEquals(KeyboardAlign.RIGHT, KeyboardAlign.parse("right"))
-        assertEquals(KeyboardAlign.CENTER, KeyboardAlign.parse("center"))
-        assertEquals(KeyboardAlign.CENTER, KeyboardAlign.parse(null))
-        assertEquals(KeyboardAlign.CENTER, KeyboardAlign.parse("middle"))
     }
 }

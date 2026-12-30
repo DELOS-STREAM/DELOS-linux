@@ -6,16 +6,9 @@
     <string name="scut_game_running">%1$s 已在运行 · 请先在 DELOS 中退出</string>
     <string name="scut_other_game_running">另一个应用已在运行 · 请先在 DELOS 中退出</string>
 
-    <string name="configuration_mode_move_buttons">移动按键模式</string>
-    <string name="configuration_mode_resize_buttons">调整按键大小模式</string>
-    <string name="configuration_mode_disable_enable_buttons">启用/禁用按键模式</string>
-    <string name="configuration_mode_exiting">正在退出配置模式</string>
     <string name="help_loading_title">帮助查看器</string>
     <string name="help_loading_msg">正在加载帮助页面…</string>
 
-    <string name="align_left">左侧</string>
-    <string name="align_center">居中</string>
-    <string name="align_right">右侧</string>
 
     <string name="nettest_title_waiting">正在测试网络连接</string>
     <string name="nettest_text_waiting">DELOS 正在测试你的网络连接，以判断是否有必需的端口被阻止。\n\n这可能需要几秒钟…</string>
@@ -35,8 +28,6 @@
     <string name="conn_metered">警告：当前使用的网络连接为计费网络！</string>
     <string name="conn_starting">正在启动</string>
 
-    <string name="yes">是</string>
-    <string name="no">否</string>
     <string name="help">帮助</string>
     <string name="slow_connection_msg">与 PC 的连接较慢\n请降低码率</string>
     <string name="poor_connection_msg">与 PC 的连接较差</string>
@@ -96,8 +87,13 @@
     <string name="category_gamepad_settings">手柄设置</string>
     <string name="title_checkbox_multi_controller">自动检测手柄</string>
     <string name="summary_checkbox_multi_controller">取消勾选此项将强制始终存在一个手柄</string>
-    <string name="title_checkbox_vibrate_fallback">用设备震动代替</string>
-    <string name="summary_checkbox_vibrate_fallback">当手柄不支持震动时，通过设备震动来模拟</string>
+    <string name="title_trackpad_speed">触控板速度</string>
+    <string name="title_screen_trackpad_speed">屏幕触控板速度</string>
+    <string name="title_touch_sensitivity_level">触摸灵敏度</string>
+    <string name="title_device_vibration">设备震动</string>
+    <string name="title_device_motion">设备陀螺仪</string>
+    <string name="device_vibration_fallback">手柄不支持时</string>
+    <string name="device_motion_fallback">手柄没有时</string>
     <string name="title_seekbar_vibrate_fallback_strength">设备震动强度</string>
     <string name="summary_seekbar_vibrate_fallback_strength">增强或减弱设备的震动强度</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -118,10 +114,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">允许 PC 读取已连接的外接手柄的陀螺仪和加速度计（如果有）。需要 Android 12 或更高版本。如果没有应用使用体感，可将其关闭，以略微节省电量和网络流量。</string>
     <string name="title_checkbox_gamepad_motion_other_pads">其他手柄的陀螺仪</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">也发送非 PlayStation 手柄（例如 XBOX 手柄或 Steam Deck）的陀螺仪。PC 会将该手柄识别为 PlayStation 手柄，游戏会显示 PlayStation 按键。</string>
-    <string name="title_checkbox_gamepad_motion_fallback">设备内置陀螺仪</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">当已连接的手柄没有陀螺仪，或你的 Android 版本无法读取时，使用此设备自带的陀螺仪和加速度计（掌机的内置传感器）。\n注意：此时 PC 可能会将你的手柄识别为 PlayStation 手柄。</string>
-    <string name="title_checkbox_force_device_motion">优先使用内置陀螺仪</string>
-    <string name="summary_checkbox_force_device_motion">即使外接手柄报告其传感器可用，也使用设备自带的传感器。</string>
     <string name="title_seekbar_gyro_smoothing">陀螺仪平滑</string>
     <string name="summary_seekbar_gyro_smoothing">在陀螺仪数据发送到 PC 之前对其进行稳定处理。0 为关闭；数值越高，抖动消除越多，但慢速瞄准会增加少许延迟。快速甩动仍保持灵敏。对下次串流生效；串流菜单（更多）可实时调整。</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -134,8 +126,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">启用此选项可能导致部分有缺陷的设备无法使用右键</string>
 
     <string name="title_checkbox_vibrate_keyboard">按下时震动</string>
-    <string name="dialog_title_reset_osc">重置布局</string>
-    <string name="dialog_text_reset_osc">确定要删除已保存的屏幕按键布局吗？</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">界面设置</string>
@@ -262,10 +252,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">导入键盘布局</string>
-    <string name="title_export_keyboard_layout">导出键盘布局</string>
-    <string name="summary_import_keyboard_layout">这将覆盖当前布局。</string>
-    <string name="summary_export_keyboard_layout">导出当前键盘布局</string>
     <string name="title_manual_enter_bitrate">自定义码率</string>
     <string name="summary_manual_enter_bitrate">手动输入码率。\n可超出滑块的最大范围。</string>
     <string name="dialog_manual_enter_bitrate">输入码率，单位 Mbps，精确到 0.5。</string>
@@ -289,29 +275,11 @@
     <string name="title_auto_orientation">跟随设备方向</string>
     <string name="summary_auto_orientation">串流开始时，串流画面将根据设备的方向显示。</string>
     <string name="title_import_special_button">导入自定义按键</string>
-    <string name="summary_import_special_button">可在返回菜单和特殊按键中使用。\n注意：导入将覆盖当前配置，请提前备份。</string>
-    <string name="title_special_key_layout">特殊按键布局</string>
-    <string name="title_show_virtual_key">在屏幕上显示虚拟按键</string>
-    <string name="summary_show_virtual_key">在触摸屏上显示一层虚拟特殊按键。</string>
-    <string name="title_default_layout_scheme">默认布局方案</string>
-    <string name="summary_default_layout_scheme">每个布局方案初始时都相同（基于 keyboards.json 文件生成），你可以自行删除和调整</string>
+    <string name="summary_import_special_button">可在串流菜单的“发送按键”中使用。\n注意：导入将覆盖当前配置，请提前备份。</string>
     <string name="summary_vibrate_keyboard">点击屏幕按键时，会触发手机马达震动。</string>
-    <string name="title_square_buttons">普通按键使用方形</string>
-    <string name="summary_square_buttons">虚拟按键形状为方形，默认是圆形。</string>
-    <string name="title_reset_keyboard_layout">重置虚拟键盘布局</string>
-    <string name="summary_reset_keyboard_layout">初始化特殊按键布局（重置默认选中的布局方案）</string>
     <string name="title_joyconfix">Joy-Con 修复</string>
     <string name="summary_joyconfix">如果你的 JoyCon 无法使用或按键识别有问题，可以尝试启用此功能。适配 Android 10 及以上版本</string>
     <string name="title_keyboard_opacity">键盘不透明度</string>
-    <string name="title_onscreen_keyboard_autofit">手动设置键盘大小</string>
-    <string name="title_onscreen_keyboard_height">键盘高度</string>
-    <string name="title_onscreen_keyboard_width">键盘宽度</string>
-    <string name="title_onscreen_keyboard_align_mode">键盘位置</string>
-    <string name="summary_onscreen_keyboard_height">调整虚拟完整键盘的高度</string>
-    <string name="summary_onscreen_keyboard_autofit">不自动调整键盘的大小和位置，并允许自定义大小</string>
-    <string name="summary_onscreen_keyboard_width">调整虚拟完整键盘的宽度</string>
-    <string name="summary_onscreen_keyboard_align_mode">虚拟完整键盘如何与视口对齐</string>
-    <string name="title_key_grid_free_stick">浮动摇杆</string>
     <string name="title_fullexdisplay_mode">外接显示器模式</string>
     <string name="summary_fullexdisplay_mode">允许完全沉浸的副屏模式，自动匹配刷新率和分辨率。此模式下手动设置不会生效。可能并非在所有设备或显示器上都能工作。</string>
     <string name="title_top_center_display">画面靠上</string>
@@ -322,24 +290,10 @@
     <string name="summary_global_touch_sensitivity">默认不勾选，仅在屏幕右半部分生效（适合玩原神）；勾选后在整个屏幕范围内生效。</string>
     <string name="title_auto_touch_sensitivity">屏幕边缘自动回中</string>
     <string name="summary_auto_touch_sensitivity">灵敏度通常较高时，滑动很短的距离就会超出边界，导致无法继续移动，此时可以选择此选项。</string>
-    <string name="title_touch_sensitivity_x">触摸灵敏度（水平）</string>
-    <string name="summary_touch_sensitivity_x">多点触控模式下，玩游戏时部分游戏可能无法满足灵敏度调整需求，可以使用此选项修改视角灵敏度。</string>
-    <string name="title_touch_sensitivity_y">触摸灵敏度（垂直）</string>
-    <string name="summary_touch_sensitivity_y">多点触控模式下，玩游戏时部分游戏可能无法满足灵敏度调整需求，可以使用此选项修改视角灵敏度。</string>
     <string name="title_debug_info">调试信息</string>
     <string name="summary_debug_info">测试手柄震动及其他功能。</string>
-    <string name="title_touchpad_sensitivity_x">屏幕触控板速度（水平）</string>
-    <string name="summary_touchpad_sensitivity_x">用于鼠标触控板模式和虚拟特殊按键触控板控制；\n两者共用一个灵敏度值，但灵敏度表现可能不同。\n有人会同时使用两者吗？</string>
-    <string name="title_touchpad_sensitivity_y">屏幕触控板速度（垂直）</string>
-    <string name="summary_touchpad_sensitivity_y">用于鼠标触控板模式和虚拟特殊按键触控板控制；\n两者共用一个灵敏度值，但灵敏度表现可能不同。\n有人会同时使用两者吗？</string>
-    <string name="title_device_rumble">始终使用设备震动</string>
-    <string name="summary_device_rumble">如果你对已连接手柄的震动不满意，可以启用此选项。\n强制使用内置 DELOS USB 驱动时无效</string>
     <string name="title_clear_default_special_button">隐藏内置组合键</string>
     <string name="summary_clear_default_special_button">如果你觉得返回菜单中的内置指令没用，可以将其禁用，改用你导入的指令。</string>
-    <string name="title_trackpad_sensitivity_x">触控板速度（水平）</string>
-    <string name="summary_trackpad_sensitivity_x">触控板的 X 轴灵敏度，负值表示反转方向</string>
-    <string name="title_trackpad_sensitivity_y">触控板速度（垂直）</string>
-    <string name="summary_trackpad_sensitivity_y">触控板的 Y 轴灵敏度，负值表示反转方向</string>
     <string name="title_trackpad_drag_drop_vibration">触控板拖动时震动</string>
     <string name="summary_trackpad_drag_drop_vibration">在三星触控板设备上，为拖放操作启用震动反馈。</string>
     <string name="title_trackpad_drag_drop_threshold">拖动前按住时长</string>
@@ -374,14 +328,13 @@
     <string name="title_checkbox_system_text_keyboard">始终使用系统键盘</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">粘滞修饰键</string>
     <string name="summary_checkbox_system_text_keyboard">即使使用手柄，DELOS 中的文本框也会打开设备自带的键盘。</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">在虚拟完整键盘和自定义屏幕键盘上使用粘滞修饰键。</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">在完整屏幕键盘上使用粘滞修饰键。</string>
     <string name="mouse_mode_multi_touch">多点触控</string>
     <string name="mouse_mode_absolute_touch">鼠标跟随手指</string>
     <string name="mouse_mode_track_pad_natural">触控板（双击拖动）</string>
     <string name="mouse_mode_track_pad_gaming">游戏触控板（长按拖动）</string>
     <string name="mouse_mode_disabled">关闭</string>
     <string name="mouse_mode_absolute_touch_swapped">鼠标跟随手指（按键互换）</string>
-    <string name="keyboard_layout_set_1">方案 1</string>
     <string name="clipboard_sync_unsupported">此服务器不支持剪贴板同步。请安装或将服务器升级到最新版本的 Apollo。</string>
     <string name="send_clipboard_failed">发送剪贴板失败</string>
     <string name="external_display_info">已连接外接显示器：%1$dx%2$d，%3$.1fHz</string>
@@ -390,20 +343,9 @@
     <string name="get_clipboard_failed">获取剪贴板失败</string>
     <string name="send_clipboard_success">剪贴板发送成功</string>
     <string name="get_clipboard_success">剪贴板获取成功</string>
-    <string name="cancel">取消</string>
     <string name="unlocking_or_starting">服务器正在启动或电脑正在解锁，请稍候…</string>
 
 
-    <string name="keyboard_clear_all">全部清除</string>
-    <string name="keyboard_clear_all_restore">恢复</string>
-    <string name="keyboard_add_keys">添加按键</string>
-    <string name="keyboard_select_keys">选择要添加的按键</string>
-    <string name="keyboard_keys_added">已成功添加 %d 个按键</string>
-    <string name="keyboard_duplicates_skipped">已跳过 %d 个重复项</string>
-    <string name="keyboard_configure_movable">现在可以移动设置按钮了。</string>
-    <string name="keyboard_load_error">加载键盘配置出错：%s</string>
-    <string name="keyboard_add">添加</string>
-    <string name="keyboard_key_custom">%s（自定义）</string>
 
     <string name="title_enable_commit_text">滑行和语音输入</string>
     <string name="summary_enable_commit_text">转发软键盘输入的多字符文本（滑行输入、联想词、语音听写）。可能导致依赖逐键输入的游戏出现问题。</string>

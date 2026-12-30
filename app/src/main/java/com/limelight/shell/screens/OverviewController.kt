@@ -64,6 +64,9 @@ internal class OverviewController(private val scope: CoroutineScope) {
     var app by mutableStateOf<App?>(null)
         private set
 
+    /** Gives the shown overview the focus: its part that had it, else Play. Set by the overview. */
+    var takeFocus: (() -> Boolean)? = null
+
     /** The opening is still running. */
     var opening by mutableStateOf(false)
         private set

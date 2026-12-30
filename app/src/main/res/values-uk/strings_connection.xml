@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">Цей сеанс запустив інший пристрій, тому його не можна завершити. Заверши стрім на тому пристрої або на ПК. (Помилка %1$d)</string>
     <string name="conn_launch_failed">ПК не зміг запустити застосунок</string>
+    <string name="conn_input_denied_controller">ПК не дозволяє контролер · зміни дозволи пристрою у вебінтерфейсі сервера</string>
+    <string name="conn_input_denied_touch">ПК не дозволяє дотик · зміни дозволи пристрою у вебінтерфейсі сервера</string>
+    <string name="conn_input_denied_pen">ПК не дозволяє стилус · зміни дозволи пристрою у вебінтерфейсі сервера</string>
+    <string name="conn_input_denied_mouse">ПК не дозволяє мишу · зміни дозволи пристрою у вебінтерфейсі сервера</string>
+    <string name="conn_input_denied_keyboard">ПК не дозволяє клавіатуру · зміни дозволи пристрою у вебінтерфейсі сервера</string>
 </resources>

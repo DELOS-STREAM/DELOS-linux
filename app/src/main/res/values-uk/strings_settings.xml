@@ -52,7 +52,6 @@
     <string name="settings_fps_custom">Власна (%1$s FPS)</string>
     <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">Власна</string>
-    <string name="settings_layout_number">Розкладка %1$d</string>
     <string name="settings_choice_unavailable">%1$s (недоступно)</string>
 
     <string name="settings_error_resolution_format">Вкажи ширина x висота, наприклад 1920x1080</string>

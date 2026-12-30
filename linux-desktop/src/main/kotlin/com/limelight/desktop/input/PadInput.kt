@@ -63,6 +63,8 @@ class PadInput {
                 // The Steam Deck's Steam button is Steam's (its menu and chords such as Steam + X; owner, 2026-12-21: Steam + X opened the
                 // PC's Game Bar): neither the shell nor the PC gets it, L4 is the Deck's Guide (PadMenuButtons.DECK_BACK_BUTTONS)
                 if (event.button == ShellKeyMap.SDL_GUIDE && pads[event.instance]?.steamDeck == true) return emptyList()
+                // Its "..." button opens Steam's quick access menu
+                if (event.button == ShellKeyMap.SDL_MISC1 && pads[event.instance]?.steamDeck == true) return emptyList()
                 val keyCode = ShellKeyMap.fromSdlButton(event.button)
                 if (keyCode == ShellKeys.KEYCODE_UNKNOWN) emptyList()
                 else listOfNotNull(press(id, keyCode, if (isDpad(keyCode)) DPAD_SOURCE else BUTTON_SOURCE, event.down, now))

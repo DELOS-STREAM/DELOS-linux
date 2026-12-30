@@ -41,8 +41,9 @@ internal class StreamMenuSwipeGesture {
     private var startX = 0f
     private var startY = 0f
 
-    fun down(zone: SwipeZone, x: Float, y: Float): Decision {
-        candidate = StreamMenuSwipe.starts(zone, y)
+    /** [starts]: the finger is where the swipe may begin ([StreamMenuSwipe.starts]; beside DELOS Geranos `GeranosLayout.beginsMenuSwipe`). */
+    fun down(starts: Boolean, x: Float, y: Float): Decision {
+        candidate = starts
         captured = false
         startX = x
         startY = y

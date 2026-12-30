@@ -84,8 +84,6 @@ class TranslucentSurfaceTest {
             Allowed("xbox/XboxCloudCovers.kt", "background(Color(0xD9060A06))", "a mark on a cover, many on the screen at once: a dense plate"),
             Allowed("xbox/XboxPages.kt", "Modifier.background(colors.surface).border(1.5.px, colors.line, CircleShape)", "a number's disc inside the step line"),
             Allowed("xbox/XboxPages.kt", "background(ink.copy(alpha = .13f))", "a glyph's disc inside the facts panel"),
-            Allowed("xbox/XboxSideMenu.kt", "background(colors.surface)", "the hours' box inside the side menu's glass"),
-            Allowed("xbox/XboxAccountCircle.kt", "background(colors.text.copy(alpha = .16f))", "the hours bar's track"),
             Allowed("xbox/XboxAccountCircle.kt", "background(colors.fill.copy(alpha = .4f))", "the picture's place, where the account has none"),
             // Over the stream's video (a SurfaceView): nothing can blur it, the documented fallback is the darker tint
             Allowed("StatsOverlay.kt", ".clip(shape).background(colors.bg.copy(alpha = OVER_VIDEO_PLATE))", "Full statistics deliberately leave the stream unblurred"),
@@ -102,8 +100,6 @@ class TranslucentSurfaceTest {
             // C2's scroll thumb, nested in the result's glass card
             Allowed("screens/DeviceBenchmarkScreen.kt", ".background(colors.text3.copy(alpha = .7f))", "a scroll thumb"),
             // Full-screen dims and veils (scrims)
-            Allowed("ui/ButtonCapture.kt", ".background(colors.scrim)", "full-screen scrim under the card"),
-            Allowed("ui/ProblemOfferCard.kt", "Color.Black.copy(alpha = OFFER_SCRIM)", "full-screen dim under the offer cards"),
             Allowed("ui/PortalOverlay.kt", "colors.bg.copy(alpha = .45f)", "full-screen dim of the portal"),
             Allowed("screens/ArtworkScreen.kt", "Color(0x73050A14)", "full-screen scrim under the filter sheet"),
             Allowed("screens/ArtworkScreen.kt", "Color(0x99050A14)), contentAlignment", "loading veil over the whole tile"),
@@ -133,6 +129,7 @@ class TranslucentSurfaceTest {
             Allowed("screens/OverviewDock.kt", "Color(10, 16, 32).copy(alpha = .8f)", "seek time label in the dock's glass"),
             Allowed("screens/OverviewDock.kt", "background(Color.White.copy(alpha = .08f))", "page-dots pill in the dock's glass"),
             Allowed("screens/OverviewDock.kt", "dot.background(Color.White.copy(alpha = .4f))", "page dot in the dock's glass"),
+            Allowed("ui/Rows.kt", "background(colors.accent.copy(alpha = .18f))", "the scope's badge in a row"),
             Allowed("ui/Rows.kt", "background(tint.copy(alpha = .22f))", "reset pill in the focused row's glass"),
             Allowed("ui/ToastHost.kt", "gold.copy(alpha = .16f)", "icon disc on the opaque toast"),
             Allowed("screens/ArtworkScreen.kt", "colors.accent2.copy(alpha = .2f)", "icon disc in the game chip's glass"),

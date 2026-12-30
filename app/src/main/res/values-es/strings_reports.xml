@@ -7,13 +7,14 @@
     <string name="report_uploading">Subiendo el registro limpio…</string>
     <string name="report_uploaded">Registro subido; su enlace está en el borrador. Se guarda 30 días.</string>
     <string name="report_upload_failed_saved">No se subió el registro (%1$s). Guardado en Descargas como %2$s. Adjúntalo a la incidencia.</string>
-    <string name="report_upload_failed_not_saved">No se subió el registro (%1$s) y tampoco se pudo guardar. Compártelo desde Ajustes → Acerca de → Información de depuración.</string>
+    <string name="report_upload_failed_not_saved">No se subió el registro (%1$s) y tampoco se pudo guardar. Compártelo desde Ajustes → Acerca de → Diagnóstico.</string>
     <string name="report_reason_offline">sin conexión</string>
     <string name="report_reason_timeout">sin respuesta a tiempo</string>
     <string name="report_reason_busy">el servicio de informes está saturado, inténtalo más tarde</string>
     <string name="report_reason_too_large">el registro es demasiado grande</string>
     <string name="report_reason_service">el servicio de informes no lo aceptó</string>
     <string name="debug_report_label">Informar de un problema</string>
+    <string name="debug_report_save_label">Guardar el informe</string>
     <string name="debug_report_save_description">Guarda el mismo registro limpio en Descargas y abre el borrador de GitHub para que lo adjuntes. No se sube nada.</string>
     <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
     <string name="shell_problem_note_upload_tv">Informar envía un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra un código QR que abre un borrador de GitHub en tu móvil. No se envía nada hasta que lo elijas.</string>

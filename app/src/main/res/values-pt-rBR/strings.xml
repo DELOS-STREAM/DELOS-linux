@@ -6,16 +6,9 @@
     <string name="scut_game_running">%1$s já está em execução · saia dele pelo app DELOS primeiro</string>
     <string name="scut_other_game_running">Outro app já está em execução · saia dele pelo app DELOS primeiro</string>
 
-    <string name="configuration_mode_move_buttons">Modo de mover botões</string>
-    <string name="configuration_mode_resize_buttons">Modo de redimensionar botões</string>
-    <string name="configuration_mode_disable_enable_buttons">Modo de ativar/desativar botões</string>
-    <string name="configuration_mode_exiting">Saindo do modo de configuração</string>
     <string name="help_loading_title">Visualizador de ajuda</string>
     <string name="help_loading_msg">Carregando página de ajuda…</string>
 
-    <string name="align_left">Esquerda</string>
-    <string name="align_center">Centro</string>
-    <string name="align_right">Direita</string>
 
     <string name="nettest_title_waiting">Testando conexão de rede</string>
     <string name="nettest_text_waiting">O app DELOS está testando sua conexão de rede para saber se alguma porta necessária está bloqueada.\n\nIsso pode levar alguns segundos…</string>
@@ -33,8 +26,6 @@
     <string name="conn_metered">Aviso: sua conexão de rede ativa tem franquia de dados!</string>
     <string name="conn_starting">Iniciando</string>
 
-    <string name="yes">Sim</string>
-    <string name="no">Não</string>
     <string name="help">Ajuda</string>
     <string name="slow_connection_msg">Conexão lenta com o PC\nReduza o bitrate</string>
     <string name="poor_connection_msg">Conexão ruim com o PC</string>
@@ -94,8 +85,13 @@
     <string name="category_gamepad_settings">Configurações do controle</string>
     <string name="title_checkbox_multi_controller">Detecção automática de controles</string>
     <string name="summary_checkbox_multi_controller">Se desmarcada, esta opção força a presença permanente de um controle</string>
-    <string name="title_checkbox_vibrate_fallback">Vibração alternativa no dispositivo</string>
-    <string name="summary_checkbox_vibrate_fallback">Faz seu dispositivo vibrar para emular a vibração se o controle não tiver suporte</string>
+    <string name="title_trackpad_speed">Velocidade do trackpad</string>
+    <string name="title_screen_trackpad_speed">Velocidade do trackpad na tela</string>
+    <string name="title_touch_sensitivity_level">Sensibilidade do toque</string>
+    <string name="title_device_vibration">Vibração do dispositivo</string>
+    <string name="title_device_motion">Giroscópio do dispositivo</string>
+    <string name="device_vibration_fallback">Quando o controle não consegue</string>
+    <string name="device_motion_fallback">Quando o controle não tem</string>
     <string name="title_seekbar_vibrate_fallback_strength">Força da vibração do dispositivo</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifique ou reduza a intensidade da vibração no seu dispositivo</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -116,10 +112,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">Permite que o PC leia o giroscópio e o acelerômetro de um controle externo conectado que os tenha. Requer Android 12 ou mais recente. Desative se nenhum app usar movimento, para economizar um pouco de energia e tráfego de rede.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Giroscópio de outros controles</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">Também envia o giroscópio de um controle que não é PlayStation, como um controle XBOX ou um Steam Deck. O PC passa a ver esse controle como um controle PlayStation e os jogos mostram os botões do PlayStation.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Giroscópio integrado do dispositivo</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Usa o giroscópio e o acelerômetro do próprio dispositivo (os sensores integrados de um portátil) quando o controle conectado não os tem ou sua versão do Android não consegue lê-los.\nObservação: o PC pode passar a ver seu controle como um controle PlayStation.</string>
-    <string name="title_checkbox_force_device_motion">Preferir o giroscópio integrado</string>
-    <string name="summary_checkbox_force_device_motion">Usa os sensores do próprio dispositivo mesmo que o controle externo informe ter sensores funcionando.</string>
     <string name="title_seekbar_gyro_smoothing">Suavização do giroscópio</string>
     <string name="summary_seekbar_gyro_smoothing">Estabiliza o giroscópio antes de enviá-lo ao PC. 0 é desativado; valores maiores removem mais tremor, mas adicionam um pouco de atraso na mira lenta. Movimentos rápidos continuam responsivos. Vale para o próximo stream; o menu do stream (Mais) altera isso ao vivo.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -132,8 +124,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">Ativar esta opção pode quebrar o clique direito em alguns dispositivos com defeito</string>
 
     <string name="title_checkbox_vibrate_keyboard">Vibrar ao pressionar</string>
-    <string name="dialog_title_reset_osc">Redefinir layout</string>
-    <string name="dialog_text_reset_osc">Tem certeza de que quer excluir o layout salvo dos controles na tela?</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Configurações da interface</string>
@@ -258,10 +248,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">Importar layout do teclado</string>
-    <string name="title_export_keyboard_layout">Exportar layout do teclado</string>
-    <string name="summary_import_keyboard_layout">Isso substituirá o layout atual.</string>
-    <string name="summary_export_keyboard_layout">Exporta o layout atual do teclado</string>
     <string name="title_manual_enter_bitrate">Bitrate personalizado</string>
     <string name="summary_manual_enter_bitrate">Digite o bitrate manualmente.\nPode exceder o intervalo máximo da barra deslizante.</string>
     <string name="dialog_manual_enter_bitrate">Digite o bitrate em Mbps. Arredonde para 0,5.</string>
@@ -285,29 +271,11 @@
     <string name="title_auto_orientation">Seguir a orientação do dispositivo</string>
     <string name="summary_auto_orientation">A tela do stream será exibida conforme a orientação do dispositivo quando o stream começar.</string>
     <string name="title_import_special_button">Importar teclas personalizadas</string>
-    <string name="summary_import_special_button">Disponível no menu Voltar e nas teclas especiais.\nObservação: a importação substitui a configuração atual; faça um backup antes.</string>
-    <string name="title_special_key_layout">Layout das teclas especiais</string>
-    <string name="title_show_virtual_key">Exibir teclas virtuais na tela</string>
-    <string name="summary_show_virtual_key">Exibe uma camada de teclas especiais virtuais na tela touch.</string>
-    <string name="title_default_layout_scheme">Perfil de layout padrão</string>
-    <string name="summary_default_layout_scheme">Cada perfil de layout começa igual (gerado a partir do arquivo keyboards.json); você pode excluir e ajustar por conta própria</string>
+    <string name="summary_import_special_button">Disponível em Enviar teclas, no menu do stream.\nObservação: a importação substitui a configuração atual; faça um backup antes.</string>
     <string name="summary_vibrate_keyboard">Ao tocar em um botão da tela, o motor de vibração do celular é acionado.</string>
-    <string name="title_square_buttons">Botões normais quadrados</string>
-    <string name="summary_square_buttons">Os botões virtuais ficam quadrados; por padrão são redondos.</string>
-    <string name="title_reset_keyboard_layout">Redefinir layout do teclado virtual</string>
-    <string name="summary_reset_keyboard_layout">Inicializa o layout das teclas especiais (redefine o esquema de layout padrão selecionado)</string>
     <string name="title_joyconfix">Correção para Joy-Con</string>
     <string name="summary_joyconfix">Se o seu JoyCon não funciona ou tem problemas de reconhecimento de teclas, tente ativar este recurso. Adaptado para Android 10 e mais recente</string>
     <string name="title_keyboard_opacity">Opacidade do teclado</string>
-    <string name="title_onscreen_keyboard_autofit">Tamanho manual do teclado</string>
-    <string name="title_onscreen_keyboard_height">Altura do teclado</string>
-    <string name="title_onscreen_keyboard_width">Largura do teclado</string>
-    <string name="title_onscreen_keyboard_align_mode">Posição do teclado</string>
-    <string name="summary_onscreen_keyboard_height">Ajusta a altura do teclado completo virtual</string>
-    <string name="summary_onscreen_keyboard_autofit">Não ajusta o tamanho e a posição do teclado automaticamente e permite tamanho personalizado</string>
-    <string name="summary_onscreen_keyboard_width">Ajusta a largura do teclado completo virtual</string>
-    <string name="summary_onscreen_keyboard_align_mode">Como o teclado completo virtual se alinha à área de exibição</string>
-    <string name="title_key_grid_free_stick">Analógicos flutuantes</string>
     <string name="title_fullexdisplay_mode">Modo de tela externa</string>
     <string name="summary_fullexdisplay_mode">Permite o modo imersivo completo em segunda tela, com taxa de atualização e resolução ajustadas automaticamente. As configurações manuais não valem neste modo. Pode não funcionar em todos os dispositivos ou telas.</string>
     <string name="title_top_center_display">Alinhar imagem no topo</string>
@@ -318,24 +286,10 @@
     <string name="summary_global_touch_sensitivity">Por padrão desmarcada, valendo só na metade direita da tela (ideal para jogar Genshin Impact); marcada, vale em toda a tela.</string>
     <string name="title_auto_touch_sensitivity">Recentralizar na borda da tela</string>
     <string name="summary_auto_touch_sensitivity">Com sensibilidade normalmente alta, um deslize curto ultrapassa o limite e impede o movimento; marque esta opção nesse caso.</string>
-    <string name="title_touch_sensitivity_x">Sensibilidade do toque, horizontal</string>
-    <string name="summary_touch_sensitivity_x">No modo multitoque, alguns jogos podem não atender à necessidade de ajuste de sensibilidade; use esta opção para modificar a sensibilidade do campo de visão.</string>
-    <string name="title_touch_sensitivity_y">Sensibilidade do toque, vertical</string>
-    <string name="summary_touch_sensitivity_y">No modo multitoque, alguns jogos podem não atender à necessidade de ajuste de sensibilidade; use esta opção para modificar a sensibilidade do campo de visão.</string>
     <string name="title_debug_info">Informações de depuração</string>
     <string name="summary_debug_info">Teste a vibração do controle e outras coisas.</string>
-    <string name="title_touchpad_sensitivity_x">Velocidade do trackpad na tela, horizontal</string>
-    <string name="summary_touchpad_sensitivity_x">Para o modo touchpad do mouse e o controle por touchpad dos botões especiais virtuais;\nAmbos compartilham um valor de sensibilidade, mas o comportamento pode ser diferente.\nAlguém usa os dois juntos?</string>
-    <string name="title_touchpad_sensitivity_y">Velocidade do trackpad na tela, vertical</string>
-    <string name="summary_touchpad_sensitivity_y">Para o modo touchpad do mouse e o controle por touchpad dos botões especiais virtuais;\nAmbos compartilham um valor de sensibilidade, mas o comportamento pode ser diferente.\nAlguém usa os dois juntos?</string>
-    <string name="title_device_rumble">Sempre vibrar no dispositivo</string>
-    <string name="summary_device_rumble">Se você não está satisfeito com a vibração do controle conectado, ative esta opção.\nNão tem efeito se o driver USB integrado do app DELOS for de uso forçado</string>
     <string name="title_clear_default_special_button">Ocultar combinações de teclas integradas</string>
     <string name="summary_clear_default_special_button">Se você acha os comandos integrados do menu Voltar inúteis, pode desativá-los e usar os que você importou.</string>
-    <string name="title_trackpad_sensitivity_x">Velocidade do trackpad, horizontal</string>
-    <string name="summary_trackpad_sensitivity_x">Sensibilidade do trackpad no eixo X; valor negativo inverte a direção</string>
-    <string name="title_trackpad_sensitivity_y">Velocidade do trackpad, vertical</string>
-    <string name="summary_trackpad_sensitivity_y">Sensibilidade do trackpad no eixo Y; valor negativo inverte a direção</string>
     <string name="title_trackpad_drag_drop_vibration">Vibrar ao arrastar no trackpad</string>
     <string name="summary_trackpad_drag_drop_vibration">Ativa o retorno de vibração para ações de arrastar e soltar em dispositivos com trackpad Samsung.</string>
     <string name="title_trackpad_drag_drop_threshold">Tempo segurando antes de arrastar</string>
@@ -370,14 +324,13 @@
     <string name="title_checkbox_system_text_keyboard">Sempre usar o teclado do sistema</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Teclas modificadoras fixas</string>
     <string name="summary_checkbox_system_text_keyboard">Os campos de texto do DELOS abrem o teclado do dispositivo, mesmo com um controle.</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Usa teclas modificadoras fixas no teclado completo virtual e no teclado personalizado na tela.</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Usa teclas modificadoras fixas no teclado completo na tela.</string>
     <string name="mouse_mode_multi_touch">Multitoque</string>
     <string name="mouse_mode_absolute_touch">Mouse segue o dedo</string>
     <string name="mouse_mode_track_pad_natural">Trackpad (toque duplo para arrastar)</string>
     <string name="mouse_mode_track_pad_gaming">Trackpad para jogos (segure para arrastar)</string>
     <string name="mouse_mode_disabled">Desativado</string>
     <string name="mouse_mode_absolute_touch_swapped">Mouse segue o dedo (botões trocados)</string>
-    <string name="keyboard_layout_set_1">Perfil 1</string>
     <string name="clipboard_sync_unsupported">Este servidor não é compatível com a sincronização da área de transferência. Instale ou atualize seu servidor para a versão mais recente do Apollo.</string>
     <string name="send_clipboard_failed">Falha ao enviar a área de transferência</string>
     <string name="external_display_info">Tela externa conectada com: %1$dx%2$d a %3$.1fHz</string>
@@ -386,19 +339,8 @@
     <string name="get_clipboard_failed">Falha ao obter a área de transferência</string>
     <string name="send_clipboard_success">Área de transferência enviada com sucesso</string>
     <string name="get_clipboard_success">Área de transferência obtida com sucesso</string>
-    <string name="cancel">Cancelar</string>
     <string name="unlocking_or_starting">O servidor está iniciando ou o computador está sendo desbloqueado, aguarde…</string>
 
-    <string name="keyboard_clear_all">Limpar tudo</string>
-    <string name="keyboard_clear_all_restore">Restaurar</string>
-    <string name="keyboard_add_keys">Adicionar teclas</string>
-    <string name="keyboard_select_keys">Selecione as teclas a adicionar</string>
-    <string name="keyboard_keys_added">%d teclas adicionadas com sucesso</string>
-    <string name="keyboard_duplicates_skipped">%d duplicatas foram ignoradas</string>
-    <string name="keyboard_configure_movable">Agora você pode mover o botão de configurações.</string>
-    <string name="keyboard_load_error">Erro ao carregar a configuração do teclado: %s</string>
-    <string name="keyboard_add">Adicionar</string>
-    <string name="keyboard_key_custom">%s (personalizada)</string>
 
     <string name="title_enable_commit_text">Digitação por deslize e voz</string>
     <string name="summary_enable_commit_text">Encaminha texto de vários caracteres de teclados virtuais (digitação por gestos, previsões, ditado por voz). Pode quebrar jogos que dependem de entrada tecla a tecla.</string>

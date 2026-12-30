@@ -217,8 +217,9 @@ class ReportPrivacyTest {
     }
 
     @Test fun theNameOfAnXboxIsNeitherWrittenNorSent() {
-        context.getSharedPreferences("xbox", Context.MODE_PRIVATE).edit().putString("consoles", """[{"id":"F4001122334455AA","name":"Attic console","type":"XboxOneS"}]""").commit()
+        context.getSharedPreferences("xbox", Context.MODE_PRIVATE).edit().putString("consoles", """[{"id":"F4001122334455AA","name":"Their console","own":"Attic console","type":"XboxOneS"}]""").commit()
         val found = ScrubContextCollector.collect(context)
+        assertTrue("Microsoft's name too", "Their console" in found.pcNames)
         assertTrue("Attic console" in found.pcNames && "F4001122334455AA" in found.identifiers)
         fun result(side: com.limelight.shell.side.PlatformSide) = com.limelight.shell.StreamResult(com.limelight.shell.StreamResultKind.HOST_CLOSED, "Attic console ended", "", "code", "", "Attic console", -1, "", "x", side)
         assertEquals("Stream ended: HOST_CLOSED (code)", com.limelight.shell.StreamOutcome.endedLine(result(com.limelight.shell.side.PlatformSide.XBOX)))

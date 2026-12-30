@@ -786,7 +786,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamples: B
             add(MenuKey.SHARPNESS)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
-        MenuPage.TOUCH -> GeranosPrefs.rows(host.touchControlValues, host.touchControlsHidden)
+        MenuPage.TOUCH -> host.touchControlRows
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
         MenuPage.RUMBLE, MenuPage.TOUCH_RUMBLE -> RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) }
     }
@@ -1078,7 +1078,7 @@ private fun PageRows(
             val values = host.touchControlValues
             fun set(key: String, value: Any) { host.setTouchControl(key, value); changesTick() }
             val initialRow = entryRow ?: GeranosPrefs.ENABLED
-            GeranosPrefs.rows(values, host.touchControlsHidden).forEach { row ->
+            host.touchControlRows.forEach { row ->
                 key(row) {
                     val spec = specs.getValue(row)
                     val current = values.getValue(row)

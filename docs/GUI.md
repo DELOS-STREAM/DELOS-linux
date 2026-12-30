@@ -136,6 +136,10 @@ chips, keyboard keys and the stream menu tiles.
   **24** stage pixels from a neighbour at rest and from its own label, in every frame of the focus motion. Where a
   label sits closer, it slides away with the focus (same timing as the grow, no overshoot). Lists whose rows share one
   gliding plate and grids of keys are exempt and keep only the 8 px.
+- **The liquid border's drops** (owner, 2026-12-30; docs/DESIGN_SYSTEM.md, "Mercury"): the focus air is measured to the border
+  itself. Its drops run into the air and always leave at least **12** stage pixels to a neighbour, a label or a clip
+  (`FocusLook.tip`). In lists that share a plate and in grids of keys they are lower and touch nothing. No gap grows for them:
+  where the room is short, the drops' share is (`FocusLook.drops`).
 - **Breathing rows** (owner, 2026-12-15; docs/DESIGN_SYSTEM.md, "Breathing row"): rows and stacks of controls do not
   widen their resting gap for the focus air. They rest at their own gap, never under 24, and the gaps beside the
   focused element open while it has the focus: by `ceil(peak reach + 24 − rest)`, the reach taken at the focus

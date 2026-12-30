@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">Konsolen aktualisieren</string>
     <string name="xbox_account">Microsoft-Konto</string>
     <string name="xbox_account_none">Kein Microsoft-Konto angemeldet</string>
-    <string name="xbox_side_left">Cloud, diesen Monat übrig</string>
+    <string name="xbox_side_left">Cloud-Restzeit</string>
     <string name="xbox_sign_out">Abmelden</string>
     <string name="xbox_signed_out">Vom Microsoft-Konto abgemeldet</string>
     <string name="xbox_problem_off_title">Eine ausgeschaltete Konsole lässt sich nicht wecken</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">Die Stunden für diesen Monat sind aufgebraucht</string>
     <string name="xbox_problem_playtime">Die Cloud hat den Stream beendet. Von deiner eigenen Konsole kannst du weiterspielen.</string>
     <string name="xbox_problem_playtime_action">Von der Konsole spielen</string>
-    <string name="xbox_settings_note">Diese Einstellungen gelten für jeden XBOX-Stream. Deine anderen Einstellungen bleiben unverändert.</string>
+    <string name="xbox_settings_note">Diese Einstellungen gelten für jeden XBOX-Stream. Globale sind auf allen Plattformen gleich.</string>
     <string name="xbox_settings_tab_account">Konto</string>
     <string name="xbox_settings_resolution_help">Die Bildgröße, um die DELOS die Konsole bittet. Automatisch überlässt sie der Konsole. 1440p braucht eine XBOX Series X oder Series S, deren Ausgabe auf 1440p oder 4K steht.</string>
     <string name="xbox_settings_resolution_auto">Automatisch</string>

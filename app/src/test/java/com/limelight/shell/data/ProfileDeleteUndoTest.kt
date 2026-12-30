@@ -32,13 +32,13 @@ class ProfileDeleteUndoTest {
 
     private fun ids() = store.profiles.value.all.map { it.id }
     private fun settingsOf(id: String) = context.getSharedPreferences("ui_profile_$id", Context.MODE_PRIVATE)
-    private fun layoutOf(id: String) = context.getSharedPreferences("ui_layout_${id}_OSC_Keyboard", Context.MODE_PRIVATE)
+    private fun shortcutsOf(id: String) = context.getSharedPreferences("ui_layout_${id}_specialPrefs", Context.MODE_PRIVATE)
 
-    /** A profile with a setting, a control layout and a per-game override of its own. */
+    /** A profile with a setting, shortcuts and a per-game override of its own. */
     private fun profileWithData(name: String): Profile {
         val profile = store.create(name, 0)
         settingsOf(profile.id).edit().putString("marker", name).commit()
-        layoutOf(profile.id).edit().putString("marker", name).commit()
+        shortcutsOf(profile.id).edit().putString("marker", name).commit()
         GameSettingsStore(settingsOf(profile.id), "pc-a", 7).preferences.edit().putInt("seekbar_bitrate_kbps", 4321).commit()
         return profile
     }
@@ -66,12 +66,12 @@ class ProfileDeleteUndoTest {
         assertEquals(listOf(a.id, b.id), ids())
         assertEquals(b.id, store.profiles.value.current?.id)
         assertEquals("B", store.settings().getString("marker", null))
-        assertEquals("B", layoutOf(b.id).getString("marker", null))
+        assertEquals("B", shortcutsOf(b.id).getString("marker", null))
         assertTrue(GameSettingsStore(store.settings(), "pc-a", 7).isCustom("seekbar_bitrate_kbps"))
         // The grace timer firing afterwards finds nothing to purge
         scheduled.forEach { it.second() }
         assertEquals("B", settingsOf(b.id).getString("marker", null))
-        assertEquals("B", layoutOf(b.id).getString("marker", null))
+        assertEquals("B", shortcutsOf(b.id).getString("marker", null))
     }
 
     @Test fun nothingIsRestorableOnceTheGracePeriodEnded() {
@@ -83,7 +83,7 @@ class ProfileDeleteUndoTest {
 
         assertFalse(store.undoDelete(b.id))
         assertTrue(settingsOf(b.id).all.isEmpty())
-        assertTrue(layoutOf(b.id).all.isEmpty())
+        assertTrue(shortcutsOf(b.id).all.isEmpty())
         assertEquals(1, ids().size)
     }
 
@@ -97,7 +97,7 @@ class ProfileDeleteUndoTest {
 
         assertEquals(listOf(a.id), restarted.profiles.value.all.map { it.id })
         assertTrue(settingsOf(b.id).all.isEmpty())
-        assertTrue(layoutOf(b.id).all.isEmpty())
+        assertTrue(shortcutsOf(b.id).all.isEmpty())
         assertFalse(restarted.undoDelete(b.id))
     }
 

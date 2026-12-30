@@ -131,8 +131,9 @@ class NativeStreamLinuxTest {
                     com.limelight.binding.input.geranos.GeranosSettings(), com.limelight.shell.side.PlatformSide.PC, 75, null)
                 controls.layOut(1280, 800, 8.4f)
                 controls.show()
+                val here = NativeStream::class.java.getDeclaredField("touchControlsHere\$delegate").apply { isAccessible = true }.get(stream).let { (it as Lazy<*>).value }!!
                 @Suppress("UNCHECKED_CAST")
-                (NativeStream::class.java.getDeclaredField("touchControls\$delegate").apply { isAccessible = true }.get(stream) as
+                (here.javaClass.getDeclaredField("controls\$delegate").apply { isAccessible = true }.get(here) as
                     androidx.compose.runtime.MutableState<com.limelight.binding.input.geranos.GeranosControls?>).value = controls
                 val input = StreamInput(stream) {}
                 for ((away, back) in listOf<Pair<() -> Unit, () -> Unit>>({ input.focusChanged(false) } to { input.focusChanged(true) }, { input.menuChanged(true) } to { input.menuChanged(false) })) {
@@ -144,7 +145,7 @@ class NativeStreamLinuxTest {
                     controls.up(1)
                     back()
                 }
-                controls.remove()
+                controls.hide()
             }
         } finally {
             root.deleteRecursively()

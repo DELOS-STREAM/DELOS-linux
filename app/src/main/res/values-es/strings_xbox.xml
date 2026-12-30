@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">Actualizar consolas</string>
     <string name="xbox_account">Cuenta de Microsoft</string>
     <string name="xbox_account_none">Sin cuenta de Microsoft</string>
-    <string name="xbox_side_left">Nube, queda este mes</string>
+    <string name="xbox_side_left">Queda en la nube</string>
     <string name="xbox_sign_out">Cerrar sesión</string>
     <string name="xbox_signed_out">Sesión de Microsoft cerrada</string>
     <string name="xbox_problem_off_title">Una consola apagada no se puede activar</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">Se acabaron las horas de este mes</string>
     <string name="xbox_problem_playtime">La nube terminó el stream. Puedes seguir jugando desde tu propia consola.</string>
     <string name="xbox_problem_playtime_action">Jugar desde la consola</string>
-    <string name="xbox_settings_note">Estos ajustes se aplican a todos los streams de XBOX. Tus otros ajustes no cambian.</string>
+    <string name="xbox_settings_note">Estos ajustes se aplican a cada stream de XBOX. Los globales son iguales en todas las plataformas.</string>
     <string name="xbox_settings_tab_account">Cuenta</string>
     <string name="xbox_settings_resolution_help">El tamaño de la imagen que DELOS pide a la consola. Automático lo deja en manos de la consola. 1440p necesita una XBOX Series X o Series S con la salida ajustada a 1440p o 4K.</string>
     <string name="xbox_settings_resolution_auto">Automático</string>

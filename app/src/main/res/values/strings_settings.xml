@@ -65,7 +65,6 @@
     <!-- A rumble feel that matches no preset (edited in the Debug lab) -->
     <string name="settings_choice_custom">Custom</string>
     <!-- One of the five special-key layouts; %1$d: 1 to 5 -->
-    <string name="settings_layout_number">Layout %1$d</string>
     <!-- A stored choice the device no longer offers; %1$s: its label -->
     <string name="settings_choice_unavailable">%1$s (unavailable)</string>
 

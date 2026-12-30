@@ -36,8 +36,7 @@
     <string name="tutorial_stream_chord_body">While you play, press %1$s together, then release the buttons to open the stream menu: keyboard, performance overlay, bitrate and more. Guide goes to your PC.</string>
     <string name="tutorial_stream_chord_try">Press %1$s together, then release</string>
     <string name="hint_guide_title">Guide on your PC</string>
-    <string name="hint_guide_handheld">Press Guide, or hold Back for half a second, and your PC gets the Guide button: the Steam overlay or the Game Bar.</string>
-    <string name="hint_guide_back">Press Guide or tap Back, and your PC gets the Guide button: the Steam overlay or the Game Bar. Hold Back for Task View on Windows.</string>
+    <string name="hint_guide_back">Press Guide or tap Back, and your PC gets the Guide button: the Steam overlay or the Game Bar. Hold either for Task View on Windows.</string>
     <string name="tutorial_leave_title">Disconnect or quit</string>
     <string name="tutorial_leave_body">Disconnect leaves the game running on your PC, so you can jump back in later. Quit app closes the game on your PC, without asking.</string>
     <string name="tutorial_leave_try">Choose Disconnect</string>
@@ -51,7 +50,7 @@
     <string name="tutorial_tap_try">Tap the selected game</string>
     <string name="tutorial_pull_try">Pull the game up</string>
     <string name="tutorial_hold_touch_try">Touch and hold the game</string>
-    <string name="tutorial_stream_touch_body">While you play, swipe up from the bottom edge, or use your phone’s Back gesture, to open the stream menu.</string>
+    <string name="tutorial_stream_touch_body">While you play, swipe up from the middle of the bottom edge, or use your phone’s Back gesture, to open the stream menu.</string>
     <string name="tutorial_stream_touch_try">Swipe up from the bottom</string>
     <string name="tutorial_ps_touch_body">On a PlayStation stream your screen is the DualSense touchpad: swipe and tap it as you would on the controller.</string>
 

@@ -66,12 +66,11 @@ public class BackIsGuideTest {
         handler = handler();
     }
 
-    /** A handler for a PC stream instead of a console's; [backGameBar]: "Back as Guide and Task View". */
-    private void pc(boolean backGameBar) throws Exception {
+    /** A handler for a PC stream instead of a console's. */
+    private void pc() throws Exception {
         handler.destroy();
         sent.clear();
         conn = mock(NvConnection.class);
-        prefs.backGameBar = backGameBar;
         handler = handler();
     }
 
@@ -155,8 +154,7 @@ public class BackIsGuideTest {
 
     @Test
     public void onAPcATapIsOneCleanGuideAndAHoldIsTaskView() throws Exception {
-        assertTrue("on unless the player chose otherwise", prefs.backGameBar);
-        pc(true);
+        pc();
         down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 0);
         assertEquals("undecided", List.of(), sent);
         up(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis());
@@ -166,7 +164,7 @@ public class BackIsGuideTest {
 
         sent.clear();
         down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 0);
-        idle(GuideTapHold.WINDOWS_HOLD_MS + 50);
+        idle(GuideTapHold.HOLD_MS + 50);
         up(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis());
         idle(500);
         assertEquals("no Guide with it", List.of(), sent);
@@ -174,26 +172,13 @@ public class BackIsGuideTest {
         verify(gestures, never()).showGameMenu();
     }
 
-    @Test
-    public void withThePreferenceOffATapOpensTheMenuAndAHoldIsGuide() throws Exception {
-        pc(false);
-        down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 0);
-        up(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis());
-        verify(gestures).showGameMenu();
-        down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 0);
-        idle(GuideTapHold.HOLD_MS + 50);
-        assertEquals(List.of(GUIDE), sent);
-        handler.releaseGuide();
-        assertEquals("a lost focus lets go of it", List.of(GUIDE, 0), sent);
-    }
-
     /** Back held while Select + Start open the menu: it must not act once the menu is there. */
     @Test
     public void aBackThatIsNotDecidedYetDoesNothingBehindTheMenu() throws Exception {
-        pc(true);
+        pc();
         down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 0);
         handler.releaseGuide();
-        idle(GuideTapHold.WINDOWS_HOLD_MS + 50);
+        idle(GuideTapHold.HOLD_MS + 50);
         down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 5);
         up(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis());
         idle(500);
@@ -212,7 +197,7 @@ public class BackIsGuideTest {
     /** Android sees nothing of a controller DELOS drives over USB: its Select + Start open the menu on every stream, over the Full keyboard too. */
     @Test
     public void aUsbControllersSelectAndStartReachTheMenuAndNothingStaysPressed() throws Exception {
-        pc(true);
+        pc();
         AbstractController pad = mock(AbstractController.class);
         when(pad.getControllerId()).thenReturn(7);
         when(pad.getType()).thenReturn(MoonBridge.LI_CTYPE_XBOX);
@@ -248,7 +233,7 @@ public class BackIsGuideTest {
     /** The B that closes a first-use hint is the hint's: the game hears neither its press nor its release; the next B is the game's again. */
     @Test
     public void aUsbControllersBForAHintIsNotTheGames() throws Exception {
-        pc(true);
+        pc();
         usbPad();
         final int a = ControllerPacket.A_FLAG, b = ControllerPacket.B_FLAG;
         when(gestures.isStreamHintOpen()).thenReturn(true);
@@ -263,7 +248,7 @@ public class BackIsGuideTest {
     public void aUsbControllersOwnMenuButtonsReachTheMenu() throws Exception {
         StreamMenuSettings.INSTANCE.setButtons(ProfileStore.Companion.currentSettings(ApplicationProvider.getApplicationContext()),
                 Set.of(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_L2));
-        pc(true);
+        pc();
         usbPad();
         List<Integer> keys = new ArrayList<>();
         when(gestures.streamMenuKey(any())).thenAnswer(call -> keys.add(((KeyEvent) call.getArgument(0)).getKeyCode()));

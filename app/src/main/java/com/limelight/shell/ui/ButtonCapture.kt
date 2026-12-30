@@ -54,6 +54,7 @@ private const val IDLE_MS = 10_000L
 fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDone: (Set<Int>?) -> Unit) {
     val colors = LocalDelosColors.current
     val res = textResources()
+    WindowDim(visible, haze, colors.scrim, 250, 250)
     AnimatedVisibility(visible, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
         val combo = remember { mutableStateListOf<Int>() }
         DisposableEffect(keys) {
@@ -88,7 +89,7 @@ fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDo
         }
         Box(
             // The card is centred in the content area, clear of the status bar and the hint bar (L1–L2)
-            Modifier.fillMaxSize().background(colors.scrim).pointerTap { onDone(null) }.contentAreaPadding(),
+            Modifier.fillMaxSize().pointerTap { onDone(null) }.contentAreaPadding(),
             contentAlignment = Alignment.Center,
         ) {
             // A compact stage keeps the dialog's margins and sets the glyph and the gaps smaller (L12, L13); what still does not fit
@@ -98,7 +99,7 @@ fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDo
             val scroll = rememberScrollState()
             Column(
                 Modifier.width((if (compact) minOf(820f, stage.stageWidth - 2f * Compact.MARGIN) else 820f).px)
-                    .glassHalo(RoundedCornerShape(40.px), haze).clip(RoundedCornerShape(40.px)).glass(GlassRole.PANEL, colors.surface3, RoundedCornerShape(40.px), haze).border(1.px, colors.line, RoundedCornerShape(40.px))
+                    .glassWindow(RoundedCornerShape(40.px), haze).border(1.px, colors.line, RoundedCornerShape(40.px))
                     .fadeEdges(stage, scroll, 24f, 24f).verticalScroll(scroll).padding((if (compact) 36 else 52).px),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy((if (compact) 18 else 26).px),

@@ -35,8 +35,7 @@
     <string name="tutorial_stream_chord_body">Enquanto joga, pressione %1$s juntos e solte os botões para abrir o menu do stream: teclado, overlay de desempenho, bitrate e mais. Guide vai para o seu PC.</string>
     <string name="tutorial_stream_chord_try">Pressionar %1$s juntos e soltar</string>
     <string name="hint_guide_title">Guide no seu PC</string>
-    <string name="hint_guide_handheld">Pressione Guide ou segure Voltar por meio segundo para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar.</string>
-    <string name="hint_guide_back">Pressione Guide ou toque em Voltar para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar. Segure Voltar para a Visão de Tarefas no Windows.</string>
+    <string name="hint_guide_back">Pressione Guide ou toque em Voltar para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar. Segure qualquer um dos dois para a Visão de Tarefas no Windows.</string>
     <string name="tutorial_leave_title">Desconectar ou sair</string>
     <string name="tutorial_leave_body">Desconectar deixa o jogo rodando no PC para você voltar depois. Sair do app fecha o jogo no PC sem perguntar.</string>
     <string name="tutorial_leave_try">Escolha Desconectar</string>
@@ -50,7 +49,7 @@
     <string name="tutorial_tap_try">Toque no jogo selecionado</string>
     <string name="tutorial_pull_try">Arraste o jogo para cima</string>
     <string name="tutorial_hold_touch_try">Toque e segure o jogo</string>
-    <string name="tutorial_stream_touch_body">Enquanto joga, deslize da borda inferior para cima ou use o gesto Voltar do celular para abrir o menu do stream.</string>
+    <string name="tutorial_stream_touch_body">Enquanto joga, deslize para cima a partir do meio da borda inferior ou use o gesto Voltar do celular para abrir o menu do stream.</string>
     <string name="tutorial_stream_touch_try">Deslize de baixo para cima</string>
     <string name="tutorial_ps_touch_body">Em um stream do PlayStation, a tela é o touchpad do DualSense: deslize e toque como faria no controle.</string>
 

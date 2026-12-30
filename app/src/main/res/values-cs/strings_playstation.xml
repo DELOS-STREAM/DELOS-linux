@@ -49,9 +49,7 @@
     <string name="ps_settings_model">Nastavení %1$s</string>
     <string name="ps_model_ps5_meta">HEVC a HDR</string>
     <string name="ps_model_ps4_meta">H.264, bez HDR</string>
-    <string name="ps_settings_note">Tato nastavení platí pro každý stream z PlayStation. Nastavení pro PC zůstávají beze změny.</string>
-    <string name="ps_settings_tab_picture">Obraz</string>
-    <string name="ps_settings_tab_network">Síť</string>
+    <string name="ps_settings_note">Tahle nastavení platí pro každý stream z PlayStation. Globální volby jsou stejné na všech platformách.</string>
     <string name="ps_settings_keyframe_title">Celý snímek po ztrátě</string>
     <string name="ps_settings_keyframe_description">Při každém ztraceném snímku požádá konzoli o celý nový snímek. Obraz se zotaví rychleji za cenu krátké dávky dat navíc.</string>
     <string name="ps_menu_create">Vytvořit</string>
@@ -59,10 +57,10 @@
     <string name="ps_menu_help_create">Stiskne na konzoli tlačítko Vytvořit: snímky obrazovky a klipy.</string>
     <string name="ps_menu_help_disconnect">Ukončí stream a vrátí se do DELOS. Hra na konzoli běží dál.</string>
     <string name="ps_menu_help_rest">Uspí konzoli do klidového režimu a ukončí stream. Hra zůstane pozastavená, odkud ji konzole umí obnovit.</string>
-    <string name="ps_settings_auto_bitrate_title">Automatický datový tok</string>
-    <string name="ps_settings_auto_bitrate_description">Konzole si datový tok volí sama: při ztrátě paketů ho sníží a pak zase zvýší. Vypnuto: drží se pevný datový tok níže.</string>
-    <string name="ps_settings_unlock_bitrate_title">Odemknout datový tok až na 100 Mbit/s</string>
-    <string name="ps_settings_unlock_bitrate_description">Pevný datový tok může jít až na 100 Mbit/s. PS5 neposílá víc než asi 100 Mbit/s a často posílá méně, než si řekneš. Vypnuto: pevný datový tok zůstane na 50 Mbit/s nebo méně.</string>
+    <string name="ps_settings_auto_bitrate_title">Automatický bitrate</string>
+    <string name="ps_settings_auto_bitrate_description">Konzole si bitrate volí sama: při ztrátě paketů ho sníží a pak zase zvýší. Vypnuto: drží se pevný bitrate.</string>
+    <string name="ps_settings_unlock_bitrate_title">Odemknout bitrate až na 100 Mbit/s</string>
+    <string name="ps_settings_unlock_bitrate_description">Pevný bitrate může jít až na 100 Mbit/s. PS5 neposílá víc než asi 100 Mbit/s a často posílá méně, než si řekneš. Vypnuto: pevný bitrate zůstane na 50 Mbit/s nebo méně.</string>
     <string name="ps_settings_bitrate_zones">Zelená: to, co toto rozlišení dostane jistě. Oranžová: až po nejvíc, co konzole podle zpráv v tomto rozlišení posílá. Červená: nad tím; konzole to nemusí dodat.</string>
     <string name="ps_settings_video_queue_title">Fronta snímků</string>
     <string name="ps_settings_video_queue_description">Kolik snímků smí čekat na dekodér. Méně znamená nižší odezvu, více vyrovná nestabilní síť.</string>
@@ -121,6 +119,9 @@
     <string name="ps_help_video_format_forceh265">HEVC dává lepší obraz při stejné šířce pásma a je nutný pro HDR. Nejlepší volba, když toto zařízení HEVC dekóduje dobře.</string>
     <string name="ps_help_frame_pacing_fast_vsync">Synchronizuje zobrazení s nižší z hodnot FPS streamu a obnovovací frekvence displeje. Zkus to pro pravidelné časování bez vyrovnávací paměti režimu Nejplynulejší video.</string>
     <string name="ps_help_checkbox_sgsr">Použije DELOS Pearl, náš vlastní upscaler, ke zvětšení streamu s nižším rozlišením na tomto zařízení. Řídí ho Nacre, malá neuronová síť, kterou jsme sami natrénovali, a přizpůsobí ho každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Stojí to výkon GPU. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
+    <string name="ps_help_checkbox_auto_orientation">Spustí stream na výšku nebo na šířku podle toho, jak zařízení držíš.</string>
+    <string name="ps_help_checkbox_gamepad_motion_sensors">Použije gyroskop připojeného gamepadu, pokud ho má: pro míření gyroskopem i pro hry, které pohyb čtou. Vyžaduje Android 12 nebo novější. Když pohyb žádná hra nepoužívá, vypnutím ušetříš trochu energie.</string>
+    <string name="ps_help_checkbox_gamepad_motion_other_pads">Vypnuto: pohyb posílají jen ovladače PlayStation. Zapnuto: použije se i gyroskop jiného gamepadu, třeba ovladače XBOX nebo Steam Decku.</string>
     <string name="ps_help_list_sgsr_supersampling_level">U streamu, který už odpovídá obrazovce, ho na tomto zařízení vykreslí ve větší vnitřní velikosti a pak zmenší. Může to zjemnit hrany, ale spotřebuje víc času GPU a paměti. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
     <string name="ps_help_list_sgsr_supersampling_level_1">Vykreslí stream velikosti obrazovky v 1,33× šířce a výšce a pak ho zmenší: z 1080p je 2560 × 1440. Vyber pro jemnější detaily s menší zátěží GPU než 2×. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>
     <string name="ps_help_list_sgsr_supersampling_level_2">Vykreslí stream velikosti obrazovky v dvojnásobné šířce a výšce a pak ho zmenší: z 1080p je 3840 × 2160. Vyber pro jemnější detaily, když máš dost času GPU a paměti. Změny z menu streamu se ukládají do tohoto nastavení, pro všechny hry.</string>

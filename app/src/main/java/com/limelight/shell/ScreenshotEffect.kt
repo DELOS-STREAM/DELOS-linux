@@ -33,8 +33,10 @@ import kotlin.math.sin
  * the same frame the PNG is made from, drawn only inside the wave's band (outside it the live video shows), so an HDR stream keeps
  * its brightness everywhere else. Android 13+ bends the picture (RuntimeShader; DELOS for Linux: Skia); older devices get the flash and the motes.
  * Reduced motion: none of it.
+ *
+ * Outside the menu ([StreamShotOverlay]) it runs over the whole picture from its middle, and the motes fly to every side ([everywhere]).
  */
-internal class ScreenshotEffect {
+internal class ScreenshotEffect(private val everywhere: Boolean = false) {
     val progress = Animatable(-1f)
     var shot by mutableIntStateOf(0)
         private set
@@ -44,6 +46,8 @@ internal class ScreenshotEffect {
     var picture by mutableStateOf<Pair<Bitmap, Rect>?>(null)
         private set
     private var arrivedAt = 0f
+
+    internal fun motes(): List<Mote> = motes(shot, everywhere)
 
     /** The copy arrived: it fades into the band over the next 6 % of the run, so it never pops in. */
     fun show(bitmap: Bitmap, where: Rect) {
@@ -122,7 +126,7 @@ internal fun ScreenshotBurst(fx: ScreenshotEffect) {
     val k = stageScale()
     val p = fx.progress.value
     if (p !in 0f..1f) return
-    val motes = remember(fx.shot) { motes(fx.shot) }
+    val motes = remember(fx.shot) { fx.motes() }
     Canvas(Modifier.fillMaxSize()) {
         val o = fx.origin
         val fade = (1f - p).pow(1.4f)
@@ -151,15 +155,15 @@ internal fun ScreenshotBurst(fx: ScreenshotEffect) {
     }
 }
 
-private class Mote(val angle: Float, val reach: Float, val alpha: Float, val size: Float, val color: Color)
+internal class Mote(val angle: Float, val reach: Float, val alpha: Float, val size: Float, val color: Color)
 
-/** The burst fans out towards the screen (the camera sits at the top right): left and down mostly. */
-private fun motes(seed: Int): List<Mote> {
+/** The burst fans out towards the screen: from the camera at the top right left and down mostly, from the middle to every side ([everywhere]). */
+private fun motes(seed: Int, everywhere: Boolean): List<Mote> {
     var s = 11L + seed
     fun r(): Float { s = (s * 16807L) % 2147483647L; return s / 2147483647f }
     return List(ScreenshotEffect.MOTES) {
         Mote(
-            angle = (Math.PI * (.45 + r() * .65)).toFloat() + (r() - .5f) * .6f,
+            angle = (Math.PI * if (everywhere) 2.0 * r() else .45 + r() * .65).toFloat() + (r() - .5f) * .6f,
             reach = .35f + r() * .75f,
             alpha = .5f + r() * .5f,
             size = 1.2f + r() * 2.8f,

@@ -16,6 +16,7 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,6 +27,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.limelight.utils.DelosToast
+import com.limelight.utils.ToastKind
 import kotlin.math.roundToInt
 import com.limelight.DelosStreamActivity
 import com.limelight.binding.input.KeyboardTranslator
@@ -73,13 +76,20 @@ import java.io.FileNotFoundException
  * The Delos stream menu (the prototype's `#quickmenu`, "Console tiles"): over the lower part of the stream the game's
  * name and one row of nine glass tiles (Resume, Keyboard, Overlay, Brightness, Bitrate, Upscaler, More, Disconnect,
  * Quit game) with the complete help of the focused tile under them; the pages behind the tiles open in a popover above the tile that opened them. It opens with
- * Select + Start and the player's own buttons (StreamMenuSettings), a phone's Back gesture or a remote's Back, a swipe up from the band above the bottom edge (unless turned off) and every
+ * Select + Start and the player's own buttons (StreamMenuSettings), a phone's Back gesture or a remote's Back, a swipe up from the band above the bottom edge (unless turned off; beside DELOS Geranos from its free middle) and every
  * way the classic menu opened. It is its own window, so the controller does not reach the game while it is
  * open. This class is that window and the bridge to the stream ([GameHost]); what is drawn is [StreamMenuRoot].
  * Created by DelosStreamActivity (a small "Delos:" hook).
  */
 class StreamMenu(private val game: DelosStreamActivity) {
-    private val swipe = StreamMenuSettings.swipe(game)
+    val swipe = StreamMenuSettings.swipe(game)
+
+    /** Counts what brings the touch controls or takes them away while the menu may be open: its switch follows. */
+    private var touchControlsMoves by mutableIntStateOf(0)
+    fun touchControlsMoved(inputOnly: Boolean) {
+        touchControlsMoves++
+        if (inputOnly) onScreenControlsMoved()
+    }
 
     init {
         // A stream started without the shell (a shortcut, a link) still gets the TV look in its menu
@@ -193,7 +203,9 @@ class StreamMenu(private val game: DelosStreamActivity) {
                 val view = game.window.decorView
                 val inset = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.systemGestures())?.bottom ?: 0
                 val minDeadEdge = (StreamMenuSwipe.MIN_DEAD_EDGE_DP * game.resources.displayMetrics.density).roundToInt()
-                edgeGesture.down(StreamMenuSwipe.zone(height, inset, minDeadEdge), event.x, event.y)
+                val starts = game.touchControlsBeginMenuSwipe(event.x, event.y, maxOf(inset, minDeadEdge).toFloat())
+                    ?: StreamMenuSwipe.starts(StreamMenuSwipe.zone(height, inset, minDeadEdge), event.y)
+                edgeGesture.down(starts, event.x, event.y)
             }
             MotionEvent.ACTION_MOVE -> edgeGesture.move(event.x, event.y, height)
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> edgeGesture.additionalPointer()
@@ -214,14 +226,43 @@ class StreamMenu(private val game: DelosStreamActivity) {
     private var feedbackOrNull: Feedback? = null
     private val feedback: Feedback get() = feedbackOrNull ?: Feedback(game).also { feedbackOrNull = it }
 
+    private fun capture(onPicture: (android.graphics.Bitmap, android.graphics.Rect) -> Unit, onSaved: (Boolean) -> Unit) {
+        game.captureScreenshot({ bitmap, where -> onPicture(bitmap, where) }) { saved ->
+            onSaved(saved)
+            if (!saved) DelosToast.show(game, com.limelight.R.string.stream_screenshot_failed, DelosToast.SHORT, ToastKind.ERROR)
+        }
+    }
+
+    private val shotOverlay = StreamShotOverlay(game)
+
+    /** The controller's Share (ControllerHandler): the camera's screenshot without the menu. What the camera's "Saved" says is a toast here. */
+    fun takeScreenshot() = captureOverStream { saved ->
+        if (saved) DelosToast.show(game, com.limelight.R.string.stream_screenshot_saved, DelosToast.SHORT, ToastKind.SUCCESS)
+    }
+
+    /** The screenshot with the camera's sound and, over the stream, its effect; with reduced motion no effect, as in the menu. */
+    private fun captureOverStream(onSaved: (Boolean) -> Unit) {
+        val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
+        feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.view = game.window.decorView }
+            .play(com.limelight.shell.ui.Cue.SCREENSHOT)
+        val video = game.streamPictureView()
+        if (!appearance.reducedMotion && video != null) {
+            val at = IntArray(2).also(video::getLocationInWindow)
+            shotOverlay.play(android.graphics.Rect(at[0], at[1], at[0] + video.width, at[1] + video.height), appearance.stageSize)
+        }
+        capture(shotOverlay::show, onSaved)
+    }
+
     /** Frees the menu's sounds: the stream activity is going away. */
     fun release() {
+        shotOverlay.end()
         feedbackOrNull?.release()
         feedbackOrNull = null
     }
 
     fun show() {
         if (isOpen || game.isFinishing) return
+        shotOverlay.end()
         hints.menuOpened()
         inputOnly?.menuOpen = true
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
@@ -405,7 +446,13 @@ class StreamMenu(private val game: DelosStreamActivity) {
     }
 
     /** Keeps a menu change of a setting as this game's own value (MenuSaveRule); the profile only without a game. */
-    private fun keepSetting(values: Map<String, Any>) = MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
+    private fun keepSetting(values: Map<String, Any>) {
+        MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
+        if (gameStore == null) {
+            com.limelight.shell.settings.StreamProfileStore.keep(game, values.keys)
+            com.limelight.shell.settings.ConsoleStorage.settle(game, values.keys)
+        }
+    }
 
     /** The same for a setting a console stream reads from the PlayStation settings and the menu did not keep there: a PC stream only. */
     private fun keepPcSetting(key: String, value: Any) {
@@ -540,11 +587,10 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun toggleSystemKeyboard() { game.toggleKeyboard() }
         // A saved picture shows on the camera itself (a check and "Saved"); only a failure shows the usual toast
         override fun takeScreenshot(onPicture: (android.graphics.Bitmap, android.graphics.Rect) -> Unit, onSaved: (Boolean) -> Unit) {
-            game.captureScreenshot({ bitmap, where -> onPicture(bitmap, where) }) { saved ->
-                onSaved(saved)
-                if (!saved) com.limelight.utils.DelosToast.show(game, com.limelight.R.string.stream_screenshot_failed,
-                    com.limelight.utils.DelosToast.SHORT, com.limelight.utils.ToastKind.ERROR)
-            }
+            capture(onPicture, onSaved)
+        }
+        override fun takeScreenshotOutside(onSaved: (Boolean) -> Unit) {
+            if (isOpen) capture({ _, _ -> }, onSaved) else captureOverStream(onSaved)
         }
 
         override val brightnessPercent get() = this@StreamMenu.brightnessPercent()
@@ -620,10 +666,12 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun toggleZoom() { game.pointerHandler.toggleZoomMode() }
         override val touchControlsAvailable get() = touchscreen
         override val touchControlValues: Map<String, Any> get() =
-            prefs.geranosValues + mapOf(GeranosPrefs.ENABLED to game.areTouchControlsShown(),
+            // Reading the count follows the controls while the menu is open
+            prefs.geranosValues + mapOf(GeranosPrefs.ENABLED to (touchControlsMoves >= 0 && game.areTouchControlsShown()),
                 GeranosPrefs.FEEL to RumblePreferences.feelValue(rumbleSettings), GeranosPrefs.STRENGTH to prefs.vibrateFallbackToDeviceStrength)
+        override val touchControlRows: List<String> get() = GeranosPrefs.rows(touchControlValues + (GeranosPrefs.ENABLED to prefs.geranos), hiddenTouchControls)
         // As Settings hides them (SettingsCapabilities)
-        override val touchControlsHidden: Set<String> by lazy {
+        private val hiddenTouchControls: Set<String> by lazy {
             val motor = game.getSystemService(android.os.Vibrator::class.java)
             when {
                 motor?.hasVibrator() != true -> setOf(GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
@@ -633,7 +681,8 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
         override val gameRumbleOn get() = prefs.enableRumble
         override fun setTouchControl(key: String, value: Any) {
-            game.setTouchControl(key, value)
+            // The switch may show the controls beside a controller for now, which is no setting
+            if (!game.setTouchControl(key, value)) return
             if (console) saveConsole(mapOf(key to value)) else keepSetting(mapOf(key to value))
         }
         override val fullKeyboardOn get() = game.isFullKeyboardShown
@@ -665,7 +714,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
         override val controllerRumbleIntensity get() = prefs.controllerRumbleIntensity
         override fun setControllerRumbleIntensity(percent: Int) {
-            game.setControllerRumbleIntensity(RumblePreferences.saveIntensity(savedIn(RumblePreferences.INTENSITY), percent))
+            game.setControllerRumbleIntensity(RumblePreferences.saveIntensity(if (console) rumbleSettings else savedIn(RumblePreferences.INTENSITY), percent))
         }
         override val videoScaleMode get() = prefs.videoScaleMode
         override fun setVideoScaleMode(mode: com.limelight.preferences.PreferenceConfiguration.ScaleMode) {
@@ -680,7 +729,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         })
         override val gyroSmoothingEnabled get() = com.limelight.shell.settings.gyroSourceEnabled(android.os.Build.VERSION.SDK_INT,
             mapOf("checkbox_gamepad_motion_sensors" to prefs.gamepadMotionSensors,
-                "checkbox_gamepad_motion_fallback" to prefs.gamepadMotionSensorsFallbackToDevice))
+                PreferenceConfiguration.DEVICE_MOTION_PREF_STRING to if (prefs.gamepadMotionSensorsFallbackToDevice) PreferenceConfiguration.DEVICE_FALLBACK else PreferenceConfiguration.DEVICE_OFF))
         override val gyroSmoothing get() = prefs.gyroSmoothing
         // Applies live and is kept like the upscaler (MenuAutoSave), as this game's own value
         override fun setGyroSmoothing(percent: Int) {

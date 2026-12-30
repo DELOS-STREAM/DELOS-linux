@@ -38,8 +38,10 @@ import com.limelight.shell.ui.Stage
 import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
+import com.limelight.utils.DelosToast
 import com.limelight.utils.RumblePreferences
 import com.limelight.utils.RumblePresets
+import com.limelight.utils.ToastKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -143,8 +145,34 @@ class StreamMenu(private val game: StreamSession) {
     private var feedbackOrNull: Feedback? = null
     private val feedback: Feedback get() = feedbackOrNull ?: Feedback().also { feedbackOrNull = it }
 
+    /** Counts what brings the touch controls or takes them away while the menu may be open: its switch follows. */
+    private var touchControlsMoves by androidx.compose.runtime.mutableIntStateOf(0)
+    fun touchControlsMoved() { touchControlsMoves++ }
+
+    private fun capture(onPicture: (StreamBitmap, StreamRect) -> Unit, onSaved: (Boolean) -> Unit) = game.captureScreenshot(onPicture) { saved ->
+        onSaved(saved)
+        if (!saved) DelosToast.show(game, com.limelight.R.string.stream_screenshot_failed, DelosToast.SHORT, ToastKind.ERROR)
+    }
+
+    private val shotOverlay = StreamShotOverlay(game)
+
+    /** The controller's Share: the camera's screenshot without the menu. What the camera's "Saved" says is a toast here. */
+    fun takeScreenshot() {
+        if (isOpen || game.isFinishing) return
+        captureOverStream { saved -> if (saved) DelosToast.show(game, com.limelight.R.string.stream_screenshot_saved, DelosToast.SHORT, ToastKind.SUCCESS) }
+    }
+
+    /** The screenshot with the camera's sound and, over the stream, its effect; with reduced motion no effect, as in the menu. */
+    private fun captureOverStream(onSaved: (Boolean) -> Unit) {
+        val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
+        feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds }.play(Cue.SCREENSHOT)
+        if (!appearance.reducedMotion) shotOverlay.play(appearance.stageSize)
+        capture(shotOverlay::show, onSaved)
+    }
+
     /** Frees the menu's sounds: the stream is going away. */
     fun release() {
+        shotOverlay.end()
         hide()
         feedbackOrNull?.release()
         feedbackOrNull = null
@@ -153,6 +181,7 @@ class StreamMenu(private val game: StreamSession) {
 
     fun show() {
         if (isOpen || game.isFinishing) return
+        shotOverlay.end()
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
         val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.silenceNextFocus() }
         // A PlayStation stream wears the PlayStation theme, as its loader and the shell's PlayStation mode do
@@ -256,7 +285,12 @@ class StreamMenu(private val game: StreamSession) {
      * without a game.
      */
     private fun keepSetting(values: Map<String, Any>) {
-        if (game.console != null) saveConsole(values) else MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
+        if (game.console != null) return saveConsole(values)
+        MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
+        if (gameStore == null) {
+            com.limelight.shell.settings.StreamProfileStore.keep(game, values.keys)
+            com.limelight.shell.settings.ConsoleStorage.settle(game, values.keys)
+        }
     }
 
     private fun saveConsole(values: Map<String, Any>) {
@@ -350,12 +384,9 @@ class StreamMenu(private val game: StreamSession) {
         override fun toggleSystemKeyboard() { game.toggleKeyboard() }
         override val systemKeyboard get() = game.systemKeyboard
         // A saved picture shows on the camera itself (a check and "Saved"); only a failure shows the usual toast
-        override fun takeScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onSaved: (Boolean) -> Unit) {
-            game.captureScreenshot(onPicture) { saved ->
-                onSaved(saved)
-                if (!saved) com.limelight.utils.DelosToast.show(game, com.limelight.R.string.stream_screenshot_failed,
-                    com.limelight.utils.DelosToast.SHORT, com.limelight.utils.ToastKind.ERROR)
-            }
+        override fun takeScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onSaved: (Boolean) -> Unit) = capture(onPicture, onSaved)
+        override fun takeScreenshotOutside(onSaved: (Boolean) -> Unit) {
+            if (isOpen) capture({ _, _ -> }, onSaved) else captureOverStream(onSaved)
         }
 
         override val brightnessPercent get() = game.screenBrightness?.percent ?: 100
@@ -411,12 +442,14 @@ class StreamMenu(private val game: StreamSession) {
 
         // DELOS Geranos (StreamMenu.android.kt:620), without the rows about a motor of the device's own
         override val touchControlsAvailable get() = touchscreen && game.touchControlsSupported
-        override val touchControlValues: Map<String, Any> get() = prefs.geranosValues + (GeranosPrefs.ENABLED to game.areTouchControlsShown())
-        override val touchControlsHidden: Set<String> = setOf(GeranosPrefs.HAPTICS, GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
+        override val touchControlValues: Map<String, Any> get() =
+            // Reading the count follows the controls while the menu is open
+            prefs.geranosValues + (GeranosPrefs.ENABLED to (touchControlsMoves >= 0 && game.areTouchControlsShown()))
+        override val touchControlRows: List<String> get() = GeranosPrefs.rows(touchControlValues + (GeranosPrefs.ENABLED to prefs.geranos), hiddenTouchControls)
+        private val hiddenTouchControls: Set<String> = setOf(GeranosPrefs.HAPTICS, GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
         override val gameRumbleOn get() = prefs.enableRumble
         override fun setTouchControl(key: String, value: Any) {
-            game.setTouchControl(key, value)
-            keepSetting(mapOf(key to value))
+            if (game.setTouchControl(key, value)) keepSetting(mapOf(key to value))
         }
 
         // Touch rows: zoom and touch sensitivity as on Android (StreamMenu.android.kt:553)
@@ -463,7 +496,7 @@ class StreamMenu(private val game: StreamSession) {
         override val gyroSmoothingAvailable get() = gyroSmoothingShown(com.limelight.shell.settings.gamepadSensorSdk, false)
         override val gyroSmoothingEnabled get() = com.limelight.shell.settings.gyroSourceEnabled(com.limelight.shell.settings.gamepadSensorSdk,
             mapOf("checkbox_gamepad_motion_sensors" to prefs.gamepadMotionSensors,
-                "checkbox_gamepad_motion_fallback" to prefs.gamepadMotionSensorsFallbackToDevice))
+                PreferenceConfiguration.DEVICE_MOTION_PREF_STRING to if (prefs.gamepadMotionSensorsFallbackToDevice) PreferenceConfiguration.DEVICE_FALLBACK else PreferenceConfiguration.DEVICE_OFF))
         override val gyroSmoothing get() = prefs.gyroSmoothing
         override fun setGyroSmoothing(percent: Int) {
             prefs.gyroSmoothing = percent.coerceIn(0, 100)

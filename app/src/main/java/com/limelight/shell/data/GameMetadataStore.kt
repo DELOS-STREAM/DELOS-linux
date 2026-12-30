@@ -15,11 +15,17 @@ import com.limelight.diag.DiagLog
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
@@ -63,6 +69,8 @@ class GameMetadataStore internal constructor(
     private val initialized = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val locks = HashMap<String, Mutex>()
     private val network = Semaphore(2)
+    /** The keys of records whose details were just answered, before the rest of their lookup. */
+    private val detailed = MutableSharedFlow<String>(extraBufferCapacity = 16)
     private val emptyState = GameMetadataState()
     private val resolvedEmptyState = GameMetadataState(resolved = true)
     private var filterState by mutableStateOf(readFilters())
@@ -148,15 +156,30 @@ class GameMetadataStore internal constructor(
         if (BundledArtwork.kind(app) == null) ensure(subject(pc, app), force, batch = null)
     }
 
-    /** The record of [game]: from the device, looked up or refreshed when that is due, and with the matched entry's details. */
-    internal suspend fun record(game: MetadataSubject): GameMetadata? {
-        ensure(game, force = false, batch = null)
-        ensureDetails(game)
-        return entry(game).data
+    /**
+     * The record of [game]: from the device, looked up or refreshed when that is due, and with the matched entry's details. [early] is told the record as
+     * soon as its details are answered, also when another caller asked for them: the time to beat may take seconds longer.
+     */
+    internal suspend fun record(game: MetadataSubject, early: suspend (GameMetadata) -> Unit = {}): GameMetadata? = coroutineScope {
+        val tells = launch(start = CoroutineStart.UNDISPATCHED) {
+            early(detailed.onSubscription { emit(game.key) }.filter { it == game.key }
+                .mapNotNull { entry(game).data?.takeIf { it.detailsUpdatedAt > 0 || it.detailsFailedAt > 0 } }.first())
+        }
+        try {
+            ensure(game, force = false, batch = null)
+            ensureDetails(game)
+        } finally {
+            tells.cancel()
+        }
+        entry(game).data
     }
 
-    /** What the device has of [game], however old. */
-    internal suspend fun kept(game: MetadataSubject): GameMetadata? = lock(game).withLock { loadLocked(game) }.data
+    /** What the device has of [game], however old; never waits for a lookup that runs. */
+    internal suspend fun kept(game: MetadataSubject): GameMetadata? =
+        if (game.key in initialized) entry(game).data else lock(game).withLock { loadLocked(game) }.data
+
+    /** Whether [game] is being looked up right now, so that what is kept of it may still be a part. */
+    internal fun busy(game: MetadataSubject): Boolean = entry(game).loading
 
     /** Nothing of any game stays, in memory or on the device. */
     internal suspend fun forget() {
@@ -188,31 +211,38 @@ class GameMetadataStore internal constructor(
             if (!providers.proxyAvailable) return
             publish(key, previous.copy(detailsLoading = true))
             try {
-                val json = network.withPermit { blocking { providers.details(candidate.id) } }
-                val details = json?.let { GameDetailsParser.parse(it) ?: throw IgdbMetadataException("IGDB returned invalid game details") }
-                if (details != null && details.id != candidate.id) throw IgdbMetadataException("IGDB returned another game's details")
-                currentCoroutineContext().ensureActive()
-                val answered = data.copy(detailsJson = json, details = details, detailsUpdatedAt = clock(), detailsFailedAt = 0)
-                withContext(io) { write(game, answered) }
-                publish(key, previous.copy(data = answered))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                // A cancelled call can surface as an I/O error; that is not a provider failure.
-                currentCoroutineContext().ensureActive()
-                DiagLog.w("Metadata", "Game details failed${if (game.timeOnly) "" else " for IGDB ${candidate.id}"}: ${error.javaClass.simpleName}: ${error.message}")
-                val failed = data.copy(detailsFailedAt = clock())
+                val answered = network.withPermit { askDetails(game, data) }
                 try {
-                    withContext(io) { write(game, failed) }
+                    withContext(io) { write(game, answered) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     // The in-memory state below still suppresses retries for this session.
                 }
-                publish(key, previous.copy(data = failed))
+                publish(key, previous.copy(data = answered))
+                detailed.emit(key)
             } finally {
                 clearDetailsLoading(key)
             }
+        }
+    }
+
+    /** [data] with its entry's details as the provider has them now, or with the time it failed; the caller holds a permit and keeps the answer. */
+    private suspend fun askDetails(game: MetadataSubject, data: GameMetadata): GameMetadata {
+        val candidate = data.candidate ?: return data
+        return try {
+            val json = blocking { providers.details(candidate.id) }
+            val details = json?.let { GameDetailsParser.parse(it) ?: throw IgdbMetadataException("IGDB returned invalid game details") }
+            if (details != null && details.id != candidate.id) throw IgdbMetadataException("IGDB returned another game's details")
+            currentCoroutineContext().ensureActive()
+            data.copy(detailsJson = json, details = details, detailsUpdatedAt = clock(), detailsFailedAt = 0)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // A cancelled call can surface as an I/O error; that is not a provider failure.
+            currentCoroutineContext().ensureActive()
+            DiagLog.w("Metadata", "Game details failed${if (game.timeOnly) "" else " for IGDB ${candidate.id}"}: ${error.javaClass.simpleName}: ${error.message}")
+            data.copy(detailsFailedAt = clock())
         }
     }
 
@@ -326,8 +356,17 @@ class GameMetadataStore internal constructor(
      * backoff is skipped (unless [force]) and keeps its previous answer; the failure time is persisted per provider.
      */
     private suspend fun resolve(game: MetadataSubject, candidate: MetadataCandidate, manual: Boolean, previous: GameMetadata?, force: Boolean) {
-        val carried = previous?.takeIf { it.candidate?.id == candidate.id }
+        var carried = previous?.takeIf { it.candidate?.id == candidate.id }
         val started = clock()
+        // A page waits for the ratings: they are asked for first and told at once. Not dated yet, so an interrupted lookup is due again
+        if (game.timeOnly) {
+            carried = (carried ?: GameMetadata()).copy(candidate = candidate, manual = manual, updatedAt = 0, igdbFailedAt = 0)
+            if (detailsDue(carried, started)) carried = askDetails(game, carried)
+            withContext(io) { write(game, carried) }
+            publish(game.key, GameMetadataState(data = carried, loading = true, resolved = true))
+            detailed.emit(game.key)
+            currentCoroutineContext().ensureActive()
+        }
         var hdr = carried?.hdr ?: HdrEvidence(NativeHdr.UNKNOWN)
         var hdrFailedAt = carried?.pcgwFailedAt ?: 0L
         if (!game.timeOnly && (force || !isBackedOff(hdrFailedAt, started))) {

@@ -23,8 +23,7 @@ class TouchOnlySettingsTest {
             "checkbox_gamepad_touchpad_as_mouse", "checkbox_mouse_emulation")) assertTrue(key, TouchOnlySettings.shown(spec(key), touchscreen = false))
     }
 
-    @Test fun everyTouchOnlyKeyIsARowOfControls() {
-        val controls = SettingsLayout.sections.filter { it.tab == SettingsTab.CONTROLS }.flatMap { it.keys }
-        TouchOnlySettings.KEYS.forEach { assertTrue(it, it in controls) }
+    @Test fun everyTouchOnlyKeyIsARow() {
+        TouchOnlySettings.KEYS.forEach { assertTrue(it, SettingsLayout.section(it) != null) }
     }
 }

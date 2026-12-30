@@ -114,17 +114,20 @@ internal class XboxLibraryFake(context: Context, private val name: String?) : Xb
             trailers = List(n % 3) { CloudTrailer("${game.name}: ukázka ${it + 1}", "https://example.com/$n-$it.m3u8", "fake:$n:trailer$it") })
     }
 
-    override suspend fun facts(id: String): CloudFacts? {
+    override suspend fun facts(id: String, early: (CloudFacts?) -> Unit): CloudFacts? {
         // As in life: some time after the page is there
         delay(1_500)
         val n = games.indexOfFirst { it.id == id }.takeIf { it >= 0 && name != "bare" && name != "offline" } ?: return null
         // As in life: some have no match, some only one of the three
-        return when (n % 6) {
+        val found = when (n % 6) {
             4 -> null
             5 -> CloudFacts(beatMinutes = 312)
             3 -> CloudFacts(players = CloudScore(71, 24))
             else -> CloudFacts(CloudScore(70 + n * 7 % 27, 12 + n % 40), CloudScore(64 + n * 5 % 33, 180 + n * 131 % 9_000), 95 + n * 347 % 5_400)
         }
+        early(found?.copy(beatMinutes = null))
+        delay(1_500)
+        return found
     }
 
     override val playedChanges = MutableStateFlow(0)

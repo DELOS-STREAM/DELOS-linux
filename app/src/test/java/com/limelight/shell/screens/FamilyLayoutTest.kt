@@ -99,16 +99,16 @@ class FamilyLayoutTest {
 
     /**
      * The stages under about 950 px high cannot hold a 210 px dock and three whole rows 18 px apart (the rows' focus spacing; the 893 px ones
-     * are 37, 9 and 19 px short in Settings, per game and Debug info): the dock's height is the user's request, so the list shows fewer whole
+     * are 46, 9 and 28 px short in Settings, per game and Debug info): the dock's height is the user's request, so the list shows fewer whole
      * rows with the next one fading over the dock.
      */
     @Test fun theShortStagesKeepTheDockAt210AndShowWhatRowsFit() {
         val rowsAt = { stage: StageMetrics -> listings(stage).map { rows(stage, it) } }
-        // With the content area's gaps (L1) the short stages show one or two whole rows; the Pocket Micro's Settings list shows none above
-        // the dock (it scrolls under it): that stage needs a layout variant (L6)
-        assertEquals(listOf(1, 2, 2), rowsAt(compact[1]))
+        // With the content area's gaps (L1) the short stages show one or two whole rows; the Pocket Micro's Settings and Debug info lists show
+        // none above the dock (they scroll under it): that stage needs a layout variant (L6)
+        assertEquals(listOf(1, 2, 1), rowsAt(compact[1]))
         assertEquals(listOf(1, 1, 1), rowsAt(compact[3]))
-        assertEquals(listOf(0, 1, 1), rowsAt(micro))
+        assertEquals(listOf(0, 1, 0), rowsAt(micro))
         listOf(compact[3] to 210f, micro to 168f).forEach { (stage, expected) ->
             listings(stage).forEach { assertEquals("${it.screen} dock ${name(stage)}", expected, dock(stage, it), .01f) }
         }

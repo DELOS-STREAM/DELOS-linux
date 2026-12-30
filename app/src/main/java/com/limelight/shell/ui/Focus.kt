@@ -110,10 +110,10 @@ fun menuDimCoverFilter(open: Float): ColorFilter {
 
 /**
  * The focus ring: an accent band of [width] stage pixels, [gap] pixels outside the element (the gap
- * is filled with the background color). Tiles use 5 / 5, list rows 3 / 0.
+ * is filled with the background color). Tiles use 5 / 5, list rows 3 / 0. Its drops ([Mercury]) are [drops] of their size.
  */
 @Immutable
-data class FocusRing(val width: Float = 5f, val gap: Float = 5f)
+data class FocusRing(val width: Float = 5f, val gap: Float = 5f, val drops: Float = Mercury.fitting(width))
 
 /** The accent glow under a focused element: CSS box-shadow 0 [offsetY] [blur] [spread], stage pixels. */
 @Immutable
@@ -218,6 +218,9 @@ fun Modifier.focusEffects(
     val pressGlowShadow = if (glowShadow == null || glow == null) null else
         Shadow(radius = (glow.blur * Motion.PRESS_GLOW).px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
     val glowTint = remember(colors.glow) { ColorFilter.tint(colors.glow) }
+    // The border's drops, and the border in a layer of its own: they redraw it alone, not the element nor its glow
+    val wave = if (plate == null && ring != null) rememberFocusWave() else null
+    val ownLayer = if (wave != null) Modifier.graphicsLayer() else Modifier
     val sweepPos = remember { Animatable(0f) }
     // A TV runs no sweep: 1.3 s of full-tile gradient redraws after every focus move kept its GPU busy into the next move
     // (docs/gui/PERFORMANCE.md)
@@ -296,13 +299,15 @@ fun Modifier.focusEffects(
                 }
             }
         )
+        .then(ownLayer)
         .drawWithContent {
             drawContent()
             val r = min(stagePx(corner, stage), size.minDimension / 2f)
-            if (sweep && look && !TvLook.on) drawSweep(sweepPos.value, r)
-            // Local rings live inside the item's entrance layer; hosted rings read that same layer.
-            if (plate == null && ring != null && ringAlpha > 0f) drawFocusRing(ring, r, ringAlpha, colors, stage)
+            if (sweep && look && !TvLook.on && sweepPos.value < 1f) drawSweep(sweepPos.value, r)
+            // Local rings live inside the item's entrance layer; hosted rings read that same layer. The drops keep their size as the element grows
+            if (plate == null && ring != null && ringAlpha > 0f) drawFocusRing(ring, r, ringAlpha, colors, stage, wave = wave, dropScale = 1f / focusScale)
         }
+        .then(ownLayer)
         .onGloballyPositioned {
             position[0] = it
             // What the element's anchored row still glides at this layout, which these coordinates are of (a long press's menu)
@@ -316,6 +321,8 @@ fun Modifier.focusEffects(
             if (it.isFocused != focused) {
                 focused = it.isFocused
                 if (focused) {
+                    // Back while the border still stands (a menu held it, or it fades): it goes on, and does not start anew
+                    if (ringAlpha > 0f) wave?.moved(position[0]) else wave?.arrive(position[0])
                     feedback.focusMoved()
                     tracker.focused(
                         requester,
@@ -516,15 +523,21 @@ private fun DrawScope.drawRing(color: Color, radius: Float, offset: Float, width
     )
 }
 
-/** The focus ring (`box-shadow: 0 0 0 gap bg, 0 0 0 gap+width accent`) around an element with corner [radius]. */
-fun DrawScope.drawFocusRing(
+/**
+ * The focus ring (`box-shadow: 0 0 0 gap bg, 0 0 0 gap+width accent`) around an element with corner [radius]: the still band, or with a [wave]
+ * the liquid one ([Mercury]) on the same line. [dropScale]: against a layer that grows with the element.
+ */
+internal fun DrawScope.drawFocusRing(
     ring: FocusRing, radius: Float, alpha: Float, colors: DelosColors, stage: StageMetrics,
-    stroke: Stroke? = null, gapStroke: Stroke? = null,
+    stroke: Stroke? = null, gapStroke: Stroke? = null, wave: FocusWave? = null, dropScale: Float = 1f,
 ) {
     val width = stagePx(ring.width, stage)
     val gap = stagePx(ring.gap, stage)
-    drawRing(colors.accent.copy(alpha = alpha), radius, gap + width / 2f, width, stroke)
+    if (wave == null) drawRing(colors.accent.copy(alpha = alpha), radius, gap + width / 2f, width, stroke)
     if (gap > 0f) drawRing(colors.bg.copy(alpha = alpha), radius, gap / 2f, gap, gapStroke)
+    // Over the gap, which the inner glow falls on
+    val out = gap + width / 2f
+    wave?.draw(this, -out, -out, size.width + 2f * out, size.height + 2f * out, radius + out, ring.width, stagePx(1f, stage), ring.drops * dropScale, alpha, colors.accent)
 }
 
 /**

@@ -3,8 +3,8 @@ package com.limelight.shell.settings
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.binding.input.geranos.GeranosPrefs
-import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.side.PlatformSide
 import com.limelight.utils.RumblePreferences
 import java.util.UUID
 
@@ -96,26 +96,26 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
 
     companion object {
         /**
-         * Rows that stay app-wide (owner, 2026-11-29): interface sounds and haptics, how the stream menu opens (its buttons, the
-         * swipe and Back opens the game bar, whose help depends on the buttons), the second screen of this device, actions and
-         * links, and the hidden key-layout settings. "Use external display" and "Claim all USB devices" describe the device, not a
+         * Rows that stay app-wide (owner, 2026-11-29): interface sounds and haptics, how the stream menu opens (its buttons and the
+         * swipe), the second screen of this device, and actions and
+         * links. "Use external display" and "Claim all USB devices" describe the device, not a
          * game, and are read where no game is known (the launch choosing a screen, the USB driver service), so they stay app-wide
          * too.
          */
         val APP_WIDE: Set<String> = setOf(
-            "ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING,
+            "ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe",
             "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes",
             "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all",
             "link_test", "link_use_recommended", "import_special_button_file", "option_help_custom_keys",
             "gpu_benchmark_run",
-        ) + PhoneOnlySettings.KEYS
+        )
 
         /** The tabs a game can override, in the order of the global settings; Appearance, Covers, Devices and About stay app-wide. */
         val TABS = listOf(SettingsTab.STREAM, SettingsTab.DISPLAY, SettingsTab.AUDIO, SettingsTab.CONTROLS)
 
         /** A tab's per-game rows: every row of it in the global settings ([SettingsLayout], same sections and order) but the [APP_WIDE] ones. */
         fun rows(tab: SettingsTab): List<String> =
-            SettingsLayout.sections.filter { it.tab == tab }.flatMap { it.keys }.filter { it !in APP_WIDE }
+            SettingsLayout.rows(tab, PlatformSide.PC).filter { it !in APP_WIDE }
 
         /** The settings of a tab's [rows], each once: a second place ([GeranosPrefs.PLACES]) is no setting of its own. */
         fun rowKeys(tab: SettingsTab): List<String> = rows(tab).filter { it !in GeranosPrefs.PLACES }
@@ -200,7 +200,7 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
 
         /** Whether a snapshot [value] has the type the stream reads [key] with; anything else is ignored. */
         private fun validType(key: String, value: Any?): Boolean = when (key) {
-            "pref_low_latency_frame_balance", "onscreen_keyboard_autofit", RumblePreferences.ENABLED -> value is Boolean
+            "pref_low_latency_frame_balance", RumblePreferences.ENABLED -> value is Boolean
             RumblePreferences.INTENSITY, RumblePreferences.MIN_AMPLITUDE, RumblePreferences.KICK_MS,
             RumblePreferences.PULSE_ON_MS, RumblePreferences.PULSE_OFF_MS -> value is Int
             RumblePreferences.GAIN, RumblePreferences.CURVE, RumblePreferences.LOW_WEIGHT, RumblePreferences.HIGH_WEIGHT,

@@ -92,7 +92,8 @@ The paired PC or registered console sends video and audio and receives the user'
   PlayStation tokens are. Microsoft replaces it on use and the new one is stored at once; its reported lifetime is about 90 days. It is deleted by
   **Sign out** (its Undo can take it back from the running app's memory, nothing stays on the device), when Microsoft refuses it (`invalid_grant`), when its key cannot be used, and with the app. Signing out does
   not revoke it at Microsoft. The player's gamertag, his real name where Microsoft gives it to his own account, and his Gamerscore are kept sealed the same way and his picture as a file in the app's cache (`XboxProfileCache`); they go with the
-  sign-in. Access, user, XSTS, streaming and transfer tokens stay in memory only. Nothing of these, nor codes, names, console ids
+  sign-in. The names and ids of the consoles on the start screen, and the name the player gives one, are in the app's private preferences, which no backup holds; the given name is never
+  sent anywhere and goes with **Sign out**. Access, user, XSTS, streaming and transfer tokens stay in memory only. Nothing of these, nor codes, names, console ids
   or addresses, is logged (`XboxLog`). DELOS declares itself to the service as Microsoft's web client on Windows; this is not an official XBOX feature.
   DELOS for Linux has the same in its debug builds (`-PdelosDebug`, `libdelos-xbox-transport.so`), without the test screen. It has no Keystore:
   the refresh token and the profile are sealed the same way under a random 256-bit key in `xbox_tokens.key` in DELOS's
@@ -257,11 +258,11 @@ PlayStation registration credentials also rely on private preferences rather tha
 
 - Delos keeps a small rolling log and, after a crash, a crash file on the device. "Keep diagnostic logs" in
   Settings → About switches both off.
-- **Nothing is uploaded automatically.** A log leaves the device only when the user shares it from Debug info or
-  chooses "Report this problem" (or "Report a problem" in Debug info). In a build that has the report service (below)
+- **Nothing is uploaded automatically.** A log leaves the device only when the user shares it from Settings → About or
+  chooses "Report this problem" (or "Report a problem" in Settings → About). In a build that has the report service (below)
   that uploads the cleaned log and opens a GitHub issue draft with its link in the browser for the user to read and
   submit. An Android TV, which has no browser or app to share with, uploads for "Share diagnostic log" too and shows the
-  log or the draft as a QR code for the phone. "Save the log to Downloads instead", and a build without the service, save a file to Downloads for the user to
+  log or the draft as a QR code for the phone. "Save the log to Downloads instead" ("Save the report" in Settings), and a build without the service, save a file to Downloads for the user to
   attach.
 - Shared logs pass through the scrubber: IP and MAC addresses, PC and account names, console names, PSN account
   IDs, registration keys, other IDs, keys and tokens are replaced. Known gaps: app (game) titles are not removed,

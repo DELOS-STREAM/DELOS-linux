@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">Cette session a été lancée par un autre appareil et ne peut donc pas être quittée. Arrête le stream sur cet appareil ou sur le PC. (Erreur %1$d)</string>
     <string name="conn_launch_failed">Le PC n’a pas pu lancer l’appli</string>
+    <string name="conn_input_denied_controller">Le PC refuse la manette · autorise-la pour cet appareil dans l’interface web du serveur</string>
+    <string name="conn_input_denied_touch">Le PC refuse le tactile · autorise-le pour cet appareil dans l’interface web du serveur</string>
+    <string name="conn_input_denied_pen">Le PC refuse le stylet · autorise-le pour cet appareil dans l’interface web du serveur</string>
+    <string name="conn_input_denied_mouse">Le PC refuse la souris · autorise-la pour cet appareil dans l’interface web du serveur</string>
+    <string name="conn_input_denied_keyboard">Le PC refuse le clavier · autorise-le pour cet appareil dans l’interface web du serveur</string>
 </resources>

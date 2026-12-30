@@ -38,8 +38,7 @@ data class KeyboardStage(val dpPerPx: Float, val metrics: KeyboardMetrics)
 /**
  * How the Full keyboard fits a window (layout prototype `layout-protos2/b/p4-keyboard.html`, variant C, approved 2026-12-15).
  *
- * Standard, tall and wide stages (16:9, 16:10, 4:3, 20:9, 21:9), and every stage with the custom size, keep the keyboard as it always
- * was: its own stage `min(w / 1920, h / 1080)` and [keyboardMetrics]. That stage has no legibility floor, so on a compact stage (1:1,
+ * Standard, tall and wide stages (16:9, 16:10, 4:3, 20:9, 21:9) keep the keyboard as it always was: its own stage `min(w / 1920, h / 1080)` and [keyboardMetrics]. That stage has no legibility floor, so on a compact stage (1:1,
  * the Thor's lower screen) it shrank the 16:9 keyboard to 0.57 and its legends to 14.6 px. There the keyboard takes the shell's
  * stage ([StagePlanner], floored) and the 16:9 key ([KEY], legends 25.5); each key needs at least [Compact.MIN_TARGET] and its legend
  * [LEGEND_PAD] clear of both edges, the rest of a row goes by the weights ([tracks]). The first arrangement whose rows all meet that
@@ -59,11 +58,11 @@ object KeyboardFit {
      * The keyboard in a window [widthDp] × [heightDp]. [measure] gives the width in stage px of a legend drawn at a size in stage px:
      * in the legend face, or the Hide key's (bold, wide spacing) when its third argument is true. It is called only on compact stages.
      */
-    fun stage(widthDp: Float, heightDp: Float, prefs: KeyboardPrefs, measure: (text: String, size: Float, hide: Boolean) -> Float): KeyboardStage {
+    fun stage(widthDp: Float, heightDp: Float, measure: (text: String, size: Float, hide: Boolean) -> Float): KeyboardStage {
         val plan = StagePlanner.plan(widthDp, heightDp)
-        if (plan.shape != StageShape.COMPACT || prefs.autoFitDisabled) {
+        if (plan.shape != StageShape.COMPACT) {
             val dpPerPx = min(widthDp / StagePlanner.STAGE_WIDTH, heightDp / StagePlanner.STAGE_HEIGHT)
-            return KeyboardStage(dpPerPx, keyboardMetrics(widthDp / dpPerPx, prefs, dpPerPx))
+            return KeyboardStage(dpPerPx, keyboardMetrics(widthDp / dpPerPx))
         }
         val body = min(plan.stageWidth - 2f * KeyboardMetrics.SIDE, KeyboardMetrics.MAX_BODY_WIDTH).coerceAtLeast(1f)
         val fontSize = KEY * KeyboardMetrics.FONT_PER_KEY
@@ -132,7 +131,7 @@ object KeyboardFit {
 
 /**
  * How the hint strip under the keys stays one line, in stage px: the title shows only where it has [TITLE_GAP] after the last hint; where
- * the hints alone are wider than the keys (long translations on a narrow stage or a small custom width), the labels of the least important
+ * the hints alone are wider than the keys (long translations on a narrow stage), the labels of the least important
  * ones go and their caps stay ([fitHints]), as in the shell's hint bar.
  */
 object HintStripFit {

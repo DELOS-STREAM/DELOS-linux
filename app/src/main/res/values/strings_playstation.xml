@@ -50,9 +50,7 @@
     <string name="ps_settings_model">%1$s settings</string>
     <string name="ps_model_ps5_meta">HEVC and HDR</string>
     <string name="ps_model_ps4_meta">H.264, no HDR</string>
-    <string name="ps_settings_note">These settings apply to every PlayStation stream. Your PC settings stay as they are.</string>
-    <string name="ps_settings_tab_picture">Picture</string>
-    <string name="ps_settings_tab_network">Network</string>
+    <string name="ps_settings_note">PlayStation streams use these settings. A global one is the same on every platform.</string>
     <string name="ps_settings_keyframe_title">Full frame after a loss</string>
     <string name="ps_settings_keyframe_description">Asks the console for a complete new frame whenever a frame is lost. The picture recovers faster, at the cost of a short burst of data.</string>
     <string name="ps_menu_create">Create</string>
@@ -122,6 +120,9 @@
     <string name="ps_help_video_format_forceh265">HEVC gives a better picture for the same bandwidth and is needed for HDR. The best choice when this device decodes HEVC well.</string>
     <string name="ps_help_frame_pacing_fast_vsync">Synchronizes presentation to the lower of stream FPS and display refresh. Try it for regular timing without the buffering of Smoothest video.</string>
     <string name="ps_help_checkbox_sgsr">Uses DELOS Pearl, our own upscaler, to enlarge a lower-resolution stream on this device. It is guided by Nacre, a small neural network we trained ourselves, which adapts it to each part of the picture and to the stream\'s bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Stream menu changes are saved in these settings, for every game.</string>
+    <string name="ps_help_checkbox_auto_orientation">Starts the stream in portrait or landscape to match how you are holding this device.</string>
+    <string name="ps_help_checkbox_gamepad_motion_sensors">Uses the gyroscope of a connected gamepad that has one: for gyro aiming and for games that read motion. Needs Android 12 or newer. Turn it off if no game uses motion, to save a little power.</string>
+    <string name="ps_help_checkbox_gamepad_motion_other_pads">Off: only PlayStation controllers send their motion. On: the gyroscope of another gamepad, such as an XBOX controller or a Steam Deck, is used too.</string>
     <string name="ps_help_list_sgsr_supersampling_level">For a stream that already fits the screen, renders it at a larger internal size on this device and then reduces it. This can refine edges but uses more GPU time and memory. Stream menu changes are saved in these settings, for every game.</string>
     <string name="ps_help_list_sgsr_supersampling_level_1">Renders a screen-sized stream at 1.33× its width and height, then shrinks it: 1080p becomes 2560 × 1440. Choose it for finer detail at a lower GPU cost than 2×. Stream menu changes are saved in these settings, for every game.</string>
     <string name="ps_help_list_sgsr_supersampling_level_2">Renders a screen-sized stream at twice its width and height, then shrinks it: 1080p becomes 3840 × 2160. Choose it for finer detail with more GPU time and memory available. Stream menu changes are saved in these settings, for every game.</string>

@@ -3,7 +3,7 @@
     <!-- Toasts and short messages that belong to no single screen -->
     <!-- %1$s: file name -->
     <string name="shell_report_saved">Protokoll als %1$s in Downloads gespeichert. Hänge es an das Issue an.</string>
-    <string name="shell_report_save_failed">Das Protokoll konnte nicht gespeichert werden. Teile es über Einstellungen → Über → Debug-Info.</string>
+    <string name="shell_report_save_failed">Das Protokoll konnte nicht gespeichert werden. Teile es über Einstellungen → Über → Diagnose.</string>
     <string name="shell_report_no_browser">Kein Browser verfügbar</string>
     <!-- %1$s: PC name -->
     <string name="shell_retry_unreachable">%1$s ist nicht erreichbar</string>
@@ -31,5 +31,6 @@
     <string name="toast_description">%1$s. %2$s</string>
     <!-- %1$s: the kind word, %2$s: the message, %3$s: the label of the toast's action button -->
     <string name="toast_description_action">%1$s. %2$s. %3$s</string>
+    <string name="stream_screenshot_saved">Screenshot gespeichert</string>
     <string name="stream_screenshot_failed">Screenshot konnte nicht gespeichert werden</string>
 </resources>

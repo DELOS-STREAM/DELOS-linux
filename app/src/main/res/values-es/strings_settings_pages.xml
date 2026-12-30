@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">Mando</string>
+    <string name="settings_page_gyroscope">Giroscopio</string>
+    <string name="settings_page_mouse">Ratón y trackpad</string>
+    <string name="settings_page_keyboard">Teclado</string>
+    <string name="settings_section_touchscreen">Pantalla táctil</string>
+    <string name="settings_page_gamepad_help">Botones, sticks y conexión de un mando por USB.</string>
+    <string name="settings_page_rumble_help">La vibración del juego en el mando y en este dispositivo, y la respuesta al moverte por DELOS.</string>
+    <string name="settings_page_gyroscope_help">Apuntar moviendo el mando o este dispositivo.</string>
+    <string name="settings_page_geranos_help">Controles táctiles: un stick y botones en pantalla para jugar sin mando.</string>
+    <string name="settings_page_mouse_help">Qué hacen un toque en la pantalla, un ratón y un trackpad.</string>
+    <string name="settings_page_keyboard_help">El teclado en pantalla y el físico, tus propios atajos y el portapapeles.</string>
+    <string name="settings_page_menu_help">Qué abre el menú del stream durante el juego.</string>
+    <string name="settings_page_advanced_help">Muestra opciones que la mayoría no necesita:</string>
+    <string name="settings_page_now">Ahora: %1$s</string>
+    <string name="settings_page_line_dead_zone">Zona muerta %1$s</string>
+    <string name="settings_page_line_buttons">botones como en el mando</string>
+    <string name="settings_page_line_buttons_swapped">A/B y X/Y intercambiados</string>
+    <string name="settings_page_line_gamepad">Mando: %1$s</string>
+    <string name="settings_page_line_device">dispositivo: %1$s</string>
+    <string name="settings_page_line_aiming">Apuntado: %1$s</string>
+    <string name="settings_page_line_size">tamaño %1$s</string>
+    <string name="settings_page_line_touch">Toque: %1$s</string>
+    <string name="settings_page_line_trackpad">trackpad %1$s</string>
+    <string name="settings_page_line_mouse">Mando como ratón: %1$s</string>
+    <string name="settings_page_line_keyboard_system">Teclado del sistema</string>
+    <string name="settings_page_line_keyboard_own">Teclado de DELOS</string>
+    <string name="settings_page_line_clipboard_on">portapapeles: se sincroniza solo</string>
+    <string name="settings_page_line_clipboard_off">portapapeles: sin sincronizar</string>
+    <string name="settings_page_line_menu_buttons">o %1$s</string>
+    <string name="settings_page_line_menu_swipe">o deslizar hacia arriba</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d valor</item>
+        <item quantity="many">%d de valores</item>
+        <item quantity="other">%d valores</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">El teclado en pantalla.</string>
+</resources>

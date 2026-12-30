@@ -60,6 +60,8 @@ import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.rememberTagInk
+import com.limelight.shell.ui.tagRim
 import com.limelight.shell.ui.stageUnit
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
@@ -93,22 +95,23 @@ internal fun SectionHeading(icon: String, title: String, count: Int? = null, mod
 /** The look of a tag: a neutral one, or a genre in the game's hue (`.tag.g`). */
 internal enum class TagLook { PLAIN, GENRE }
 
-/** A tag (`.tag`): 40 px high, an optional icon, 19 px text. */
+/** A tag (`.tag`): 40 px high, an optional icon, 19 px text. [onHero]: it lies on the game background itself, so its words follow it ([rememberTagInk]). */
 @Composable
-internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.PLAIN, hue: Float = 200f) {
+internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.PLAIN, hue: Float = 200f, onHero: Boolean = false) {
     val colors = LocalDelosColors.current
     val genre = look == TagLook.GENRE
     // A light theme's pill is a pale tint with dark words, as Home's genre pill (InfoRow.kt)
     val fill = if (!genre) Color.White.copy(alpha = .06f) else if (colors.dark) hsl(hue, 70f, 34f, .3f) else hsl(hue, 70f, 50f, .2f)
     val border = if (!genre) colors.line else hsl(hue, 70f, if (colors.dark) 55f else 40f, .5f)
-    val content = if (!genre) colors.text2 else if (colors.dark) hsl(hue, 80f, 86f) else hsl(hue, 80f, 24f)
+    val words = if (!genre) colors.text2 else if (colors.dark) hsl(hue, 80f, 86f) else hsl(hue, 80f, 24f)
+    val (measured, content) = if (onHero) rememberTagInk(words, fill, overview = true) else Modifier to words
     Row(
         // A TV draws the pill's plate in its shape, without a clip per tag (docs/gui/PERFORMANCE.md)
-        Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, fill, CircleShape))
-            .border(1.px, border, CircleShape).padding(horizontal = 16.px),
+        measured.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, fill, CircleShape))
+            .border(1.px, if (onHero) tagRim(border, content) else border, CircleShape).padding(horizontal = 16.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
-        if (icon != null) Symbol(icon, 23.tpx, if (genre) content else colors.accent2Text)
+        if (icon != null) Symbol(icon, 23.tpx, if (genre || content != words) content else colors.accent2Text)
         BasicText(label, maxLines = 1, style = TextStyle(color = content, fontFamily = Figtree, fontSize = 20.tpx))
     }
 }

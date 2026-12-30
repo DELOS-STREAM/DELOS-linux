@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Commandes tactiles</string>
-    <string name="help_checkbox_geranos">Commandes tactiles (bêta) : un stick et des boutons à l’écran pour jouer sans manette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles se masquent tant qu’une manette est connectée ; le menu du stream peut les afficher ou les masquer.</string>
+    <string name="help_checkbox_geranos">Commandes tactiles (bêta) : un stick et des boutons à l’écran pour jouer sans manette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Le menu du stream peut les afficher ou les masquer.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Seulement sans manette</string>
+    <string name="help_checkbox_geranos_only_without_controller">Les commandes tactiles apparaissent tant qu’aucune manette n’est connectée, ni intégrée, ni en USB ou Bluetooth, et disparaissent dès que tu en connectes une. Désactivé, elles restent aussi avec une manette. Le menu du stream peut les afficher jusqu’à la prochaine connexion ou déconnexion d’une manette.</string>
     <string name="title_list_geranos_layout">Disposition</string>
     <string name="help_list_geranos_layout">Quels boutons sont à l’écran et où.</string>
     <string name="geranos_layout_clean">Épuré</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">Un glissement vers le haut regarde en bas et un glissement vers le bas regarde en haut.</string>
     <string name="title_seekbar_geranos_dead_zone">Zone morte du jeu</string>
     <string name="help_seekbar_geranos_dead_zone">À quel point le jeu laisse bouger un stick avant de réagir. Augmente-la quand de petits glissements ne tournent pas la caméra, diminue-la quand la caméra saute au début d’un glissement.</string>
-    <string name="title_seekbar_geranos_size">Taille des boutons</string>
-    <string name="help_seekbar_geranos_size">La taille des commandes. Elles gardent la même taille réelle sur chaque écran ; sur un très petit écran, elles réduisent pour tenir.</string>
+    <string name="title_seekbar_geranos_scale">Taille des boutons</string>
+    <string name="help_seekbar_geranos_scale">La taille des commandes. 100 %% convient à cet écran : plus grandes sur une tablette, pour que tout reste à portée. Sur un très petit écran, elles réduisent pour tenir.</string>
     <string name="title_seekbar_geranos_opacity">Opacité</string>
     <string name="help_seekbar_geranos_opacity">À quel point les commandes sont visibles. Un bouton appuyé s’affiche toujours clairement. Le menu du stream a le même curseur.</string>
     <string name="title_checkbox_geranos_toggle">Maintenir LT, LB et L3 avec un appui</string>

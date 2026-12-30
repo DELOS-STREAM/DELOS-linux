@@ -22,10 +22,10 @@ class CompanionRoutesTest {
 
     private val routes: List<Screen> = listOf(
         Screen.Home, Screen.Settings, Screen.SettingsSearch, Screen.Profile, Screen.Devices, Screen.Start, Screen.Boot(), Screen.Boot(Screen.Settings),
-        Screen.CreateProfile(false, null), Screen.PairPc(Screen.Start), Screen.DebugInfo, Screen.ReportCode(com.limelight.diag.ReportCode("u", draft = true), Screen.Start), Screen.DeviceDetails, Screen.OscPreview, Screen.GameSettings(pc, app), Screen.Artwork(pc, app),
+        Screen.CreateProfile(false, null), Screen.PairPc(Screen.Start), Screen.DebugInfo(), Screen.ReportCode(com.limelight.diag.ReportCode("u", draft = true), Screen.Start), Screen.DeviceDetails(), Screen.OscPreview(Screen.DebugInfo()), Screen.GameSettings(pc, app), Screen.Artwork(pc, app),
         Screen.Pin("pc-1", "Gaming PC", null, Screen.Start), Screen.PsSettings(true), Screen.PsSettings(false),
         Screen.PsSettingsSearch(true), Screen.PairPs(PsPairStep.Find, Screen.Start),
-        Screen.Xbox(com.limelight.shell.xbox.XboxStep.Consoles, Screen.Start), Screen.XboxSettings(), Screen.XboxSettingsSearch(), Screen.XboxCloud,
+        Screen.Xbox(com.limelight.shell.xbox.XboxStep.Consoles, Screen.Start), Screen.XboxSettings(), Screen.XboxSettingsSearch, Screen.XboxCloud,
     )
 
     @Test fun everyRouteOfTheShellIsListed() {
@@ -54,7 +54,7 @@ class CompanionRoutesTest {
     @Test fun aConsolesScreensWearItsSidesLookAndTheOthersNever() {
         fun sideOf(screen: Screen) = when (screen) {
             is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> PlatformSide.PLAYSTATION
-            is Screen.Xbox, is Screen.XboxSettings, is Screen.XboxSettingsSearch, Screen.XboxCloud -> PlatformSide.XBOX
+            is Screen.Xbox, is Screen.XboxSettings, Screen.XboxSettingsSearch, Screen.XboxCloud -> PlatformSide.XBOX
             else -> PlatformSide.PC
         }
         for (shown in PlatformSide.entries) {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">Manette</string>
+    <string name="settings_page_gyroscope">Gyroscope</string>
+    <string name="settings_page_mouse">Souris et trackpad</string>
+    <string name="settings_page_keyboard">Clavier</string>
+    <string name="settings_section_touchscreen">Écran tactile</string>
+    <string name="settings_page_gamepad_help">Boutons, sticks et connexion d’une manette en USB.</string>
+    <string name="settings_page_rumble_help">Les vibrations du jeu dans la manette et dans cet appareil, et le retour quand tu parcours DELOS.</string>
+    <string name="settings_page_gyroscope_help">Viser en bougeant la manette ou cet appareil.</string>
+    <string name="settings_page_geranos_help">Commandes tactiles : un stick et des boutons à l’écran pour jouer sans manette.</string>
+    <string name="settings_page_mouse_help">Ce que font un toucher de l’écran, une souris et un trackpad.</string>
+    <string name="settings_page_keyboard_help">Le clavier à l’écran et le clavier physique, tes propres raccourcis et le presse-papiers.</string>
+    <string name="settings_page_menu_help">Ce qui ouvre le menu du stream pendant le jeu.</string>
+    <string name="settings_page_advanced_help">Affiche des options dont la plupart des joueurs n’ont pas besoin :</string>
+    <string name="settings_page_now">Actuellement : %1$s</string>
+    <string name="settings_page_line_dead_zone">Zone morte %1$s</string>
+    <string name="settings_page_line_buttons">boutons comme sur la manette</string>
+    <string name="settings_page_line_buttons_swapped">A/B et X/Y échangés</string>
+    <string name="settings_page_line_gamepad">Manette : %1$s</string>
+    <string name="settings_page_line_device">appareil : %1$s</string>
+    <string name="settings_page_line_aiming">Visée : %1$s</string>
+    <string name="settings_page_line_size">taille %1$s</string>
+    <string name="settings_page_line_touch">Toucher : %1$s</string>
+    <string name="settings_page_line_trackpad">trackpad %1$s</string>
+    <string name="settings_page_line_mouse">Manette comme souris : %1$s</string>
+    <string name="settings_page_line_keyboard_system">Clavier du système</string>
+    <string name="settings_page_line_keyboard_own">Clavier DELOS</string>
+    <string name="settings_page_line_clipboard_on">presse-papiers : synchronisé</string>
+    <string name="settings_page_line_clipboard_off">presse-papiers : non synchronisé</string>
+    <string name="settings_page_line_menu_buttons">ou %1$s</string>
+    <string name="settings_page_line_menu_swipe">ou un glissement vers le haut</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d valeur</item>
+        <item quantity="many">%d de valeurs</item>
+        <item quantity="other">%d valeurs</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">Le clavier à l\'écran.</string>
+</resources>

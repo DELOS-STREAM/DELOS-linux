@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -106,17 +108,19 @@ class XboxLibraryTest {
     private var companies = "Someone"
     private var sourceDown = false
     private val looked = ArrayList<String>()
-    private val facts = XboxGameFacts(GameMetadataStore(java.io.File(folderOfFacts(), "facts"), { context.getSharedPreferences("facts", 0) }, object : MetadataProviders {
+    /** Where the sources are asked; a thread of its own where a test holds an answer back. */
+    private var asking: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
+    private val facts by lazy { XboxGameFacts(GameMetadataStore(java.io.File(folderOfFacts(), "facts"), { context.getSharedPreferences("facts", 0) }, object : MetadataProviders {
         override val proxyAvailable = true
         private fun <T> asked(what: String, answer: T): T { looked += what; if (sourceDown) throw IOException("offline"); return answer }
         override fun search(query: String) = asked("search $query", entries)
         override fun game(id: Long) = error("only for a match by hand")
         override fun hdr(candidate: MetadataCandidate): HdrEvidence = error("not for the cloud")
         override fun steamTags(candidate: MetadataCandidate): List<String> = error("not for the cloud")
-        override fun completion(candidate: MetadataCandidate) = asked("time", CompletionTime(1, candidate.name, 5 * 3600L + 90, "https://example.com"))
+        override fun completion(candidate: MetadataCandidate) = timeWaits.await().let { asked("time", CompletionTime(1, candidate.name, 5 * 3600L + 90, "https://example.com")) }
         override fun details(id: Long) = asked("details", json("id" to id, "name" to "Any", "rating" to 81.4, "ratingCount" to 210, "criticRating" to 77.6, "criticRatingCount" to 9,
             "companies" to listOf(json("name" to companies, "developer" to true))).toString())
-    }, { wall }, Dispatchers.Unconfined, Dispatchers.Unconfined))
+    }, { wall }, asking, Dispatchers.Unconfined)) }
     private fun folderOfFacts() = java.nio.file.Files.createTempDirectory("facts").toFile().also { it.deleteOnExit() }
 
     /** Ends the waits of a pause. */
@@ -791,6 +795,9 @@ class XboxLibraryTest {
         assertNull(library.wait("GAME1"))
     }
 
+    /** The time to beat is answered once this is open. */
+    @Volatile private var timeWaits = java.util.concurrent.CountDownLatch(0)
+
     @Test fun ratingsAndTimeToBeatOfTheOneGameThatIsLookedAt() = runBlocking {
         entries = listOf(MetadataCandidate(7, "GAME GAME1", 2026), MetadataCandidate(8, "Game GAME1 II", 2026))
         val library = library()
@@ -798,7 +805,7 @@ class XboxLibraryTest {
         assertEquals("never for the catalogue", emptyList<String>(), looked)
         val expected = CloudFacts(CloudScore(78, 9), CloudScore(81, 210), 301)
         assertEquals(expected, library.facts("GAME1"))
-        assertEquals(listOf("search Game GAME1", "time", "details"), looked)
+        assertEquals("the ratings first, the time takes longer", listOf("search Game GAME1", "details", "time"), looked)
         assertEquals(expected, library.facts("GAME1"))
         assertEquals("kept for a week", 3, looked.size)
         wall += 8 * 24 * 60 * 60_000L
@@ -812,6 +819,26 @@ class XboxLibraryTest {
         looked.clear()
         library.facts("GAME1")
         assertEquals("signing out forgot them", 3, looked.size)
+    }
+
+    @Test fun theRatingsDoNotWaitForTheTimeToBeat() = runBlocking {
+        entries = listOf(MetadataCandidate(7, "Game GAME1", 2026))
+        asking = Dispatchers.IO
+        val library = library()
+        library.shown()
+        timeWaits = java.util.concurrent.CountDownLatch(1)
+        val ratings = CloudFacts(CloudScore(78, 9), CloudScore(81, 210))
+        val rested = kotlinx.coroutines.CompletableDeferred<CloudFacts?>()
+        val first = async { library.facts("GAME1") { rested.complete(it) } }
+        assertEquals(ratings, withTimeout(5_000) { rested.await() })
+        // Opened while the lookup of the game that was rested on still runs
+        val opened = kotlinx.coroutines.CompletableDeferred<CloudFacts?>()
+        val second = async { library.facts("GAME1") { opened.complete(it) } }
+        assertEquals(ratings, withTimeout(5_000) { opened.await() })
+        timeWaits.countDown()
+        assertEquals(301, first.await()!!.beatMinutes)
+        assertEquals(301, second.await()!!.beatMinutes)
+        assertEquals("asked once", listOf("search Game GAME1", "details", "time"), looked)
     }
 
     @Test fun theSourcesAreAskedByTheEnglishName() = runBlocking {

@@ -49,9 +49,7 @@
     <string name="ps_settings_model">%1$s の設定</string>
     <string name="ps_model_ps5_meta">HEVC と HDR</string>
     <string name="ps_model_ps4_meta">H.264、HDR なし</string>
-    <string name="ps_settings_note">この設定はすべての PlayStation ストリームに適用されます。PC の設定は変わりません。</string>
-    <string name="ps_settings_tab_picture">映像</string>
-    <string name="ps_settings_tab_network">ネットワーク</string>
+    <string name="ps_settings_note">この設定はすべての PlayStation ストリームに適用されます。共通の設定はどのプラットフォームでも同じです。</string>
     <string name="ps_settings_keyframe_title">損失後にフルフレーム</string>
     <string name="ps_settings_keyframe_description">フレームが欠けるたびに、本体へ完全な新しいフレームを要求します。映像の回復が速くなる代わりに、一時的にデータが増えます。</string>
     <string name="ps_menu_create">クリエイト</string>
@@ -121,6 +119,9 @@
     <string name="ps_help_video_format_forceh265">HEVC は同じ帯域でより高画質な映像を提供し、HDR にも必要です。このデバイスが HEVC を問題なくデコードできる場合に最適です。</string>
     <string name="ps_help_frame_pacing_fast_vsync">ストリームのFPSとディスプレイのリフレッシュレートのうち低い方に表示を同期します。最も滑らかな映像のようなバッファリングなしで規則的なタイミングを得たいときにお試しください。</string>
     <string name="ps_help_checkbox_sgsr">私たち独自のアップスケーラー DELOS Pearl で、このデバイス上で低い解像度のストリームを拡大します。私たちが自ら学習させた小さなニューラルネットワーク Nacre が映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU の負荷が増えます。ストリームメニューでの変更はこの設定に保存され、すべてのゲームに適用されます。</string>
+    <string name="ps_help_checkbox_auto_orientation">このデバイスの持ち方に合わせて、縦または横でストリームを始めます。</string>
+    <string name="ps_help_checkbox_gamepad_motion_sensors">接続したゲームパッドのジャイロを使います。ジャイロエイムと、動きを読み取るゲームで使われます。Android 12 以降が必要です。動きを使うゲームがなければ、オフにすると少し節電できます。</string>
+    <string name="ps_help_checkbox_gamepad_motion_other_pads">オフ: PlayStation コントローラーだけが動きを送ります。オン: XBOX コントローラーや Steam Deck など、ほかのゲームパッドのジャイロも使います。</string>
     <string name="ps_help_list_sgsr_supersampling_level">すでに画面に収まっているストリームを、このデバイス上でより大きな内部サイズでレンダリングしてから縮小します。輪郭が滑らかになることがありますが、GPU時間とメモリを多く使います。ストリームメニューでの変更はこの設定に保存され、すべてのゲームに適用されます。</string>
     <string name="ps_help_list_sgsr_supersampling_level_1">画面サイズのストリームを幅と高さ1.33倍でレンダリングしてから縮小します。1080pは2560 × 1440になります。2×より少ないGPU負荷で細部を精細にしたいときに選んでください。ストリームメニューでの変更はこの設定に保存され、すべてのゲームに適用されます。</string>
     <string name="ps_help_list_sgsr_supersampling_level_2">画面サイズのストリームを幅と高さ2倍でレンダリングしてから縮小します。1080pは3840 × 2160になります。GPU時間とメモリに余裕があり、細部を精細にしたいときに選んでください。ストリームメニューでの変更はこの設定に保存され、すべてのゲームに適用されます。</string>

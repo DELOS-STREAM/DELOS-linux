@@ -47,7 +47,6 @@
     <string name="settings_fps_custom">Personnalisée (%1$s FPS)</string>
     <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">Personnalisé</string>
-    <string name="settings_layout_number">Disposition %1$d</string>
     <string name="settings_choice_unavailable">%1$s (indisponible)</string>
     <string name="settings_error_resolution_format">Utilise largeur x hauteur, par exemple 1920x1080</string>
     <string name="settings_error_fps_range">Saisis une fréquence d’images supérieure à 0 et jusqu’à 1000</string>

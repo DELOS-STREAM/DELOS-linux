@@ -411,6 +411,6 @@ fun DeviceDetailsScreen() {
     // Centred in the content area (L1–L3), the OK button's focus ring counted
     Box(Modifier.fillMaxSize().contentAreaPadding(reach = FocusSpacing.PILL.reach(PILL_HEIGHT)), contentAlignment = Alignment.Center) {
         DeviceDetailsPage(res.getString(R.string.device_details_title), res.getString(R.string.device_details_note), details,
-            onOk = { shell.navigate(Screen.DeviceDetails.back) }, onPages = { shell.deviceDetailsPages = it })
+            onOk = { shell.back() }, onPages = { shell.deviceDetailsPages = it })
     }
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">Gamepad</string>
+    <string name="settings_page_gyroscope">Gyroskop</string>
+    <string name="settings_page_mouse">Myš a trackpad</string>
+    <string name="settings_page_keyboard">Klávesnice</string>
+    <string name="settings_section_touchscreen">Dotyková obrazovka</string>
+    <string name="settings_page_gamepad_help">Tlačítka, páčky a připojení gamepadu přes USB.</string>
+    <string name="settings_page_rumble_help">Vibrace ze hry v gamepadu a v tomto zařízení a odezva při procházení aplikace DELOS.</string>
+    <string name="settings_page_gyroscope_help">Míření pohybem gamepadu nebo tohoto zařízení.</string>
+    <string name="settings_page_geranos_help">Dotykové ovládání: páčka a tlačítka na obrazovce pro hraní bez gamepadu.</string>
+    <string name="settings_page_mouse_help">Co dělá dotyk na obrazovce, myš a trackpad.</string>
+    <string name="settings_page_keyboard_help">Klávesnice na obrazovce i fyzická, vlastní zkratky a schránka.</string>
+    <string name="settings_page_menu_help">Čím se při hře otevře menu streamu.</string>
+    <string name="settings_page_advanced_help">Ukáže volby, které většina hráčů nepotřebuje:</string>
+    <string name="settings_page_now">Teď: %1$s</string>
+    <string name="settings_page_line_dead_zone">Mrtvá zóna %1$s</string>
+    <string name="settings_page_line_buttons">tlačítka jako na gamepadu</string>
+    <string name="settings_page_line_buttons_swapped">A/B a X/Y prohozené</string>
+    <string name="settings_page_line_gamepad">Gamepad: %1$s</string>
+    <string name="settings_page_line_device">zařízení: %1$s</string>
+    <string name="settings_page_line_aiming">Míření: %1$s</string>
+    <string name="settings_page_line_size">velikost %1$s</string>
+    <string name="settings_page_line_touch">Dotyk: %1$s</string>
+    <string name="settings_page_line_trackpad">trackpad %1$s</string>
+    <string name="settings_page_line_mouse">Gamepad jako myš: %1$s</string>
+    <string name="settings_page_line_keyboard_system">Systémová klávesnice</string>
+    <string name="settings_page_line_keyboard_own">Klávesnice DELOS</string>
+    <string name="settings_page_line_clipboard_on">schránka: přenáší se sama</string>
+    <string name="settings_page_line_clipboard_off">schránka: nepřenáší se</string>
+    <string name="settings_page_line_menu_buttons">nebo %1$s</string>
+    <string name="settings_page_line_menu_swipe">nebo přejetí nahoru</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="one">%d hodnota</item>
+        <item quantity="few">%d hodnoty</item>
+        <item quantity="many">%d hodnoty</item>
+        <item quantity="other">%d hodnot</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">Klávesnice na obrazovce.</string>
+</resources>

@@ -17,7 +17,6 @@
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">마우스 에뮬레이션 켜짐</string>
     <string name="stream_mouse_emulation_off">마우스 에뮬레이션 꺼짐</string>
-    <string name="keyboard_custom_keys_error">사용자 지정 키를 불러오지 못했어요</string>
     <!-- An opened .art shortcut file that is damaged, too large or not readable -->
     <string name="scut_art_unreadable">이 바로가기 파일을 읽을 수 없어요</string>
 

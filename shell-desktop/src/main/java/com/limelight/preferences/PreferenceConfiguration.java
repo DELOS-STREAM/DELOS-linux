@@ -75,12 +75,15 @@ public class PreferenceConfiguration {
     private static final String ANALOG_SCROLLING_PREF_STRING = "analog_scrolling";
     private static final String MOUSE_NAV_BUTTONS_STRING = "checkbox_mouse_nav_buttons";
     static final String UNLOCK_FPS_STRING = "checkbox_unlock_fps";
-    private static final String VIBRATE_FALLBACK_PREF_STRING = "checkbox_vibrate_fallback";
+    /** When this device's own motor plays the game's rumble, and when its motion sensors answer the game: a DEVICE_* value each. */
+    public static final String DEVICE_VIBRATION_PREF_STRING = "list_device_vibration";
+    public static final String DEVICE_MOTION_PREF_STRING = "list_device_motion";
+    public static final String DEVICE_OFF = "off";
+    /** Where the gamepad cannot. */
+    public static final String DEVICE_FALLBACK = "fallback";
+    public static final String DEVICE_ALWAYS = "always";
     private static final String VIBRATE_FALLBACK_STRENGTH_PREF_STRING = "seekbar_vibrate_fallback_strength";
     private static final String FLIP_FACE_BUTTONS_PREF_STRING = "checkbox_flip_face_buttons";
-    public static final String BACK_GAME_BAR_PREF_STRING = "checkbox_back_game_bar";
-    /** Back is Guide on a PC stream unless the player chose the menu for it (owner, 2026-12-28; off until 1.8). */
-    public static final boolean DEFAULT_BACK_GAME_BAR = true;
 //    static final String TOUCHSCREEN_TRACKPAD_PREF_STRING = "checkbox_touchscreen_trackpad";
     private static final String FRAME_PACING_PREF_STRING = "frame_pacing";
     private static final String LOW_LATENCY_FRAME_BALANCE_PREF_STRING = "pref_low_latency_frame_balance";
@@ -91,14 +94,11 @@ public class PreferenceConfiguration {
     private static final String GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING = "checkbox_gamepad_touchpad_as_mouse";
     private static final String GAMEPAD_MOTION_SENSORS_PREF_STRING = "checkbox_gamepad_motion_sensors";
     private static final String GAMEPAD_MOTION_OTHER_PADS_PREF_STRING = "checkbox_gamepad_motion_other_pads";
-    private static final String GAMEPAD_MOTION_FALLBACK_PREF_STRING = "checkbox_gamepad_motion_fallback";
-    private static final String FORCE_MOTION_SENSORS_FALLBACK_PREF_STRING = "checkbox_force_device_motion";
     public static final String GYRO_SMOOTHING_PREF_STRING = "seekbar_gyro_smoothing";
 
     private static final String ENABLE_RUMBLE_PREF_STRING = "checkbox_enable_rumble";
     private static final String PREVENT_PACKET_LOSS_PREF_STRING = "checkbox_prevent_packet_loss";
 
-    private static final String LIST_ONSCREEN_KEYBOARD_ALIGN_MODE = "list_onscreen_keyboard_align_mode";
 
     private static final String CHECKBOX_ENABLE_BATTERY_REPORT = "checkbox_gamepad_enable_battery_report";
     private static final String CHECKBOX_FORCE_QWERTY = "checkbox_force_qwerty";
@@ -113,20 +113,12 @@ public class PreferenceConfiguration {
 
     // Portrait mode
     private static final String CHECKBOX_AUTO_ORIENTATION = "checkbox_auto_orientation";
-    // On-screen special keys
-    private static final String CHECKBOX_ENABLE_KEYBOARD = "checkbox_enable_keyboard";
-
-    // On-screen special keys: vibration
+    // The Full keyboard: vibration
     private static final String CHECKBOX_ENABLE_KEYBOARD_VIBRATE = "checkbox_vibrate_keyboard";
-
-    // On-screen special keys: their opacity, and sticks that start where the thumb lands
-    public static final String KEY_GRID_OPACITY = "seekbar_key_grid_opacity";
-    public static final String KEY_GRID_FREE_STICK = "checkbox_key_grid_free_stick";
 
     // Touchscreen sensitivity
     private static final String SEEKBAR_TOUCH_SENSITIVITY = "seekbar_touch_sensitivity_opacity_x";
-    private static final String SEEKBAR_TRACKPAD_SENSITIVITY_X = "seekbar_trackpad_sensitivity_x";
-    private static final String SEEKBAR_TRACKPAD_SENSITIVITY_Y = "seekbar_trackpad_sensitivity_y";
+    private static final String SEEKBAR_TRACKPAD_SENSITIVITY = "seekbar_trackpad_sensitivity_x";
     private static final String CHECKBOX_TRACKPAD_DRAG_DROP_VIBRATION = "checkbox_trackpad_drag_drop_vibration";
     private static final String SEEKBAR_TRACKPAD_DRAG_DROP_THRESHOLD = "seekbar_trackpad_drag_drop_threshold";
     private static final String CHECKBOX_TRACKPAD_SWAP_AXIS = "checkbox_trackpad_swap_axis";
@@ -159,7 +151,6 @@ public class PreferenceConfiguration {
     private static final String DEFAULT_ANALOG_STICK_FOR_SCROLLING = "right";
     private static final boolean DEFAULT_MOUSE_NAV_BUTTONS = false;
     private static final boolean DEFAULT_UNLOCK_FPS = false;
-    private static final boolean DEFAULT_VIBRATE_FALLBACK = false;
     private static final int DEFAULT_VIBRATE_FALLBACK_STRENGTH = 100;
     private static final boolean DEFAULT_FLIP_FACE_BUTTONS = false;
     private static final boolean DEFAULT_TOUCHSCREEN_TRACKPAD = true;
@@ -173,8 +164,6 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_GAMEPAD_MOTION_SENSORS = true;
     // Off: a pad that is not a PlayStation pad and announced motion would be shown by the PC as a PlayStation pad (PadArrival)
     private static final boolean DEFAULT_GAMEPAD_MOTION_OTHER_PADS = false;
-    private static final boolean DEFAULT_GAMEPAD_MOTION_FALLBACK = false;
-    private static final boolean DEFAULT_FORCE_MOTION_SENSORS_FALLBACK = false;
     public static final int DEFAULT_GYRO_SMOOTHING = 0;
     private static final boolean DEFAULT_ENABLE_RUMBLE = true;
     private static final boolean DEFAULT_PREVENT_PACKET_LOSS = false;
@@ -186,13 +175,11 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_SMART_CLIPBOARD_SYNC_TOAST = true;
     private static final boolean DEFAULT_HIDE_CLIPBOARD_CONTENT = true;
     private static final boolean DEFAULT_ENABLE_STICKY_MODIFIER_KEY_VIRTUAL_KEYBOARD = true;
-    private static final int DEFAULT_TRACKPAD_SENSITIVITY_X = 100;
-    private static final int DEFAULT_TRACKPAD_SENSITIVITY_Y = 100;
+    private static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
     private static final boolean DEFAULT_TRACKPAD_DRAG_DROP_VIBRATION = false;
     private static final int DEFAULT_TRACKPAD_DRAG_DROP_THRESHOLD = 250;
     private static final boolean DEFAULT_TRACKPAD_SWAP_AXIS = false;
     private static final boolean DEFAULT_ENABLE_COMMIT_TEXT = false;
-    private static final String DEFAULT_ONSCREEN_KEYBOARD_ALIGN_MODE = "center";
 
     private static final boolean DEFAULT_REMEMBER_ZOOM_PAN = false;
     private static final float DEFAULT_ZOOM_SCALE = 1.0f;
@@ -225,9 +212,10 @@ public class PreferenceConfiguration {
     public boolean pyroWaveChroma444;
     public int framePacingWarpFactor = 0;
     public int deadzonePercentage;
-    public int keyGridOpacity;
     /** DELOS Geranos, the touch gamepad. */
     public boolean geranos;
+    /** They stay away while a controller is there. */
+    public volatile boolean geranosOnlyWithout;
     public com.limelight.binding.input.geranos.GeranosSettings geranosSettings;
     public boolean geranosHaptics;
     /** The game's rumble on this device while playing by touch. */
@@ -240,22 +228,18 @@ public class PreferenceConfiguration {
     public void setGeranos(java.util.Map<String, Object> values) {
         geranosValues = values;
         geranos = Boolean.TRUE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED));
+        geranosOnlyWithout = !Boolean.FALSE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.ONLY_WITHOUT));
         geranosSettings = com.limelight.binding.input.geranos.GeranosPrefs.read(values);
         geranosHaptics = Boolean.TRUE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.HAPTICS));
         geranosRumble = Boolean.TRUE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.RUMBLE));
         geranosOpacity = (Integer) values.get(com.limelight.binding.input.geranos.GeranosPrefs.OPACITY);
     }
     public int oscKeyboardOpacity;
-    public int onscreenKeyboardHeight;
-    public boolean onscreenKeyboardAutoFitDisabled;
-    public int onscreenKeyboardWidth;
-    public String onscreenKeyboardAlignMode;
     public boolean enforceDisplayMode, useVirtualDisplay, playHostAudio, disableWarnings;
     public ScaleMode videoScaleMode;
     /** The Variable refresh rate setting: {@code auto}, {@code on} or {@code off} ({@link com.limelight.binding.video.VrrMode}). */
     public String vrrSetting = DEFAULT_VRR;
     public boolean multiController, usbDriver, flipFaceButtons;
-    public boolean backGameBar;
     public boolean enableBatteryReport;
     public boolean forceQwerty;
     public boolean rightAltAsMeta;
@@ -280,12 +264,8 @@ public class PreferenceConfiguration {
     public int resolutionScaleFactor;
     // Portrait mode
     public boolean autoOrientation;
-    // Virtual on-screen keyboard keys
-    public boolean enableKeyboard;
     // Fix Joy-Con D-pad
     public boolean enableJoyConFix;
-
-    public boolean keyGridFreeStick;
 
     public boolean enableFullExDisplay;
 
@@ -293,8 +273,7 @@ public class PreferenceConfiguration {
     public boolean alignDisplayTopCenter;
 
     // Touchscreen sensitivity
-    public int touchSensitivityX;
-    public int touchSensitivityY;
+    public int touchSensitivity;
     // Re-center automatically when leaving the bounds
     public boolean touchSensitivityRotationAuto;
 
@@ -306,8 +285,6 @@ public class PreferenceConfiguration {
 
     // Trackpad mode sensitivity
     public int touchPadSensitivity;
-
-    public int touchPadYSensitity;
 
     // Multi-touch mode
     public boolean enableMultiTouchScreen;
@@ -328,12 +305,9 @@ public class PreferenceConfiguration {
 
     public boolean enableKeyboardVibrate;
 
-    public boolean enableKeyboardSquare;
-
     // Official virtual button style
 
-    public int trackpadSensitivityX;
-    public int trackpadSensitivityY;
+    public int trackpadSensitivity;
     public boolean trackpadDragDropVibration;
     public int trackpadDragDropThreshold;
     public boolean trackpadSwapAxis;
@@ -890,7 +864,6 @@ public class PreferenceConfiguration {
 
         config.deadzonePercentage = prefs.getInt(DEADZONE_PREF_STRING, DEFAULT_DEADZONE);
 
-        config.keyGridOpacity = prefs.getInt(KEY_GRID_OPACITY, DEFAULT_OPACITY);
         config.setGeranos(com.limelight.binding.input.geranos.GeranosPrefs.values(prefs));
 
         // Checkbox preferences
@@ -936,19 +909,16 @@ public class PreferenceConfiguration {
         config.mouseEmulation = prefs.getBoolean(MOUSE_EMULATION_STRING, DEFAULT_MOUSE_EMULATION);
         config.mouseNavButtons = prefs.getBoolean(MOUSE_NAV_BUTTONS_STRING, DEFAULT_MOUSE_NAV_BUTTONS);
         config.unlockFps = prefs.getBoolean(UNLOCK_FPS_STRING, DEFAULT_UNLOCK_FPS);
-        config.vibrateFallbackToDevice = prefs.getBoolean(VIBRATE_FALLBACK_PREF_STRING, DEFAULT_VIBRATE_FALLBACK);
+        String deviceVibration = prefs.getString(DEVICE_VIBRATION_PREF_STRING, DEVICE_OFF);
+        config.enableDeviceRumble = DEVICE_ALWAYS.equals(deviceVibration);
+        config.vibrateFallbackToDevice = config.enableDeviceRumble || DEVICE_FALLBACK.equals(deviceVibration);
         config.vibrateFallbackToDeviceStrength = prefs.getInt(VIBRATE_FALLBACK_STRENGTH_PREF_STRING, DEFAULT_VIBRATE_FALLBACK_STRENGTH);
         config.flipFaceButtons = prefs.getBoolean(FLIP_FACE_BUTTONS_PREF_STRING, DEFAULT_FLIP_FACE_BUTTONS);
-        // Delos: kept in the user profile's own settings (like the stream menu buttons), not in the projected stream profile
-        config.backGameBar = com.limelight.shell.data.ProfileStore.Companion.currentSettings(context)
-                .getBoolean(BACK_GAME_BAR_PREF_STRING, DEFAULT_BACK_GAME_BAR);
 //        config.touchscreenTrackpad = prefs.getBoolean(TOUCHSCREEN_TRACKPAD_PREF_STRING, DEFAULT_TOUCHSCREEN_TRACKPAD);
         config.autoOrientation = prefs.getBoolean(CHECKBOX_AUTO_ORIENTATION,false);
         config.autoInvertVideoResolution = prefs.getBoolean(AUTO_INVERT_VIDEO_RESOLUTION_PREF_STRING, DEFAULT_AUTO_INVERT_VIDEO_RESOLUTION);
         config.resolutionScaleFactor = prefs.getInt(RESOLUTION_SCALE_FACTOR_PREF_STRING, DEFAULT_RESOLUTION_SCALE_FACTOR);
 
-
-        config.enableKeyboard = prefs.getBoolean(CHECKBOX_ENABLE_KEYBOARD,false);
 
         config.enableKeyboardVibrate = prefs.getBoolean(CHECKBOX_ENABLE_KEYBOARD_VIBRATE,false);
         // Joy-Con compatibility (the key of the Settings row; an older reader asked for "checkbox_joycon_fix", which nothing writes)
@@ -956,20 +926,12 @@ public class PreferenceConfiguration {
         // Full keyboard opacity
         config.oscKeyboardOpacity = prefs.getInt("seekbar_keyboard_axi_opacity",DEFAULT_OPACITY);
 
-        config.onscreenKeyboardHeight = prefs.getInt("seekbar_onscreen_keyboard_height",200);
-        config.onscreenKeyboardAutoFitDisabled = prefs.getBoolean("onscreen_keyboard_autofit",false);
-        config.onscreenKeyboardWidth = prefs.getInt("seekbar_onscreen_keyboard_width",1000);
-        config.onscreenKeyboardAlignMode = prefs.getString(LIST_ONSCREEN_KEYBOARD_ALIGN_MODE, DEFAULT_ONSCREEN_KEYBOARD_ALIGN_MODE);
-
-        config.keyGridFreeStick = prefs.getBoolean(KEY_GRID_FREE_STICK, false);
 
         config.enableFullExDisplay=prefs.getBoolean("checkbox_enable_fullexdisplay",false);
 
         config.alignDisplayTopCenter =prefs.getBoolean("checkbox_enable_view_top_center",false);
 
-        config.touchSensitivityX =prefs.getInt(SEEKBAR_TOUCH_SENSITIVITY,100);
-
-        config.touchSensitivityY=prefs.getInt("seekbar_touch_sensitivity_opacity_y",100);
+        config.touchSensitivity = prefs.getInt(SEEKBAR_TOUCH_SENSITIVITY, 100);
 
         config.touchSensitivityRotationAuto=prefs.getBoolean("checkbox_enable_touch_sensitivity_rotation_auto",true);
 
@@ -984,18 +946,11 @@ public class PreferenceConfiguration {
 
         config.disableDefaultExtraKeys =prefs.getBoolean("checkbox_enable_clear_default_special_button", false);
 
-        config.enableDeviceRumble=prefs.getBoolean("checkbox_enable_device_rumble", false);
-
         config.enableCommitText = prefs.getBoolean(CHECKBOX_ENABLE_COMMIT_TEXT, DEFAULT_ENABLE_COMMIT_TEXT);
-
-        config.enableKeyboardSquare=prefs.getBoolean("checkbox_enable_keyboard_square",false);
 
         config.touchPadSensitivity=prefs.getInt("seekbar_touchpad_sensitivity_opacity",100);
 
-        config.touchPadYSensitity=prefs.getInt("seekbar_touchpad_sensitivity_y_opacity",100);
-
-        config.trackpadSensitivityX = prefs.getInt(SEEKBAR_TRACKPAD_SENSITIVITY_X, DEFAULT_TRACKPAD_SENSITIVITY_X);
-        config.trackpadSensitivityY = prefs.getInt(SEEKBAR_TRACKPAD_SENSITIVITY_Y, DEFAULT_TRACKPAD_SENSITIVITY_Y);
+        config.trackpadSensitivity = prefs.getInt(SEEKBAR_TRACKPAD_SENSITIVITY, DEFAULT_TRACKPAD_SENSITIVITY);
         config.trackpadDragDropVibration = prefs.getBoolean(CHECKBOX_TRACKPAD_DRAG_DROP_VIBRATION, DEFAULT_TRACKPAD_DRAG_DROP_VIBRATION);
         config.trackpadDragDropThreshold = prefs.getInt(SEEKBAR_TRACKPAD_DRAG_DROP_THRESHOLD, DEFAULT_TRACKPAD_DRAG_DROP_THRESHOLD);
         config.trackpadSwapAxis = prefs.getBoolean(CHECKBOX_TRACKPAD_SWAP_AXIS, DEFAULT_TRACKPAD_SWAP_AXIS);
@@ -1016,8 +971,9 @@ public class PreferenceConfiguration {
         config.gamepadTouchpadAsMouse = prefs.getBoolean(GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING, DEFAULT_GAMEPAD_TOUCHPAD_AS_MOUSE);
         config.gamepadMotionSensors = prefs.getBoolean(GAMEPAD_MOTION_SENSORS_PREF_STRING, DEFAULT_GAMEPAD_MOTION_SENSORS);
         config.gamepadMotionOtherPads = prefs.getBoolean(GAMEPAD_MOTION_OTHER_PADS_PREF_STRING, DEFAULT_GAMEPAD_MOTION_OTHER_PADS);
-        config.gamepadMotionSensorsFallbackToDevice = prefs.getBoolean(GAMEPAD_MOTION_FALLBACK_PREF_STRING, DEFAULT_GAMEPAD_MOTION_FALLBACK);
-        config.forceMotionSensorsFallbackToDevice = prefs.getBoolean(FORCE_MOTION_SENSORS_FALLBACK_PREF_STRING, DEFAULT_FORCE_MOTION_SENSORS_FALLBACK);
+        String deviceMotion = prefs.getString(DEVICE_MOTION_PREF_STRING, DEVICE_OFF);
+        config.forceMotionSensorsFallbackToDevice = DEVICE_ALWAYS.equals(deviceMotion);
+        config.gamepadMotionSensorsFallbackToDevice = config.forceMotionSensorsFallbackToDevice || DEVICE_FALLBACK.equals(deviceMotion);
         config.gyroSmoothing = Math.max(0, Math.min(100, prefs.getInt(GYRO_SMOOTHING_PREF_STRING, DEFAULT_GYRO_SMOOTHING)));
         config.ambient = new com.limelight.binding.video.AmbientSettings(
                 prefs.getBoolean(com.limelight.binding.video.AmbientSettings.KEY_ENABLED, false),
@@ -1029,9 +985,9 @@ public class PreferenceConfiguration {
         config.rumbleTranslatorEnabled = RumblePreferences.isEnabled(prefs);
         config.rumbleProfile = RumblePreferences.readProfile(prefs);
         config.rumblePreset = RumblePreferences.activePreset(prefs);
-        // The user profile's own settings with this game's launch values over them (a PlayStation stream has none)
-        config.controllerRumbleIntensity = RumblePreferences.intensity(com.limelight.shell.settings.GameSettingsStore.overlay(
-                context, com.limelight.shell.data.ProfileStore.Companion.currentSettings(context)));
+        // A console's own; for a PC the user profile's with this game's launch values over it
+        config.controllerRumbleIntensity = RumblePreferences.intensity(com.limelight.shell.settings.ConsoleStorage.isConsole(prefs) ? prefs
+                : com.limelight.shell.settings.GameSettingsStore.overlay(context, com.limelight.shell.data.ProfileStore.Companion.currentSettings(context)));
         config.preventPacketLoss = prefs.getBoolean(PREVENT_PACKET_LOSS_PREF_STRING, DEFAULT_PREVENT_PACKET_LOSS);
 
         // Read custom values

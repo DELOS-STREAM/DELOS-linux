@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">此会话由其他设备启动，因此无法退出。请在该设备或 PC 上结束串流。（错误 %1$d）</string>
     <string name="conn_launch_failed">PC 无法启动该应用</string>
+    <string name="conn_input_denied_controller">PC 不允许此设备使用手柄 ·\n请在服务器的网页界面中更改设备权限</string>
+    <string name="conn_input_denied_touch">PC 不允许此设备使用触摸 ·\n请在服务器的网页界面中更改设备权限</string>
+    <string name="conn_input_denied_pen">PC 不允许此设备使用触控笔 ·\n请在服务器的网页界面中更改设备权限</string>
+    <string name="conn_input_denied_mouse">PC 不允许此设备使用鼠标 ·\n请在服务器的网页界面中更改设备权限</string>
+    <string name="conn_input_denied_keyboard">PC 不允许此设备使用键盘 ·\n请在服务器的网页界面中更改设备权限</string>
 </resources>

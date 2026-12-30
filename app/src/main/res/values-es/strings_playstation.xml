@@ -49,9 +49,7 @@
     <string name="ps_settings_model">Ajustes de %1$s</string>
     <string name="ps_model_ps5_meta">HEVC y HDR</string>
     <string name="ps_model_ps4_meta">H.264, sin HDR</string>
-    <string name="ps_settings_note">Estos ajustes se aplican a cada transmisión de PlayStation. Los ajustes de tus PC no cambian.</string>
-    <string name="ps_settings_tab_picture">Imagen</string>
-    <string name="ps_settings_tab_network">Red</string>
+    <string name="ps_settings_note">Estos ajustes se aplican a cada stream de PlayStation. Los globales son iguales en todas las plataformas.</string>
     <string name="ps_settings_keyframe_title">Fotograma completo tras una pérdida</string>
     <string name="ps_settings_keyframe_description">Pide a la consola un fotograma completo nuevo cada vez que se pierde uno. La imagen se recupera antes, a cambio de un breve pico de datos.</string>
     <string name="ps_menu_create">Crear</string>
@@ -121,6 +119,9 @@
     <string name="ps_help_video_format_forceh265">HEVC ofrece mejor imagen con el mismo ancho de banda y es necesario para HDR. La mejor opción si este dispositivo decodifica bien HEVC.</string>
     <string name="ps_help_frame_pacing_fast_vsync">Sincroniza la presentación con el menor valor entre los FPS del stream y la frecuencia de la pantalla. Pruébalo para una sincronización regular sin el búfer de Vídeo más fluido.</string>
     <string name="ps_help_checkbox_sgsr">Usa DELOS Pearl, nuestro propio escalador, para ampliar un stream de menor resolución en este dispositivo. Lo guía Nacre, una pequeña red neuronal que entrenamos nosotros mismos, que lo adapta a cada parte de la imagen y al bitrate del stream: limpia la compresión y mantiene nítidas las texturas. Consume GPU. Los cambios del menú del stream se guardan en estos ajustes, para todos los juegos.</string>
+    <string name="ps_help_checkbox_auto_orientation">Inicia el stream en vertical u horizontal según cómo sujetes este dispositivo.</string>
+    <string name="ps_help_checkbox_gamepad_motion_sensors">Usa el giroscopio de un mando conectado que lo tenga: para apuntar con el giroscopio y para juegos que leen el movimiento. Necesita Android 12 o posterior. Desactívalo si ningún juego usa el movimiento para ahorrar algo de energía.</string>
+    <string name="ps_help_checkbox_gamepad_motion_other_pads">Desactivado: solo los mandos de PlayStation envían su movimiento. Activado: también se usa el giroscopio de otro mando, como un mando de XBOX o una Steam Deck.</string>
     <string name="ps_help_list_sgsr_supersampling_level">Si el stream ya se ajusta a la pantalla, lo renderiza a un tamaño interno mayor en este dispositivo y luego lo reduce. Puede refinar los bordes, pero usa más tiempo de GPU y memoria. Los cambios del menú del stream se guardan en estos ajustes, para todos los juegos.</string>
     <string name="ps_help_list_sgsr_supersampling_level_1">Renderiza un stream del tamaño de la pantalla a 1,33× su anchura y altura y luego lo reduce: 1080p pasa a 2560 × 1440. Elígelo para obtener más detalle con un coste de GPU menor que 2×. Los cambios del menú del stream se guardan en estos ajustes, para todos los juegos.</string>
     <string name="ps_help_list_sgsr_supersampling_level_2">Renderiza un stream del tamaño de la pantalla al doble de su anchura y altura y luego lo reduce: 1080p pasa a 3840 × 2160. Elígelo para obtener más detalle si tienes tiempo de GPU y memoria disponibles. Los cambios del menú del stream se guardan en estos ajustes, para todos los juegos.</string>

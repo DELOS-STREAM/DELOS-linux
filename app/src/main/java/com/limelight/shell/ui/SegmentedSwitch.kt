@@ -90,7 +90,7 @@ private fun Segment(label: String, index: Int, on: Boolean, height: Float, reach
     Box(
         Modifier.padding(start = if (index == 0) 0.dp else SEGMENT_GAP.px).selectionPillTarget(on)
             .then(
-                if (target != null) target.focusEffects(onClick = { pick() }, corner = 999f, focusScale = 1f, ring = FocusRing(4f, 3f), glow = null,
+                if (target != null) target.focusEffects(onClick = { pick() }, corner = 999f, focusScale = 1f, ring = FocusRing(4f, 3f, drops = .09f), glow = null,
                     clickCue = null, onFocusChange = { if (it && !on) pick() })
                 else Modifier.overdraw(0.dp, reach.px).pointerInput(on) {
                     detectTapGestures {

@@ -90,6 +90,7 @@ object ShellKeyMap {
         SDL_RIGHTSTICK -> ShellKeys.KEYCODE_BUTTON_THUMBR
         SDL_LEFTSHOULDER -> ShellKeys.KEYCODE_BUTTON_L1
         SDL_RIGHTSHOULDER -> ShellKeys.KEYCODE_BUTTON_R1
+        SDL_MISC1 -> KEYCODE_SHARE
         SDL_DPAD_UP -> ShellKeys.KEYCODE_DPAD_UP
         SDL_DPAD_DOWN -> ShellKeys.KEYCODE_DPAD_DOWN
         SDL_DPAD_LEFT -> ShellKeys.KEYCODE_DPAD_LEFT
@@ -134,6 +135,12 @@ object ShellKeyMap {
     const val SDL_Y = 3
     const val SDL_BACK = 4
     const val SDL_GUIDE = 5
+    /**
+     * A pad's Share, Android's KEYCODE_MEDIA_RECORD. SDL calls a DualSense's Mute (the native bridge does not report it) and the Steam
+     * Deck's quick access button (PadInput leaves it to Steam) by the same name.
+     */
+    const val SDL_MISC1 = 15
+    const val KEYCODE_SHARE = 130
     const val SDL_START = 6
     const val SDL_LEFTSTICK = 7
     const val SDL_RIGHTSTICK = 8

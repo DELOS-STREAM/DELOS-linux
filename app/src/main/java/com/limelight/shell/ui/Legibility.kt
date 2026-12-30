@@ -81,6 +81,42 @@ object Legibility {
         return if (worst(ink) >= MIN_MARK) ink else listOf(Color.White, hsl(hue, 60f, 12f), Color.Black).maxBy(::worst)
     }
 
+    /**
+     * Whether the theme's ink [text] gives way to the other one ([otherInk]) over a picture of luminance [background]: when it holds less than
+     * [GIVES_WAY], and back only from [COMES_BACK] on ([other]: it has given way), so a picture near the limit does not make it flicker.
+     */
+    fun givesWay(text: Color, background: Float, other: Boolean): Boolean = contrast(text.luminance(), background) < if (other) COMES_BACK else GIVES_WAY
+
+    /**
+     * The ink opposite to the theme's over a picture whose mean color there is [picture], its luminance [background]: very dark (in a light theme
+     * very light) with a breath of the picture's own hue, never black, never colorful, and as far as it needs to read.
+     */
+    fun otherInk(picture: Color, background: Float, darkTheme: Boolean): Color {
+        val (hue, sat) = picture.hsl()
+        return lifted(hsl(hue, sat.coerceAtMost(INK_SATURATION), if (darkTheme) 14f else 94f), background, lighter = !darkTheme)
+    }
+
+    /**
+     * [content], a tag's words, readable over [background]: itself where it reads, else lighter (in a light theme darker) in its own hue; where
+     * not even that reads, the opposite ink of its hue. [other]: it is that already, and stays so until the theme's side reads clearly.
+     */
+    fun readable(content: Color, background: Float, darkTheme: Boolean, other: Boolean): Color {
+        // What white (in a light theme black) would hold: whether this side can read at all, with room to spare on the way back
+        val own = contrast(if (darkTheme) 1f else 0f, background)
+        val opposite = contrast(if (darkTheme) 0f else 1f, background)
+        if (own >= MIN_CONTRAST && (!other || own >= MIN_CONTRAST * 1.2f || opposite < MIN_CONTRAST)) {
+            val lift = lifted(content.copy(alpha = 1f), background, lighter = darkTheme)
+            return if (lift == content.copy(alpha = 1f)) content else lift
+        }
+        val (hue, sat) = content.hsl()
+        return lifted(hsl(hue, sat.coerceAtMost(60f), if (darkTheme) 16f else 92f), background, lighter = !darkTheme)
+    }
+
+    /** Large bold signs over a picture: under this the ink changes, above that it changes back. */
+    const val GIVES_WAY = 2.8f
+    const val COMES_BACK = 3.6f
+    private const val INK_SATURATION = 34f
+
     /** The lightness step of [lifted], percent: under what the eye tells apart. */
     private const val STEP = .5f
 }

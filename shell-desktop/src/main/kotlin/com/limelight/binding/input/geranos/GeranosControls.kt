@@ -100,9 +100,13 @@ class GeranosControls(
     /** Something moves without a new touch: [Picture] runs its frames. */
     private var ticking by mutableStateOf(false)
 
-    /** Whether they lie over the stream. */
+    /** Whether they are to lie over the stream: they are there or on their way in. On their way out they take no finger and no room. */
     var isShown by mutableStateOf(false)
         private set
+
+    /** How far they are in, 0 to 1, for all of them. */
+    private var entered = 0f
+    private val entry get() = if (isShown) 1f else 0f
 
     // A lost packet must not leave a stick or a button held: the last state goes out three more times
     private val resender = object : Runnable {
@@ -129,20 +133,34 @@ class GeranosControls(
         layOut()
     }
 
-    fun show() {
+    /** Shows them; [animated]: they grow out of their places, as a button of the drawer does. */
+    fun show(animated: Boolean = false) {
         isShown = true
+        if (!animated) entered = 1f
         findPlaces()
+        wake()
         // Player 1 is theirs from now on
         if (pad != null) report(sent)
     }
 
-    /** Takes them off the stream for good. */
-    fun remove() {
+    /** Hides them, everything held let go first; [animated]: the way of [show] back. */
+    fun hide(animated: Boolean = false) {
         release()
         isShown = false
+        if (!animated || touch == null) entered = 0f
         findPlaces()
+        wake()
         resend = 0
         main.removeCallbacks(resender)
+    }
+
+    /**
+     * Whether the first finger, at ([x], [y]) in the window, begins the stream menu's swipe; the lowest [dead] px of the edge are left out. It is
+     * then no finger of these controls: it moves neither the stick nor the camera. Null while they are hidden.
+     */
+    fun beginsMenuSwipe(x: Float, y: Float, dead: Float): Boolean? {
+        val touch = touch?.takeIf { isShown } ?: return null
+        return touch.layout.beginsMenuSwipe(mm(x), mm(y), dead / pxPerMm, touch::shown)
     }
 
     /** The window they lie on is [width] × [height] pixels, [pxPerMm] of them to a millimetre. */
@@ -270,6 +288,11 @@ class GeranosControls(
         findPlaces()
         var moving = glided < 1f
         if (moving) glided = (glided + seconds * 1000 / Motion.FADE).coerceAtMost(1f)
+        if (entered != entry) {
+            moving = true
+            entered += (entry - entered) * (seconds * REVEAL).coerceAtMost(1f)
+            if (abs(entry - entered) < .01f) entered = entry
+        }
         touch.layout.controls.forEachIndexed { i, control ->
             val goal = if (touch.shown(control)) 1f else 0f
             if (visible[i] != goal) {
@@ -360,14 +383,14 @@ class GeranosControls(
         }
         Spacer(modifier.fillMaxSize().onSizeChanged { layOut(it.width, it.height, scale) }.drawBehind {
             drawn
-            if (isShown) draw()
+            if (entered > 0f) draw()
         })
     }
 
     private fun DrawScope.draw() {
         val touch = touch ?: return
         touch.layout.controls.forEachIndexed { i, control ->
-            val shown = visible[i]
+            val shown = visible[i] * entered
             if (shown <= 0f) return@forEachIndexed
             val on = touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open) || (control.button == GeranosButton.TOUCHPAD && touch.padHeld)
             val center = Offset(onTheWay(i * 3, control.x) * pxPerMm, onTheWay(i * 3 + 1, control.y) * pxPerMm)
@@ -380,7 +403,7 @@ class GeranosControls(
                 GeranosButton.RIGHT -> style.drawArrow(this, center, radius, 1f, 0f, on, opacity * shown)
                 else -> {}
             }
-            if (touch.isLatched(control.button)) style.drawLatch(this, center, radius, opacity)
+            if (touch.isLatched(control.button)) style.drawLatch(this, center, radius, opacity * entered)
         }
         stick(touch, touch.left, touch.layout.controls.size * 3)
         touch.right?.let { stick(touch, it, touch.layout.controls.size * 3 + 3) }
@@ -388,11 +411,11 @@ class GeranosControls(
 
     /** [at]: the stick's place among [places]; a held one is where the thumb has it. */
     private fun DrawScope.stick(touch: GeranosTouch, stick: GeranosStick, at: Int) {
-        val radius = onTheWay(at + 2, GeranosLayout.STICK * touch.layout.scale) * pxPerMm
+        val radius = onTheWay(at + 2, GeranosLayout.STICK * touch.layout.scale) * pxPerMm * (.7f + .3f * entered)
         val reach = hypot(stick.x, stick.y)
         val k = if (reach > 1f) 1f / reach else 1f
         val center = Offset((if (stick.held) stick.baseX else onTheWay(at, stick.baseX)) * pxPerMm, (if (stick.held) stick.baseY else onTheWay(at + 1, stick.baseY)) * pxPerMm)
-        style.drawStick(this, center, radius, center + Offset(stick.x, stick.y) * (k * GeranosStick.TRAVEL * pxPerMm), radius / 2, stick.held, opacity)
+        style.drawStick(this, center, radius, center + Offset(stick.x, stick.y) * (k * GeranosStick.TRAVEL * pxPerMm), radius / 2, stick.held, opacity * entered)
     }
 
     /** What a button says; null for the cross, which gets an arrow. */

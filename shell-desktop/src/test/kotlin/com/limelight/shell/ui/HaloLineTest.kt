@@ -19,7 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The glass's hairline ([haloLine]) as drawn: Apple's measured darkness at the left and right, a line and no more, nothing at the top and bottom. */
+/** The glass's hairline ([haloLine]) as drawn: Apple's measured line at its share of the glass, fainter where it is under a pixel, nothing at the top and bottom. */
 class HaloLineTest {
     /** The light the line takes of the [ground], as shares, at each pixel of the 100 x 100 scene round a [width] x 60 shape. */
     private fun darkening(ground: Color, halo: Color, shape: Shape = CircleShape, width: Int = 60, density: Float = 1f): (Int, Int) -> Float {
@@ -38,11 +38,11 @@ class HaloLineTest {
     private fun side(ground: Long, halo: Color) = darkening(Color(ground), halo).let { at -> (0 until 100).maxOf { at(it, 50) } }
 
     @Test
-    fun `each ground's glass takes the light Apple's takes`() {
+    fun `each ground's glass has the hairline's share of its darkness`() {
         for ((share, range) in mapOf(
-            side(0xFF30363C, GLASS_HALO) to .55f..<.72f,
-            side(0xFF808080, GLASS_HALO_MEDIA) to .42f..<.56f,
-            side(0xFFF3F6F1, GLASS_HALO_LIGHT) to .05f..<.16f,
+            side(0xFF30363C, GLASS_HALO) to .33f..<.52f,
+            side(0xFF808080, GLASS_HALO_MEDIA) to .25f..<.4f,
+            side(0xFFF3F6F1, GLASS_HALO_LIGHT) to .04f..<.1f,
         )) assertTrue(share in range, "the line takes $share of the light, not $range")
     }
 
@@ -56,14 +56,14 @@ class HaloLineTest {
     fun `the top and bottom are clear at every width`() {
         val shape = RoundedCornerShape(20f)
         val at = darkening(Color(0xFF30363C), GLASS_HALO, shape, width = 600)
-        assertTrue(at(19, 50) > .5f && at(620, 50) > .5f, "the straight sides have the line")
+        assertTrue(at(19, 50) > .33f && at(620, 50) > .33f, "the straight sides have the line")
         for (x in 36 until 604) for (y in listOf(18, 19, 80, 81)) assertTrue(at(x, y) < .02f, "$x, $y: ${at(x, y)}")
     }
 
     @Test
-    fun `a coarse screen's wider line is as much lighter`() {
+    fun `a coarse screen's thinner line is as much lighter`() {
         val coarse = darkening(Color(0xFF30363C), GLASS_HALO, density = .5f)
-        assertTrue((0 until 100).maxOf { coarse(it, 50) } < .4f)
+        assertTrue((0 until 100).maxOf { coarse(it, 50) } < .3f)
     }
 
     @Test
@@ -75,7 +75,7 @@ class HaloLineTest {
         }
         val at = darkening(Color(0xFF30363C), GLASS_HALO, card, width = 300)
         // Under the caret's base, on the body's straight side
-        assertTrue((41..43).maxOf { at(it, 72) } > .5f, "the side with the caret")
-        assertTrue((318..322).maxOf { at(it, 50) } > .5f, "the side without the caret")
+        assertTrue((41..43).maxOf { at(it, 72) } > .33f, "the side with the caret")
+        assertTrue((318..322).maxOf { at(it, 50) } > .33f, "the side without the caret")
     }
 }

@@ -242,6 +242,15 @@ instead of written as washed-out code values; highlights above SDR white roll of
 `Pictures/DELOS`, published only after a successful save. Android's normal screenshot gesture is unchanged and captures
 everything.
 
+**Without the menu** (owner, 2026-12-30): on every stream, consoles too, a controller's **Share** (`MISC_FLAG`, `KEYCODE_MEDIA_RECORD`: an XBOX Series pad's, a Kishi's
+viewfinder, a Switch pad's Capture) takes the same screenshot, once per press, and does not reach the PC or the console, whose Create or View is the pad's Select (`GameGestures.takeStreamScreenshot`, test
+`ShareIsScreenshotTest`). The same effect runs over the whole stream with the camera's sound (`StreamShotOverlay`, test `StreamShotOverlayTest`): from the middle of the picture,
+sharp, the motes to every side; a second press starts it again. It is a view of the stream's own window under the toasts, there only while it runs, without
+a window, a surface or a blur of its own, and takes no input. A toast says "Screenshot saved" (`stream_screenshot_saved`, the Companion Screen's too). Reduced motion: only the sound and the toast; a TV: no lens, as in the menu.
+The Companion Screen's Screenshot tile shows it too while the menu is closed. Nothing happens with the menu or the Full keyboard open, while the input is
+blocked, before the first picture and in an input-only stream. Share stays what it was when it is recorded for the stream menu, on
+DELOS Geranos (its Create) and on a PlayStation pad, which has none: its Create is Select, and over USB the bit is the mute button. Where a controller or Android keeps the button, DELOS never sees it.
+
 ### 2.1 Design
 
 The design is "Console tiles" (prototype B, approved):
@@ -267,10 +276,13 @@ The design is "Console tiles" (prototype B, approved):
 ### 2.2 Ownership and entry points
 
 - `StreamMenu` owns every stream-menu entry point, including controller, touch and Back.
-- The controller's **Guide/Home** button is **Guide on the PC** from the press, a short press too (Steam overlay, Game Bar; on a
-  PlayStation stream PS), and never opens the stream menu (owner, 2026-12-20,
-  [#320](https://github.com/DELOS-STREAM/DELOS-android/issues/320); until 1.7.1 a tap opened the menu and a hold sent Guide).
-  `GuideTapHold.pressGuide`.
+- The controller's **Guide/Home** button never opens the stream menu unless the player recorded it. On a **PC stream** (owner, 2026-12-30; from 1.7.2 it was
+  Guide from the press, which opens no Task View where the PC emulates a DualSense or Steam takes the button): a tap is one short Guide press on release
+  (Steam overlay, Game Bar; [#320](https://github.com/DELOS-STREAM/DELOS-android/issues/320)), a hold of 300 ms Windows' **Task View** without any Guide. Another button,
+  a trigger or a stick used while Home is down and undecided makes it Guide from then until its release, for Steam's Guide chords: Guide goes out first, in a
+  packet of its own. Only a new press, pull or push past the middle on the same controller counts, not what was held before nor a release. A Home that is recorded
+  for the stream menu is Guide from the press. On a console it is the console's own button from the press. Controllers driven over USB are the same.
+  `GuideTapHold`, `ControllerHandler.freshInput`, test `HomeOnAPcTest`.
 - **Select + Start** pressed together always open the stream menu, on every stream and every controller (owner, 2026-12-28): press
   both in any order and let go of both; the same closes the menu. The player's own button or combination (Settings → Controls →
   **Extra stream menu button**, `ui_stream_menu_buttons`) works beside it; absent, empty (Not set) or Select + Start itself mean none
@@ -279,7 +291,7 @@ The design is "Console tiles" (prototype B, approved):
   `ControllerHandler.menuShortcut`, also over the Full keyboard. `ControllerHandler.button` reads a Select or Start that arrives as another key.
 - **Back is the stream's own button** (owner, 2026-12-28; before that a tap opened the menu, issue
   [#102](https://github.com/DELOS-STREAM/DELOS-android/issues/102)). It concerns the Back **key** of a handheld or a controller:
-  - PC: a tap is a short Guide pulse, a hold Task View (`checkbox_back_game_bar`, on by default; off: a tap opens the menu, a hold is Guide).
+  - PC: a tap is a short Guide pulse, a hold Task View, always (owner, 2026-12-30: no setting; an earlier `checkbox_back_game_bar` in a profile is not read).
     `GuideTapHold` decides, `ControllerHandler` keeps one per button and the hold timer.
   - PlayStation and XBOX (off in releases): the PS or XBOX button itself, down with the press and up with the release.
   - A handheld whose Back is an input device of its own counts too (`ControllerHandler.isHandheldBack`); a TV's internal Back does not.
@@ -296,8 +308,8 @@ The design is "Console tiles" (prototype B, approved):
   `StreamMenuKeyboard.caps`, both from the one key-name table `ui/KeyNames.kt · KeyNames` (a Mac: Control ⌃, Option ⌥,
   Shift ⇧, Command ⌘, the label "Control-Shift-M (⌃⇧M)"; Android, Windows, Linux: Ctrl, Alt, Shift, Win, "Ctrl+Shift+M").
 - There is no classic dialog fallback.
-- `GameMenu` remains only as the special-key action helper and storage constants used by the stream menu and keyboard
-  layouts; it does not create a menu window.
+- `GameMenu` remains only as the helper that sends the key combinations of Send keys (`SpecialKeys`); it does not create a
+  menu window. A `sticky` flag in an imported shortcut file has no effect: the combination is pressed once like any other.
 - TV poster cache/provider paths are independent of the classic grid asset adapters, which are removed.
 
 Three delayed actions use explicit main-Looper handlers:
@@ -535,8 +547,7 @@ tile's help names only what More holds there (`stream_help_more_no_touch`).
 
 The touch controls have their own tile and page: [GERANOS.md](GERANOS.md#in-the-stream-menu-menupagetouch).
 
-**Key layout** and **Rotate** are not offered: the key-layout overlay is hidden (its code and preferences stay) and a
-rotation re-lays out the overlays.
+**Rotate** is not offered: a rotation re-lays out the overlays.
 
 ### 2.8 Popover row focus
 
@@ -583,7 +594,7 @@ rotation re-lays out the overlays.
 | Outside the card and the tiles while a popover is open | Closes the popover; the menu stays open. |
 | Anywhere that is not a tile or the card, with no popover open (above the dock, beside it, on its text) | Closes the menu, like Resume. Never quits or disconnects, and the tap never reaches the game. |
 
-**Swipe up** (turned off in Settings → Controls → Stream menu): the gesture does not start at the screen's edge, where Android's gesture bar takes it. It starts in a band above the edge: the bottom 18 % of the window's height, without the strip the system keeps for its gestures (the larger of the system gesture inset and 24 dp). It opens the menu once the finger has gone up by 12 % of the height and farther up than sideways. Until recognition, touches reach their normal targets, including the game and on-screen controls. Taps, holds and other drags in the band follow the selected touchscreen mode when controls are off; they do not belong to an invisible trackpad. Recognition sends `ACTION_CANCEL` to the current touch targets and consumes the remaining gesture before opening the menu. Adding a second finger before recognition leaves the whole gesture to the game or controls. While the loader is shown the swipe does nothing. `StreamMenuSwipe` defines the geometry; `StreamMenuSwipeGesture` defines the routing decision (unit tested). Real-device touch routing is not verified.
+**Swipe up** (turned off in Settings → Controls → Stream menu): the gesture does not start at the screen's edge, where Android's gesture bar takes it. It starts in a band above the edge: the bottom 18 % of the window's height, without the strip the system keeps for its gestures (the larger of the system gesture inset and 24 dp). While DELOS Geranos shows, it starts only in the free middle of the bottom edge, and a finger of the controls never opens the menu ([GERANOS.md](GERANOS.md#touch-rules-geranostouch), rule 10); the hint and the tutorial therefore name the middle of the edge, and the hint names the Back gesture where the swipe is off (`TutorialDevice.menuSwipe`). It opens the menu once the finger has gone up by 12 % of the height and farther up than sideways. Until recognition, touches reach their normal targets, including the game and on-screen controls. Taps, holds and other drags in the band follow the selected touchscreen mode when controls are off; they do not belong to an invisible trackpad. Recognition sends `ACTION_CANCEL` to the current touch targets and consumes the remaining gesture before opening the menu. Adding a second finger before recognition leaves the whole gesture to the game or controls. While the loader is shown the swipe does nothing. `StreamMenuSwipe` defines the geometry; `StreamMenuSwipeGesture` defines the routing decision (unit tested). Real-device touch routing is not verified.
 
 ### 2.10 Motion
 
@@ -746,8 +757,8 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | `StreamMenuHelp` | The help texts of the caption. |
 | `RowGlideHost` | Carries the focus plate between the popover's rows. |
 | `MenuAutoSave` | Keeps the menu's debounced changes; `MenuSaveRule` decides game or profile. |
-| `GameMenu` | The special-key action helper and storage constants used by the stream menu and keyboard layouts. |
-| `ActiveKeyboardInput` | The input target the custom and full on-screen keyboards resolve for each event. |
+| `GameMenu` | Sends the key combinations of Send keys. |
+| `ActiveKeyboardInput` | The input target the Full keyboard resolves for each event. |
 | `FakeStreamMenuHost` (`src/debug`) | Implements `StreamMenuHost` for the debug preview with fake state. |
 | `StreamMenuPreview` | The stream menu preview; a stub in `src/release`. |
 | `ContextMenuPreview` (`src/debug`) | The context menu preview; a stub in `src/release`. |

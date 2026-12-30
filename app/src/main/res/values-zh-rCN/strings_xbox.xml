@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">刷新主机</string>
     <string name="xbox_account">Microsoft账户</string>
     <string name="xbox_account_none">未登录Microsoft账户</string>
-    <string name="xbox_side_left">云端，本月剩余</string>
+    <string name="xbox_side_left">云端剩余时间</string>
     <string name="xbox_sign_out">退出登录</string>
     <string name="xbox_signed_out">已退出Microsoft账户</string>
     <string name="xbox_problem_off_title">无法唤醒已关机的主机</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">本月时长已用完</string>
     <string name="xbox_problem_playtime">云端已结束串流。你仍可从自己的主机继续玩。</string>
     <string name="xbox_problem_playtime_action">从主机玩</string>
-    <string name="xbox_settings_note">这些设置适用于所有XBOX串流，其他设置保持不变。</string>
+    <string name="xbox_settings_note">这些设置适用于每次 XBOX 串流。全局设置在所有平台上相同。</string>
     <string name="xbox_settings_tab_account">账户</string>
     <string name="xbox_settings_resolution_help">DELOS 向主机请求的画面尺寸。自动则由主机决定。1440p 需要输出设为 1440p 或 4K 的 XBOX Series X 或 Series S。</string>
     <string name="xbox_settings_resolution_auto">自动</string>

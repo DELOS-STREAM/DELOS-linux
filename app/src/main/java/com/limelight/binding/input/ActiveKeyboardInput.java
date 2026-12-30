@@ -8,8 +8,6 @@ import java.lang.ref.WeakReference;
 public final class ActiveKeyboardInput {
     public interface Target extends View.OnKeyListener {
         boolean isKeyboardInputConnected();
-        void mouseButtonEvent(int buttonId, boolean down);
-        void mouseMove(int deltaX, int deltaY);
     }
 
     private static WeakReference<Target> current = new WeakReference<>(null);

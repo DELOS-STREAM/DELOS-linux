@@ -35,7 +35,7 @@ class GeranosPrefsTest {
     }
 
     @Test fun offOnlyItsSwitchShows() {
-        val own = listOf(GeranosPrefs.LAYOUT, GeranosPrefs.PINS, GeranosPrefs.MAIN, GeranosPrefs.CAMERA, GeranosPrefs.DEAD_ZONE, GeranosPrefs.SIZE, GeranosPrefs.OPACITY, GeranosPrefs.HAPTICS,
+        val own = listOf(GeranosPrefs.ONLY_WITHOUT, GeranosPrefs.LAYOUT, GeranosPrefs.PINS, GeranosPrefs.MAIN, GeranosPrefs.CAMERA, GeranosPrefs.DEAD_ZONE, GeranosPrefs.SIZE, GeranosPrefs.OPACITY, GeranosPrefs.HAPTICS,
             GeranosPrefs.RUMBLE, GeranosPrefs.FEEL_ROW, GeranosPrefs.STRENGTH_ROW)
         val both = listOf(GeranosPrefs.ENABLED, "list_resolution", GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
         assertEquals(both, shown(own + both))
@@ -57,5 +57,6 @@ class GeranosPrefsTest {
         assertFalse(GeranosPrefs.shows(GeranosPrefs.CAMERA, mapOf(on, GeranosPrefs.LAYOUT to "gamepad")))
         assertFalse(GeranosPrefs.shows(GeranosPrefs.DEAD_ZONE, mapOf(on, GeranosPrefs.CAMERA to "mouse")))
         assertTrue(GeranosPrefs.shows(GeranosPrefs.SIZE, mapOf(on, GeranosPrefs.LAYOUT to "gamepad")))
+        assertEquals("under the switch, in every layout", GeranosPrefs.ONLY_WITHOUT, GeranosPrefs.rows(GeranosPrefs.DEFAULTS + on + (GeranosPrefs.LAYOUT to "gamepad"))[1])
     }
 }

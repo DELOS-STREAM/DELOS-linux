@@ -153,6 +153,14 @@ Uint32 hostRumbleUntil = 0;
 // Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: PadMenuButtons on the Kotlin side), on the pad it came from.
 bool guideDown = false;
 SDL_JoystickID guideInstance = -1;
+// Home on a PC stream is a tap or a hold, decided in Kotlin (PadMenuButtons), unless something else is used meanwhile (Pad.home); and a
+// pad's Share is DELOS' own screenshot, which the host does not hear of
+bool homeTaps = false;
+bool shareTaken = false;
+// The kinds of input the PC was sent since they were last asked for (nativeTakeInputUsed): INPUT_CONTROLLER, INPUT_MOUSE
+constexpr int INPUT_CONTROLLER = 1;
+constexpr int INPUT_MOUSE = 2;
+int inputUsed = 0;
 // The Steam Deck's built-in controller (Valve 28de:1205): its back buttons (L4, R4, L5, R5: SDL's paddles) are DELOS's shortcuts
 // (PadMenuButtons.DECK_BACK_BUTTONS) and never reach the PC.
 constexpr Uint16 STEAM_DECK_VENDOR = 0x28de;
@@ -257,6 +265,18 @@ struct Pad {
     // No Guide button: Start+Select is Guide (ControllerHandler's EMULATING_SPECIAL)
     bool hasGuide = true;
     bool emulatingSpecial = false;
+    // Home during a PC stream (GuideTapHold): up; down and undecided; Guide until its release, since something else was used with it; or
+    // decided otherwise (Task View, the menu took the pads). [inputBefore]: what was pressed, pulled and pushed at the last look
+    enum class Home { UP, UNDECIDED, CHORD, DECIDED } home = Home::UP;
+    bool homeChorded = false;
+    int inputBefore = 0;
+    // A PlayStation pad: its MISC button is Mute, no Share
+    bool playStation = false;
+    // A PC emulates a PlayStation controller for a pad that is none but has motion (ControllerHandler.hostButtons): Select is the
+    // touchpad's press there; with L1 it is Create until it is let go, and L1 is kept from the PC until its own release
+    bool selectIsTouchpad = false;
+    bool selectIsCreate = false;
+    bool bumperKept = false;
     // ControllerHandler's mouse emulation of this pad (hold Start, or the Deck's R5): the PC sees the pad at rest and gets a mouse
     bool mouseEmulation = false;
     int mouseScrollStick = SCROLL_NONE;
@@ -344,7 +364,11 @@ void finishSinkCall(JNIEnv* env) {
 
 int padInput(short number, uint16_t activeMask, int buttons, Uint8 leftTrigger, Uint8 rightTrigger, short leftX, short leftY,
              short rightX, short rightY) {
-    if (padSink == nullptr) return LiSendMultiControllerEvent(number, activeMask, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY);
+    if (padSink == nullptr) {
+        // A connected or released controller sends a neutral packet: that is no use of it
+        if ((buttons | leftTrigger | rightTrigger | leftX | leftY | rightX | rightY) != 0) inputUsed |= INPUT_CONTROLLER;
+        return LiSendMultiControllerEvent(number, activeMask, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY);
+    }
     JNIEnv* env = padSinkEnv();
     if (env == nullptr) return -1;
     env->CallVoidMethod(padSink, padSinkInput, static_cast<jint>(number), static_cast<jint>(activeMask), static_cast<jint>(buttons),
@@ -824,8 +848,9 @@ void learnTrackpads(Pad& pad) {
 #endif
     SDL_GameController* controller = pad.controller;
     const Uint16 vendor = SDL_GameControllerGetVendor(controller);
-    pad.touchpadAnnounced = arrivalFor(arrivalType(vendor, SDL_GameControllerGetProduct(controller), SDL_GameControllerName(controller)),
-        false, pad.touchpads > 0).touchpad;
+    const uint8_t type = arrivalType(vendor, SDL_GameControllerGetProduct(controller), SDL_GameControllerName(controller));
+    pad.playStation = type == LI_CTYPE_PS;
+    pad.touchpadAnnounced = arrivalFor(type, false, pad.touchpads > 0).touchpad;
     pad.rightPadClickButton = vendor == STEAM_DECK_VENDOR && pad.touchpads >= 2
         && SDL_JoystickNumButtons(SDL_GameControllerGetJoystick(controller)) > VALVE_RIGHT_PAD_CLICK_BUTTON ? VALVE_RIGHT_PAD_CLICK_BUTTON : -1;
 }
@@ -1171,7 +1196,10 @@ void reportBattery(Pad& pad) {
  * (or Start+Select on a pad without Guide, ControllerHandler), never a Steam Deck's back buttons.
  */
 ControllerState forwardedState(ControllerState state, Pad& pad) {
-    if (streamHeld) return ControllerState{};
+    if (streamHeld) {
+        pad.selectIsCreate = pad.bumperKept = false;
+        return ControllerState{};
+    }
     state.buttons &= ~static_cast<int>(SPECIAL_FLAG);
     if (!pad.hasGuide) {
         const int startSelect = PLAY_FLAG | BACK_FLAG;
@@ -1183,9 +1211,61 @@ ControllerState forwardedState(ControllerState state, Pad& pad) {
         }
         if (pad.emulatingSpecial) state.buttons = (state.buttons & ~startSelect) | SPECIAL_FLAG;
     }
-    if (guideDown && pad.instance == guideInstance) state.buttons |= SPECIAL_FLAG;
+    if (pad.selectIsTouchpad && padSink == nullptr) {
+        const int combination = BACK_FLAG | LB_FLAG;
+        if ((state.buttons & BACK_FLAG) == 0) pad.selectIsCreate = false;
+        else if (state.buttons == combination) pad.selectIsCreate = pad.bumperKept = true;
+        if ((state.buttons & LB_FLAG) == 0) pad.bumperKept = false;
+        if (pad.bumperKept) state.buttons &= ~static_cast<int>(LB_FLAG);
+        if ((state.buttons & BACK_FLAG) != 0 && !pad.selectIsCreate) state.buttons = (state.buttons & ~static_cast<int>(BACK_FLAG)) | TOUCHPAD_FLAG;
+    }
+    if ((guideDown && pad.instance == guideInstance) || pad.home == Pad::Home::CHORD) state.buttons |= SPECIAL_FLAG;
     if (pad.steamDeck) state.buttons &= ~static_cast<int>(PADDLE1_FLAG | PADDLE2_FLAG | PADDLE3_FLAG | PADDLE4_FLAG);
     return state;
+}
+
+/** Whether [pad]'s MISC button is a Share that DELOS takes. A PlayStation pad's is Mute, the Steam Deck's Steam's quick access menu. */
+bool shareIsScreenshot(const Pad& pad) { return shareTaken && !pad.playStation && !pad.steamDeck; }
+
+// What is no button of a packet: a trigger pulled and a stick pushed past the middle (freshInput)
+constexpr int L2_PULLED = 1 << 30, R2_PULLED = 1 << 29, LEFT_PUSHED = 1 << 28, RIGHT_PUSHED = 1 << 27;
+
+/** ControllerHandler.freshInput: what of [own] was pressed, pulled or pushed since the last look, Guide aside. A release is none. */
+int freshInput(Pad& pad, const ControllerState& own) {
+    int now = own.buttons & ~static_cast<int>(SPECIAL_FLAG);
+    if (shareIsScreenshot(pad)) now &= ~static_cast<int>(MISC_FLAG);
+    if (pad.steamDeck) now &= ~static_cast<int>(PADDLE1_FLAG | PADDLE2_FLAG | PADDLE3_FLAG | PADDLE4_FLAG);
+    if (own.leftTrigger > 0x7F) now |= L2_PULLED;
+    if (own.rightTrigger > 0x7F) now |= R2_PULLED;
+    const auto pushed = [](short x, short y) { return std::hypot(static_cast<float>(x), static_cast<float>(y)) > 0x7FFE / 2; };
+    if (pushed(own.leftX, own.leftY)) now |= LEFT_PUSHED;
+    if (pushed(own.rightX, own.rightY)) now |= RIGHT_PUSHED;
+    const int fresh = now & ~pad.inputBefore;
+    pad.inputBefore = now;
+    return fresh;
+}
+
+/**
+ * Follows Home of [pad], whose own state is [own]. Something else used while its press is undecided makes a chord (Steam's Guide chords):
+ * returns whether that happened now, with [first] the state that goes to the PC before the others, with Guide but without what is new.
+ */
+bool homeChord(Pad& pad, const ControllerState& own, ControllerState& first) {
+    const int fresh = freshInput(pad, own);
+    const bool down = (own.buttons & SPECIAL_FLAG) != 0;
+    if (!down) pad.home = Pad::Home::UP;
+    else if (!homeTaps || streamHeld || pad.mouseEmulation || pad.steamDeck) pad.home = Pad::Home::DECIDED;
+    else if (pad.home == Pad::Home::UP) {
+        pad.home = Pad::Home::UNDECIDED;
+        pad.homeChorded = false;
+    }
+    if (pad.home != Pad::Home::UNDECIDED || fresh == 0) return false;
+    pad.home = Pad::Home::CHORD;
+    pad.homeChorded = true;
+    first = own;
+    first.buttons &= ~fresh;
+    if (fresh & L2_PULLED) first.leftTrigger = 0;
+    if (fresh & R2_PULLED) first.rightTrigger = 0;
+    return true;
 }
 
 /** ControllerHandler.convertRawStickAxisToPixelMovement: faster the further the stick is from its centre. */
@@ -1204,6 +1284,7 @@ void emulatedMouseMove(const Pad& pad, short stickX, short stickY) {
     float x, y;
     stickPixels(stickX, stickY, x, y);
     if (std::sqrt(x * x + y * y) < 1) return;
+    inputUsed |= INPUT_MOUSE;
     if (pad.mouseXDown) {
         const int sx = static_cast<int>(x), sy = static_cast<int>(-y);
         LiSendMouseMoveEvent(static_cast<short>(((sx > 0) - (sx < 0)) * pad.mousePixelMultiplier),
@@ -1218,6 +1299,7 @@ void emulatedMouseScroll(short stickX, short stickY) {
     float x, y;
     stickPixels(stickX, stickY, x, y);
     if (std::sqrt(x * x + y * y) < 1) return;
+    inputUsed |= INPUT_MOUSE;
     LiSendHighResScrollEvent(static_cast<short>(y));
     LiSendHighResHScrollEvent(static_cast<short>(x));
 }
@@ -1231,6 +1313,7 @@ void emulateMouse(Pad& pad, const ControllerState& state) {
     const int buttons = state.buttons;
     const int changed = buttons ^ pad.mouseLastButtons;
     pad.mouseLastButtons = buttons;
+    if (changed & buttons & (A_FLAG | B_FLAG | UP_FLAG | DOWN_FLAG | LEFT_FLAG | RIGHT_FLAG)) inputUsed |= INPUT_MOUSE;
     if (changed & X_FLAG) pad.mouseXDown = (buttons & X_FLAG) != 0;
     if ((changed & Y_FLAG) && (buttons & Y_FLAG)) {
         pad.mousePixelMultiplier *= 2;
@@ -1340,6 +1423,7 @@ void announce(Pad& pad) {
     const uint8_t type = arrival.type;
     pad.lastArrivalResult = lastArrivalReturnCode = padArrival(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
     pad.motionAnnounced = arrival.motion;
+    pad.selectIsTouchpad = !pad.playStation && (capabilities & (LI_CCAP_GYRO | LI_CCAP_ACCEL)) != 0;
     if (pad.lastArrivalResult == 0) {
         ++controllerArrivalAccepted;
         pad.announced = true;
@@ -1370,6 +1454,7 @@ void forwardPads() {
         const bool click = padSink == nullptr && !streamHeld && mouseClickDown(pad, own);
         if (click != pad.touchpadClick) {
             pad.touchpadClick = click;
+            if (click) inputUsed |= INPUT_MOUSE;
             LiSendMouseButtonEvent(click ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
         }
         // The press of the trackpad that is the wheel (the Deck's left one) is the right mouse button instead of the pad's button
@@ -1377,6 +1462,7 @@ void forwardPads() {
         const bool rightClick = padSink == nullptr && !streamHeld && mouseRightClickDown(pad);
         if (rightClick != pad.touchpadRightClick) {
             pad.touchpadRightClick = rightClick;
+            if (rightClick) inputUsed |= INPUT_MOUSE;
             LiSendMouseButtonEvent(rightClick ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
         }
         if (!pad.assigned) {
@@ -1388,6 +1474,17 @@ void forwardPads() {
         announce(pad);
         if (!pad.announced) continue;
         reportBattery(pad);
+        ControllerState first;
+        if (homeChord(pad, own, first)) {
+            if (shareIsScreenshot(pad)) first.buttons &= ~static_cast<int>(MISC_FLAG);
+            // The Guide before the other button, in a packet of its own
+            const ControllerState guide = forwardedState(first, pad);
+            recordCapturedState(pad, guide);
+            sendControllerState(pad.number, guide);
+            pad.previous = guide;
+            pad.previousValid = true;
+        }
+        if (shareIsScreenshot(pad)) own.buttons &= ~static_cast<int>(MISC_FLAG);
         ControllerState current = forwardedState(own, pad);
         if (pad.mouseEmulation) {
             // The PC gets a mouse instead and sees the pad at rest (ControllerHandler.sendControllerInputPacket)
@@ -1570,6 +1667,7 @@ void turnWheel(Pad& pad, bool shell, short x, short y, Uint32 now) {
         if (!shellWheelTicks) return;
     } else {
         if (streamHeld) return;
+        inputUsed |= INPUT_MOUSE;
         if (y != 0) LiSendHighResScrollEvent(y);
         if (x != 0) LiSendHighResHScrollEvent(x);
     }
@@ -1585,6 +1683,7 @@ void movePointer(Pad& pad, int touchpad, bool shell, short x, short y, Uint32 no
         pushEvent(EVENT_POINTER, pad.instance, x, y);
     } else {
         if (streamHeld) return;
+        inputUsed |= INPUT_MOUSE;
         LiSendMouseMoveEvent(x, y);
     }
     pad.pointerTickPixels += static_cast<float>(std::abs(x) + std::abs(y));
@@ -1696,6 +1795,11 @@ void drainPadEvents() {
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP: {
                 const SDL_JoystickID owner = buttonOwner(pads, event.cbutton.which, event.cbutton.button);
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+                // A PlayStation pad's is Mute, which is no Share for DELOS
+                if (event.cbutton.button == SDL_CONTROLLER_BUTTON_MISC1 &&
+                    std::any_of(pads.begin(), pads.end(), [owner](const Pad& pad) { return pad.instance == owner && pad.playStation; })) break;
+#endif
                 if (owner != NO_OWNER) pushEvent(EVENT_BUTTON, owner, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
                 break;
             }
@@ -2058,6 +2162,8 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     oscHeld = false;
     guideDown = false;
     guideInstance = -1;
+    homeTaps = shareTaken = false;
+    inputUsed = 0;
     for (Pad& pad : pads) {
         if (pad.mouseEmulation && !shouldForward) releaseEmulatedMouse(pad);
         // The mouse buttons a touchpad's click holds go up with the stream (the shell's as the stream starts), and no finger is
@@ -2071,6 +2177,10 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         pad.wheelTickUnits = pad.pointerTickPixels = 0;
         pad.mouseEmulation = false;
         pad.emulatingSpecial = false;
+        // A Home held into the stream or out of it is no press of it
+        pad.home = Pad::Home::DECIDED;
+        pad.inputBefore = 0;
+        pad.selectIsCreate = pad.bumperKept = false;
         pad.accelRateHz = pad.gyroRateHz = 0;
         pad.accelSentAt = pad.gyroSentAt = 0;
         pad.batteryState = pad.batteryPercent = -1;
@@ -2109,6 +2219,48 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, job
     oscHeld = controlsHeld == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
+}
+
+// The stream's own meaning of two buttons: Home is a tap or a hold on a PC ([home]), Share DELOS' screenshot ([share]).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamButtons(JNIEnv*, jobject, jboolean home, jboolean share) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    homeTaps = home == JNI_TRUE;
+    shareTaken = share == JNI_TRUE;
+}
+
+/** The pad with SDL's [instance], or null. */
+Pad* padOf(SDL_JoystickID instance) {
+    for (Pad& pad : pads) if (pad.instance == instance) return &pad;
+    return nullptr;
+}
+
+// Home of the pad [instance] was held long enough for Task View: whether it is still undecided, which it is no longer then.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeDecideHome(JNIEnv*, jobject, jint instance) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    Pad* pad = padOf(static_cast<SDL_JoystickID>(instance));
+    if (pad == nullptr) return JNI_TRUE;
+    if (pad->home != Pad::Home::UNDECIDED) return JNI_FALSE;
+    pad->home = Pad::Home::DECIDED;
+    return JNI_TRUE;
+}
+
+// Whether the newest press of Home of the pad [instance] was Guide with something else: its release is no tap.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeHomeChorded(JNIEnv*, jobject, jint instance) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const Pad* pad = padOf(static_cast<SDL_JoystickID>(instance));
+    return pad != nullptr && pad->homeChorded ? JNI_TRUE : JNI_FALSE;
+}
+
+// INPUT_* of what the PC was sent since the last call.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeTakeInputUsed(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const int used = inputUsed;
+    inputUsed = 0;
+    return used;
 }
 
 // The on-screen controls' state (ControllerHandler.reportOscState): [on] while they show, then player 1 is sent at once with them,
@@ -2483,6 +2635,49 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     packTriggerEffects(effects, DS_EFFECT_RIGHT_TRIGGER, 0x26, 0x21, payload, payload);
     for (int at : {DS5_ENABLE_BITS1, DS5_RIGHT_TRIGGER, DS5_RIGHT_TRIGGER + 1, DS5_RIGHT_TRIGGER + DS_EFFECT_PAYLOAD_SIZE, DS5_LEFT_TRIGGER})
         values.push_back(effects[at]);
+    // Select on a pad the PC shows as a PlayStation one, as the PC gets it: alone the touchpad; with L1 Create, L1 kept back; L1 still down
+    // after Select: nothing; L1 anew: L1; L1 first, then Select with X: the touchpad beside them
+    {
+        Pad motion;
+        motion.selectIsTouchpad = true;
+        for (const int buttons : {BACK_FLAG, 0, BACK_FLAG | LB_FLAG, BACK_FLAG, LB_FLAG | BACK_FLAG, int(LB_FLAG), 0, int(LB_FLAG), LB_FLAG | X_FLAG | BACK_FLAG}) {
+            state.buttons = buttons;
+            values.push_back(forwardedState(state, motion).buttons);
+        }
+    }
+    // Home on a PC: with A held before nothing; then B: Guide with A first, then with both, until its release; a trigger and a stick
+    // chord too; one that DELOS decided, and one while the menu has the pads, does not
+    {
+        const bool savedTaps = homeTaps;
+        homeTaps = true;
+        Pad home;
+        ControllerState own{}, first{};
+        const auto look = [&](int buttons, int trigger, int stick) {
+            own = ControllerState{};
+            own.buttons = buttons;
+            own.leftTrigger = static_cast<Uint8>(trigger);
+            own.leftX = static_cast<short>(stick);
+            const bool chord = homeChord(home, own, first);
+            values.push_back(chord ? forwardedState(first, home).buttons : -1);
+            values.push_back(forwardedState(own, home).buttons);
+        };
+        look(A_FLAG, 0, 0);
+        look(A_FLAG | SPECIAL_FLAG, 0, 0);
+        look(A_FLAG | B_FLAG | SPECIAL_FLAG, 0, 0);
+        look(SPECIAL_FLAG, 0, 0);
+        look(0, 0, 0);
+        look(SPECIAL_FLAG, 100, 16000);
+        look(SPECIAL_FLAG, 200, 16000);
+        values.push_back(first.leftTrigger);
+        look(0, 0, 0);
+        look(SPECIAL_FLAG, 0, 0);
+        look(SPECIAL_FLAG, 0, 20000);
+        look(0, 0, 0);
+        look(SPECIAL_FLAG, 0, 0);
+        home.home = Pad::Home::DECIDED;
+        look(SPECIAL_FLAG | A_FLAG, 0, 0);
+        homeTaps = savedTaps;
+    }
     // The on-screen controls hold A, the pad B: together; under the DELOS keyboard the controls alone; under the stream menu nothing
     {
         const bool savedOn = oscOn;

@@ -22,5 +22,4 @@
     <string name="companion_controls_fps_note">З %1$d до %2$d FPS</string>
     <string name="companion_controls_gyro_sideways">Ліворуч і праворуч</string>
     <string name="companion_controls_gyro_up_down">Угору та вниз</string>
-    <string name="companion_controls_shot_saved">Знімок екрана збережено</string>
 </resources>

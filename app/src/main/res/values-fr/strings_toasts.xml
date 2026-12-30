@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_report_saved">Journal enregistré dans Téléchargements sous %1$s. Joins-le au ticket.</string>
-    <string name="shell_report_save_failed">Impossible d’enregistrer le journal. Partage-le depuis Réglages → À propos → Infos de débogage.</string>
+    <string name="shell_report_save_failed">Impossible d’enregistrer le journal. Partage-le depuis Réglages → À propos → Diagnostic.</string>
     <string name="shell_report_no_browser">Aucun navigateur disponible</string>
     <string name="shell_retry_unreachable">%1$s est injoignable</string>
     <string name="shell_retry_game_missing">%1$s n’est pas disponible sur %2$s</string>
@@ -22,5 +22,6 @@
     <string name="toast_description">%1$s. %2$s</string>
     <!-- %1$s: the kind word, %2$s: the message, %3$s: the label of the toast's action button -->
     <string name="toast_description_action">%1$s. %2$s. %3$s</string>
+    <string name="stream_screenshot_saved">Capture enregistrée</string>
     <string name="stream_screenshot_failed">Impossible d’enregistrer la capture</string>
 </resources>

@@ -101,9 +101,9 @@ private fun ControlTileButton(tile: ControlTile, model: ControlsModel, toaster: 
         ControlTile.FRAME_GEN -> Tile(R.string.stream_menu_tile_frame_gen, Symbols.DELOS_TIDE, if (s.frameGen > 1) "${s.frameGen}\u00d7" else off, s.frameGen > 1) { onOpen(ControlSheet.FRAME_GEN) } // l10n-ignore
         ControlTile.BRIGHTNESS -> Tile(R.string.stream_menu_tile_brightness, Symbols.BRIGHTNESS_MEDIUM, "${s.brightness} %") { onOpen(ControlSheet.BRIGHTNESS) } // l10n-ignore
         ControlTile.SCREENSHOT -> {
-            val saved = stringResource(R.string.companion_controls_shot_saved)
+            val saved = stringResource(R.string.stream_screenshot_saved)
             val failed = stringResource(R.string.stream_screenshot_failed)
-            Tile(R.string.stream_menu_screenshot, Symbols.STREAM_SCREENSHOT) { menu.takeScreenshot({ _, _ -> }) { toaster.show(if (it) saved else failed) } }
+            Tile(R.string.stream_menu_screenshot, Symbols.STREAM_SCREENSHOT) { menu.takeScreenshotOutside { toaster.show(if (it) saved else failed) } }
         }
         ControlTile.MORE -> Tile(R.string.stream_menu_tile_more, Symbols.MORE_HORIZ) { onOpen(ControlSheet.MORE) }
         ControlTile.CREATE -> Tile(R.string.companion_touch_create, Symbols.PAD_DUALSENSE_CREATE) { menu.pressCreateButton() }

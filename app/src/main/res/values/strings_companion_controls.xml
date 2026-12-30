@@ -30,5 +30,4 @@
     <!-- The gyro aiming page of a console stream: the sensitivity of each direction -->
     <string name="companion_controls_gyro_sideways">Left and right</string>
     <string name="companion_controls_gyro_up_down">Up and down</string>
-    <string name="companion_controls_shot_saved">Screenshot saved</string>
 </resources>

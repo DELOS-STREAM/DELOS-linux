@@ -133,6 +133,6 @@ fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable 
         com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
         com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !tv),
         com.limelight.shell.ui.LocalGlassLight provides com.limelight.shell.ui.rememberGlassLight(moves = !appearance.reducedMotion && !tv)) {
-        Stage(appearance.stageSize) { content(appearance) }
+        Stage(appearance.stageSize) { com.limelight.shell.ui.FocusWavesHost(appearance.reducedMotion, tv) { content(appearance) } }
     }
 }

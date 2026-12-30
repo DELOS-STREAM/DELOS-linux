@@ -38,6 +38,10 @@ internal fun dissolveBandEffect(vertical: Boolean, rampFrom: Float, rampTo: Floa
 @Suppress("UnusedReceiverParameter")
 internal fun CompositionLocalConsumerModifierNode.dissolveDeviceBlock(): String? = null
 
+/** Battery Saver has no desktop counterpart. */
+@Suppress("UNUSED_PARAMETER")
+internal fun batterySaver(context: com.limelight.shell.platform.Context): Boolean = false
+
 /** Whether live backdrop blur may run now ([liquidGlass]): not with Skiko's software renderer. */
 @Suppress("UNUSED_PARAMETER")
 internal fun liveBlurAllowed(context: com.limelight.shell.platform.Context): Boolean = dissolveBackend != DissolveBackend.NONE

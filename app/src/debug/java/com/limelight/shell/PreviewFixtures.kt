@@ -68,7 +68,31 @@ internal object PreviewFixtures {
         1 to "Action", 17 to "Fantasy", 18 to "Science fiction", 19 to "Horror", 21 to "Survival", 31 to "Drama", 38 to "Open world", 43 to "Mystery",
     )
 
-    val GAMES = listOf(
+    /** `--ez preview_film true`: the world of the showcase film, invented games, short PC names, nothing running, no first-use hints. */
+    var film = false
+    val FILM_STUDIOS = listOf("Lumen Works", "Night Courier", "Deepglass", "Cloudline Racing", "Small Lantern", "Far Side Games", "Foldwork", "Old Keep Studio")
+    const val FILM_SUMMARY = "The old forest burns, and the last of its guardians has turned to ash. Take up the ember blade, cross a world that changes with every fire you light, and decide what is worth saving."
+
+    private val FILM_GAMES = listOf(
+        Game(1, "Emberwake Saga", 2026, true, listOf(12, 31), listOf(17, 38), 42),
+        Game(2, "Neon Halcyon", 2026, true, listOf(10, 31), listOf(18, 1), 18),
+        Game(3, "Tidebound Relics", 2025, true, listOf(31, 9), listOf(43, 38), 24),
+        Game(4, "Skyforge Rally", 2026, true, listOf(10, 14), listOf(1), 15),
+        Game(5, "The Last Lanternkeeper", 2025, false, listOf(31, 32), listOf(17), 11),
+        Game(6, "Hollow Orbit", 2026, true, listOf(31, 5), listOf(18, 19), 14),
+        Game(7, "Paper Foxes", 2024, false, listOf(9, 32), listOf(17), 7),
+        Game(8, "Ironvale Siege", 2025, true, listOf(13, 12), listOf(17, 1), 55),
+    )
+    private val FILM_HOSTS = listOf(
+        Host(ACTIVE_PC, "GAMING-PC", online = true, paired = true, mac = "02:00:00:00:00:01", address = "192.0.2.11", library = true),
+        Host("preview-pc-living", "LIVING ROOM", online = true, paired = true, mac = "02:00:00:00:00:02", address = "192.0.2.12"),
+        Host("preview-pc-workstation", "WORKSTATION", online = false, paired = true, mac = "02:00:00:00:00:03", address = null),
+    )
+
+    val GAMES: List<Game> get() = if (film) FILM_GAMES else SAMPLE_GAMES
+    val HOSTS: List<Host> get() = if (film) FILM_HOSTS else SAMPLE_HOSTS
+
+    private val SAMPLE_GAMES = listOf(
         Game(1, "Cyberpunk 2077", 2020, true, listOf(12, 5), listOf(18, 38), 60),
         Game(2, "Hades", 2020, false, listOf(12, 25, 32), listOf(17, 1), 22),
         Game(3, "Hollow Knight", 2017, false, listOf(8, 31, 32), listOf(17, 1), 27),
@@ -85,7 +109,7 @@ internal object PreviewFixtures {
         Game(14, "Dead Cells", 2018, false, listOf(8, 25, 32), listOf(1, 17), 12),
     )
 
-    val HOSTS = listOf(
+    private val SAMPLE_HOSTS = listOf(
         Host(ACTIVE_PC, "GAMING-PC", online = true, paired = true, mac = "02:00:00:00:00:01", address = "192.0.2.11", running = RUNNING_ID, library = true),
         Host("preview-pc-living", "LIVING-ROOM-PC", online = false, paired = true, mac = "02:00:00:00:00:02", address = null),
         Host(
@@ -118,7 +142,7 @@ internal object PreviewFixtures {
 
     fun host(uuid: String): Host = hosts().first { it.uuid == uuid }
 
-    fun game(name: String): Game = GAMES.first { it.name == name }
+    fun game(name: String): Game = GAMES.firstOrNull { it.name == name } ?: GAMES.first()
 
     /** The service's [ComputerDetails] of [host]. */
     fun details(host: Host): ComputerDetails = ComputerDetails().also {
@@ -145,10 +169,10 @@ internal object PreviewFixtures {
 
     fun pc(host: Host): Pc = details(host).let { Pc(host.uuid, host.name, host.name, host.online, host.paired, it.runningGameId, host.mac != null, it) }
 
-    fun app(game: Game): App = App(game.id, game.name, game.hdr, game.id == RUNNING_ID, NvApp(game.name, "", game.id, game.hdr))
+    fun app(game: Game): App = App(game.id, game.name, game.hdr, !film && game.id == RUNNING_ID, NvApp(game.name, "", game.id, game.hdr))
 
     fun profiles(): Profiles = Profiles(
-        listOf(Profile("preview-profile-1", "Meiton", 2), Profile("preview-profile-2", "Ada", 5), Profile("preview-profile-3", "Nico", 9)),
+        listOf(Profile("preview-profile-1", if (film) "Alex" else "Meiton", 2), Profile("preview-profile-2", "Ada", 5), Profile("preview-profile-3", "Nico", 9)),
         "preview-profile-1",
     )
 
@@ -226,7 +250,7 @@ internal object PreviewMetadataProviders : MetadataProviders {
         val similar = PreviewFixtures.GAMES.filter { it.id != game.id }.let { others -> List(4) { others[(game.id + it * 3) % others.size] } }
         val details = mapOf(
             "id" to id, "name" to game.name, "slug" to slug,
-            "summary" to "${game.name} is a fixed fake summary for the preview: a short paragraph about what the game is, where it " +
+            "summary" to if (PreviewFixtures.film) PreviewFixtures.FILM_SUMMARY else "${game.name} is a fixed fake summary for the preview: a short paragraph about what the game is, where it " +
                 "takes place and what the player does, long enough to wrap over a few lines.",
             "storyline" to "The first paragraph of a fake storyline sets the scene and introduces the hero.\n\n" +
                 "A second paragraph raises the stakes: an old promise, a broken city and a road that leads further than planned.\n\n" +
@@ -254,7 +278,7 @@ internal object PreviewMetadataProviders : MetadataProviders {
                 mapOf("name" to "Xbox Series X|S"),
             ),
             "companies" to listOf(
-                mapOf("name" to "Preview Studio ${game.id}", "developer" to true, "publisher" to false, "porting" to false, "supporting" to false),
+                mapOf("name" to if (PreviewFixtures.film) PreviewFixtures.FILM_STUDIOS[game.id - 1] else "Preview Studio ${game.id}", "developer" to true, "publisher" to false, "porting" to false, "supporting" to false),
                 mapOf("name" to "Fixture Interactive", "developer" to false, "publisher" to true, "porting" to false, "supporting" to false),
                 mapOf("name" to "Sample Ports", "developer" to false, "publisher" to false, "porting" to true, "supporting" to true),
             ),

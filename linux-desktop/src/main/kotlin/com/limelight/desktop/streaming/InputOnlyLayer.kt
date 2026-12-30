@@ -33,7 +33,7 @@ internal fun InputOnlyLayer(stream: NativeStream) {
         Stage(appearance.stageSize) {
             val k = LocalStage.current.dpPerPx * LocalDensity.current.density
             val controls = stream.touchControls?.bounds().orEmpty().map { HintBox(it.left / k, it.top / k, it.right / k, it.bottom / k) }
-            InputOnlyMessage(stream.menu?.isOpen != true, controls, streamHint(stream.resources, currentTutorialInput(), rememberTutorialDevice(prefs)))
+            InputOnlyMessage(stream.menu?.isOpen != true, controls, streamHint(stream.resources, currentTutorialInput(), rememberTutorialDevice().copy(menuSwipe = stream.menuSwipeOn)))
         }
     }
 }

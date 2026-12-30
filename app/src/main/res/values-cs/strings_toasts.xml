@@ -2,7 +2,7 @@
 <resources>
     <!-- Toasts and short messages that belong to no single screen -->
     <string name="shell_report_saved">Záznam uložen do Stažených jako %1$s. Přilož ho k issue.</string>
-    <string name="shell_report_save_failed">Záznam se nepodařilo uložit. Sdílej ho v Nastavení → O aplikaci → Informace pro ladění.</string>
+    <string name="shell_report_save_failed">Záznam se nepodařilo uložit. Sdílej ho v Nastavení → O aplikaci → Diagnostika.</string>
     <string name="shell_report_no_browser">Není k dispozici žádný prohlížeč</string>
     <string name="shell_retry_unreachable">%1$s není dostupné</string>
     <string name="shell_retry_game_missing">Hra %1$s není na %2$s k dispozici</string>
@@ -23,5 +23,6 @@
     <string name="toast_description">%1$s. %2$s</string>
     <!-- %1$s: the kind word, %2$s: the message, %3$s: the label of the toast's action button -->
     <string name="toast_description_action">%1$s. %2$s. %3$s</string>
+    <string name="stream_screenshot_saved">Snímek obrazovky uložen</string>
     <string name="stream_screenshot_failed">Snímek se nepodařilo uložit</string>
 </resources>

@@ -5,12 +5,8 @@ import com.limelight.utils.SpecialKeys;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Special-key actions shared by the Delos stream menu and virtual keyboard configuration. */
+/** The key combinations the stream menu sends. */
 public class GameMenu {
-
-    public static final String PREF_NAME = SpecialKeys.PREF_NAME; // SharedPreferences name
-
-    public static final String KEY_NAME = SpecialKeys.KEY_NAME; // Key of the stored value
 
     public static class MenuOption {
         private final String label;

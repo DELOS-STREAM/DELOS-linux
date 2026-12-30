@@ -37,7 +37,7 @@ own components (`GameSettingsScreen.kt`). The numbers below repeat the constants
   this app** with the profile's value, or **From profile** with the current value), its help and the note
   "Saved automatically · applies next stream"; under the icon it all scrolls as one area when it is longer than
   the panel. Nothing focused: how many settings are custom.
-- L1/R1 change tabs, left/right adjust choices and sliders, A changes a value, B returns to the home screen.
+- L1/R1 change tabs, left/right adjust choices and sliders, A changes a value, B closes a subpage of Controls, then returns to the home screen.
   Touch uses the same controls.
 
 A setting this app overrides is marked on its row: a violet (accent3) tint, a **CUSTOM** badge and
@@ -71,7 +71,8 @@ The per-app keys are listed under "Settings" below. A key that is not in that li
   Settings and write this app's value. Rumble feel is one row over the stored rumble preset keys
   (`GameSettingsStore.RUMBLE_FEEL_KEYS`): picking a feel writes them all, and resetting the row removes them all. The
   statistics corner is the global screen's own row, with the same title and choices.
-  The gyroscope rows are on Controls → Motion; Gyro smoothing is disabled while neither source is on in this app's
+  Controls opens as the same subpages ([SETTINGS.md](SETTINGS.md#controls)); an entry with custom values behind it shows the CUSTOM badge and
+  their number, and Stream menu, whose rows are all app-wide, is not listed. The gyroscope rows are on Controls → Gyroscope; Gyro smoothing is disabled while neither source is on in this app's
   effective values. The upscaler (on/off `checkbox_sgsr`, mode `list_sgsr_quality`, neural model `list_pearl_net`, sharpness `seekbar_sgsr_sharpness`,
   supersampling quality `list_sgsr_supersampling_level`, 1 = 1x, 2 = 2x) is on Display → Enhancement.
 - Each row says **From profile** or **Custom for this app**. Unchanged values follow later edits to
@@ -156,12 +157,11 @@ control screen of an external display): `PreferenceConfiguration.readPreferences
 intensity and the statistics corner.
 
 App-wide, never per app (`GameSettingsStore.APP_WIDE`): `ui_sounds`, `ui_haptics`, `ui_stream_menu_buttons`,
-`ui_stream_menu_swipe`, `checkbox_back_game_bar` (how the menu opens; its help depends on the menu buttons), the second
+`ui_stream_menu_swipe` (how the menu opens), the second
 screen rows (`display_second_role`, `display_main_screen`, `display_companion_dim`, `display_companion_dim_minutes`), the
 device's screens and USB (`checkbox_enable_fullexdisplay`, `checkbox_usb_bind_all`: the launch picks the screen and the USB
 driver service claims devices where no game is known), the actions and links (`link_test`, `link_use_recommended`,
-`import_special_button_file`, `option_help_custom_keys`) and the hidden key-layout keys
-(`PhoneOnlySettings.KEYS`).
+`import_special_button_file`, `option_help_custom_keys`).
 
 | Tab | Section | Keys |
 |---|---|---|
@@ -174,15 +174,12 @@ driver service claims devices where no game is known), the actions and links (`l
 | Display | Displays | `checkbox_use_virtual_display`, `checkbox_enable_pip` |
 | Display | Statistics | `checkbox_enable_perf_overlay`, `checkbox_enable_perf_overlay_lite`, `ui_stats_position` |
 | Audio | Stream audio | `list_audio_config`, `checkbox_enable_audiofx`, `checkbox_sound_on_device`, `checkbox_host_audio` |
-| Controls | Touch controls (touchscreen only) | `checkbox_geranos`, `list_geranos_layout`, `list_geranos_pins`, `list_geranos_main`, `list_geranos_camera`, `seekbar_geranos_sensitivity`, `checkbox_geranos_invert`, `seekbar_geranos_dead_zone`, `seekbar_geranos_size`, `seekbar_geranos_opacity`, `checkbox_geranos_toggle`, `checkbox_geranos_haptics` |
-| Controls | Controllers | `checkbox_multi_controller`, `seekbar_deadzone`, `checkbox_flip_face_buttons`, `checkbox_usb_driver`, `checkbox_dualsense_usb`, `checkbox_enable_joyconfix`, `checkbox_gamepad_enable_battery_report` |
-| Controls | Rumble | `checkbox_enable_rumble`, `list_rumble_feel` (stored as `RUMBLE_FEEL_KEYS`), `controller_rumble_intensity`, `checkbox_vibrate_fallback`, `checkbox_enable_device_rumble`, `seekbar_vibrate_fallback_strength` |
-| Controls | Motion | `checkbox_gamepad_motion_sensors`, `checkbox_gamepad_motion_fallback`, `checkbox_force_device_motion`, `seekbar_gyro_smoothing` |
-| Controls | Mouse and touch | `checkbox_mouse_emulation`, `analog_scrolling`, `mouse_mode_list`, `checkbox_absolute_mouse_mode`, `seekbar_trackpad_sensitivity_x`, `seekbar_trackpad_sensitivity_y`, `checkbox_trackpad_swap_axis`, `checkbox_trackpad_drag_drop_vibration`, `seekbar_trackpad_drag_drop_threshold`, `checkbox_enable_touch_sensitivity`, `checkbox_enable_global_touch_sensitivity`, `checkbox_enable_touch_sensitivity_rotation_auto`, `seekbar_touch_sensitivity_opacity_x`, `seekbar_touch_sensitivity_opacity_y`, `seekbar_touchpad_sensitivity_opacity`, `seekbar_touchpad_sensitivity_y_opacity`, `checkbox_remember_zoom_pan`, `checkbox_gamepad_touchpad_as_mouse`, `checkbox_mouse_local_cursor`, `checkbox_mouse_nav_buttons`, `checkbox_multi_touch_gestures` |
-| Controls | Physical keyboard | `checkbox_force_qwerty`, `checkbox_right_alt_as_meta`, `checkbox_ignore_synth_events`, `checkbox_enable_commit_text` |
-| Controls | On-screen keyboard | `onscreen_keyboard_autofit`, `seekbar_onscreen_keyboard_height`, `seekbar_onscreen_keyboard_width`, `list_onscreen_keyboard_align_mode`, `seekbar_keyboard_axi_opacity`, `checkbox_vibrate_keyboard`, `checkbox_enable_sticky_modifier_key_virtual_keyboard` |
-| Controls | Send keys | `checkbox_enable_clear_default_special_button` |
-| Controls | Clipboard | `checkbox_smart_clipboard_sync`, `checkbox_smart_clipboard_sync_toast`, `checkbox_hide_clipboard_content` |
+| Controls | Gamepad | `seekbar_deadzone`, `checkbox_flip_face_buttons`, `checkbox_usb_driver`, `checkbox_dualsense_usb`; Advanced: `checkbox_multi_controller`, `checkbox_gamepad_enable_battery_report`, `checkbox_enable_joyconfix` |
+| Controls | Rumble | `checkbox_enable_rumble`, `list_rumble_feel` (stored as `RUMBLE_FEEL_KEYS`), `controller_rumble_intensity`, `list_device_vibration`, `seekbar_vibrate_fallback_strength` |
+| Controls | Gyroscope | `checkbox_gamepad_motion_sensors`, `list_device_motion`, `seekbar_gyro_smoothing`; Advanced: `checkbox_gamepad_motion_other_pads` |
+| Controls | DELOS Geranos (touchscreen only) | `checkbox_geranos`, `checkbox_geranos_only_without_controller`, `list_geranos_layout`, `list_geranos_pins`, `list_geranos_main`, `list_geranos_camera`, `seekbar_geranos_sensitivity`, `checkbox_geranos_invert`, `seekbar_geranos_scale`, `seekbar_geranos_opacity`, `checkbox_geranos_toggle`, `checkbox_geranos_haptics`, `checkbox_geranos_rumble`; Advanced: `seekbar_geranos_dead_zone` |
+| Controls | Mouse and trackpad | `mouse_mode_list`, `seekbar_touchpad_sensitivity_opacity`, `checkbox_enable_touch_sensitivity`, `seekbar_touch_sensitivity_opacity_x`, `checkbox_multi_touch_gestures`, `checkbox_remember_zoom_pan`, `checkbox_absolute_mouse_mode`, `seekbar_trackpad_sensitivity_x`, `checkbox_mouse_emulation`, `analog_scrolling`, `checkbox_gamepad_touchpad_as_mouse`; Advanced: `checkbox_enable_global_touch_sensitivity`, `checkbox_enable_touch_sensitivity_rotation_auto`, `checkbox_mouse_local_cursor`, `checkbox_mouse_nav_buttons`, `checkbox_trackpad_swap_axis`, `checkbox_trackpad_drag_drop_vibration`, `seekbar_trackpad_drag_drop_threshold` |
+| Controls | Keyboard | `checkbox_system_text_keyboard`, `seekbar_keyboard_axi_opacity`, `checkbox_vibrate_keyboard`, `checkbox_enable_sticky_modifier_key_virtual_keyboard`, `checkbox_right_alt_as_meta`, `checkbox_smart_clipboard_sync`; Advanced: `checkbox_enable_commit_text`, `checkbox_force_qwerty`, `checkbox_ignore_synth_events`, `checkbox_enable_clear_default_special_button`, `checkbox_smart_clipboard_sync_toast`, `checkbox_hide_clipboard_content` |
 
 | Stored as | Where |
 |---|---|

@@ -346,6 +346,15 @@ private fun CloudDashboard(state: XboxCloudState, appearance: Appearance) {
     val current = remember(state, zone, recents, games) {
         derivedStateOf { if (zone == CloudZone.BOX) recents.getOrNull(state.recent) else games.firstOrNull { it.id == state.focused } ?: games.firstOrNull() }
     }
+    // Game info of the game the player rests on is ready before it is opened: its record, the ratings and the time to beat
+    LaunchedEffect(library, current) {
+        snapshotFlow { current.value?.id }.collectLatest { id ->
+            if (id == null) return@collectLatest
+            delay(RESTS_MS)
+            XboxCloudRecords.of(library, id)
+            library.facts(id)
+        }
+    }
     CloudHero(library, state, current, appearance)
 
     fun open(game: CloudGame) = shell.openLayer(Layer.XboxCloud(XboxCloudSheet.Start(game, tracker.bounds())), tracker)
@@ -788,3 +797,6 @@ private const val PARTS = 4
 
 /** The focus rests this long before the background follows it. */
 private const val HERO_RESTS = 260L
+
+/** How long the focus stays on a game before its Game info is asked for: one that is only passed costs nothing. */
+private const val RESTS_MS = 500L

@@ -1,7 +1,6 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.Context
-import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.GlassRole
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -59,15 +58,6 @@ import com.limelight.R
 import com.limelight.diag.DiagExport
 import com.limelight.diag.DiagLog
 import com.limelight.diag.DiagnosticReport
-import com.limelight.diag.ProblemReporter
-import com.limelight.diag.ReportMode
-import com.limelight.diag.ReportOutcomeText
-import com.limelight.diag.ReportCode
-import com.limelight.diag.ReportSubmission
-import com.limelight.diag.ReportUpload
-import com.limelight.diag.ReportUploader
-import com.limelight.diag.shareFailedToast
-import com.limelight.diag.shareRowDescription
 import com.limelight.shell.LocalFocusTracker
 import com.limelight.shell.LocalShell
 import com.limelight.shell.ShapeSimulatorMenu
@@ -79,7 +69,6 @@ import com.limelight.shell.companion.companionShowsHelp
 import com.limelight.shell.companion.helpShort
 import com.limelight.shell.companion.hidesDescription
 import com.limelight.shell.Screen
-import com.limelight.shell.ToastAction
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
@@ -122,30 +111,28 @@ import com.limelight.utils.RumblePreferences
 import com.limelight.utils.RumblePresets
 import com.limelight.utils.RumbleProblem
 import com.limelight.utils.RumbleTranslator
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The groups of the debug screen, in the order their rows appear. */
-private enum class DebugSection(@StringRes val title: Int) {
-    DEVICE(R.string.debug_section_device),
-    DISPLAYS(R.string.debug_section_displays),
-    SHAPE_SIMULATOR(0), // debug builds only; the title comes from ShapeSimulatorMenu
-    DIAGNOSTICS(R.string.debug_section_diagnostics),
-    HAPTICS(R.string.debug_section_haptics),
-    VIBRATION_TEST(R.string.debug_section_vibration_test),
-    RUMBLE_LAB(R.string.debug_section_rumble_lab),
-    RUMBLE_PATTERNS(R.string.debug_section_rumble_patterns),
-    RUMBLE_ADVANCED(R.string.debug_section_rumble_advanced),
-    ON_SCREEN_CONTROLS(R.string.debug_section_osc),
-    CONTROLLERS(R.string.debug_section_controllers),
+private enum class DebugSection(@StringRes val title: Int, val icon: String) {
+    DEVICE(R.string.debug_section_device, Symbols.DEVICES),
+    DISPLAYS(R.string.debug_section_displays, Symbols.ASPECT_RATIO),
+    SHAPE_SIMULATOR(0, Symbols.CUSTOM_RESOLUTION), // debug builds only; the title comes from ShapeSimulatorMenu
+    DIAGNOSTICS(R.string.debug_section_diagnostics, Symbols.DEBUG),
+    HAPTICS(R.string.debug_section_haptics, Symbols.HAPTICS),
+    VIBRATION_TEST(R.string.debug_section_vibration_test, Symbols.SPARKLE),
+    RUMBLE_LAB(R.string.debug_section_rumble_lab, Symbols.TASK_MANAGER),
+    RUMBLE_PATTERNS(R.string.debug_section_rumble_patterns, Symbols.GRID_VIEW),
+    RUMBLE_ADVANCED(R.string.debug_section_rumble_advanced, Symbols.ADVANCED),
+    ON_SCREEN_CONTROLS(R.string.debug_section_osc, Symbols.SWIPE_UP),
+    CONTROLLERS(R.string.debug_section_controllers, Symbols.SPORTS_ESPORTS),
 }
 
 /** A row that a build flavor adds to the debug screen (the shape simulator of debug builds, [ShapeSimulatorMenu]). */
@@ -170,7 +157,7 @@ private data class DebugRow(
 )
 
 /**
- * Debug info (Settings → About → Debug info), in the style of the settings: the device (Android, kernel,
+ * Debug info (Settings → About → Debug info, debug builds only), in the style of the settings: the device (Android, kernel,
  * model, vibration motor), the diagnostic log (a preview of exactly what a problem report contains, Share, Copy
  * summary and Clear; docs/DIAGNOSTICS.md), a vibration test with its strength, and every connected controller with its
  * ids, motion sensors and vibration; the panel on the right shows the focused row's details. Controllers
@@ -178,7 +165,7 @@ private data class DebugRow(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DebugInfoScreen() {
+fun DebugInfoScreen(screen: Screen.DebugInfo) {
     val context = LocalContext.current
     val res = textResources()
     val colors = LocalDelosColors.current
@@ -223,56 +210,12 @@ fun DebugInfoScreen() {
     }
     LaunchedEffect(reportTask) { report = reportTask.await() }
 
-    val tvUploads = remember(context) { isTvDevice(context) && ReportUploader.shared.enabled }
-    fun shareLog() {
-        scope.launch {
-            val ready = reportTask.await()
-            // A TV has no app to share with: the log goes to the report service and the phone opens it from a QR code
-            if (tvUploads) {
-                shell.showToast(ReportOutcomeText.uploading(res), Symbols.REPORT_ISSUE)
-                when (val upload = ReportSubmission.upload(ready)) {
-                    is ReportUpload.Uploaded -> shell.navigate(Screen.ReportCode(ReportCode(upload.link, draft = false), back = Screen.DebugInfo))
-                    is ReportUpload.Failed -> shell.showToast(res.getString(R.string.report_upload_failed_tv, ReportOutcomeText.reason(res, upload.reason)), Symbols.WARNING, durationMs = 6_500)
-                }
-                return@launch
-            }
-            val shared = DiagExport.share(context, ready, res.getString(R.string.debug_share_label))
-            val savedTo = shared.savedTo
-            when {
-                !shared.shared -> shell.showToast(res.getString(shareFailedToast), Symbols.ERROR)
-                // No share sheet (DELOS for Linux): the log is in Downloads; the toast names it and opens its folder
-                savedTo != null -> shell.showToast(res.getString(R.string.debug_share_saved_toast, savedTo), Symbols.CHECK_CIRCLE,
-                    action = shared.openFolder?.let { ToastAction(res.getString(R.string.debug_open_folder), it) })
-            }
-        }
-    }
-
-    // Report a problem the user started here: upload the cleaned log and open the prefilled GitHub draft with its link, or save the
-    // log to Downloads for the user to attach (the same two ways as the problem card, docs/DIAGNOSTICS.md)
-    fun reportNow(mode: ReportMode) {
-        scope.launch {
-            if (mode == ReportMode.UPLOAD) shell.showToast(ReportOutcomeText.uploading(res), Symbols.REPORT_ISSUE)
-            val result = ProblemReporter.report(context, null, mode)
-            if (!shell.followReport(context, res, result)) shell.showToast(res.getString(R.string.shell_report_no_browser), Symbols.ERROR)
-        }
-    }
+    val diagnostics = rememberDiagnosticsActions(screen)
 
     fun copySummary() {
         scope.launch {
             DiagExport.copyToClipboard(context, DiagExport.summary(context))
             shell.showToast(res.getString(R.string.debug_summary_copied_toast), Symbols.CHECK_CIRCLE)
-        }
-    }
-
-    fun clearLogs() {
-        scope.launch {
-            withContext(Dispatchers.IO) {
-                DiagLog.clear()
-                DiagExport.clearShared(context)
-            }
-            report = null
-            reportRun++
-            shell.showToast(res.getString(R.string.debug_logs_cleared_toast), Symbols.CHECK_CIRCLE)
         }
     }
 
@@ -426,19 +369,12 @@ fun DebugInfoScreen() {
             RowValue.Info(logValue, progress = if (report == null) reportProgress else null),
             res.getString(R.string.debug_log_description),
             report?.preview(res) ?: res.getString(R.string.debug_log_preview_reading)))
-        // Only in a build with the report service: without it the log leaves the device through Share alone
-        if (ReportUploader.shared.enabled) {
-            add(DebugRow("diag_report", DebugSection.DIAGNOSTICS, Symbols.REPORT_ISSUE, res.getString(R.string.debug_report_label), RowValue.Action { reportNow(ReportMode.UPLOAD) },
-                res.getString(if (tvUploads) R.string.shell_problem_note_upload_tv else R.string.shell_problem_note_upload)))
-            add(DebugRow("diag_report_save", DebugSection.DIAGNOSTICS, Symbols.DOWNLOAD, res.getString(R.string.report_save_downloads), RowValue.Action { reportNow(ReportMode.DOWNLOADS) },
-                res.getString(if (tvUploads) R.string.debug_report_save_description_tv else R.string.debug_report_save_description)))
-        }
-        add(DebugRow("diag_share", DebugSection.DIAGNOSTICS, Symbols.SHARE_LOG, res.getString(R.string.debug_share_label), RowValue.Action { shareLog() },
-            res.getString(if (tvUploads) R.string.debug_share_description_tv else shareRowDescription)))
+        diagnostics.rows(ready = { reportTask.await() }) {
+            report = null
+            reportRun++
+        }.forEach { add(DebugRow(it.key, DebugSection.DIAGNOSTICS, it.icon, it.label, it.value, it.description)) }
         add(DebugRow("diag_copy", DebugSection.DIAGNOSTICS, Symbols.COPY_SUMMARY, res.getString(R.string.debug_copy_label), RowValue.Action { copySummary() },
             res.getString(R.string.debug_copy_description)))
-        add(DebugRow("diag_clear", DebugSection.DIAGNOSTICS, Symbols.DELETE, res.getString(R.string.debug_clear_label), RowValue.Action { clearLogs() },
-            res.getString(R.string.debug_clear_description)))
         // What the last stream of this session encrypted (the PC decides about video and audio)
         add(DebugRow("stream_encryption", DebugSection.DIAGNOSTICS, Symbols.KEY, res.getString(R.string.stream_encryption_label),
             RowValue.Info(com.limelight.diag.StreamEncryption.last?.text(res) ?: res.getString(R.string.stream_encryption_none)),
@@ -537,7 +473,7 @@ fun DebugInfoScreen() {
                 updateProfile(RumbleTranslator.ORIGINAL)
             }, res.getString(R.string.debug_reset_description)))
         }
-        add(DebugRow("osc_preview", DebugSection.ON_SCREEN_CONTROLS, Symbols.JOYSTICK, res.getString(R.string.debug_osc_label), RowValue.Action { shell.navigate(Screen.OscPreview) },
+        add(DebugRow("osc_preview", DebugSection.ON_SCREEN_CONTROLS, Symbols.JOYSTICK, res.getString(R.string.debug_osc_label), RowValue.Action { shell.navigate(Screen.OscPreview(screen)) },
             res.getString(R.string.debug_osc_description)))
         if (pads.isEmpty()) {
             add(DebugRow("no_pads", DebugSection.CONTROLLERS, Symbols.SPORTS_ESPORTS, res.getString(R.string.debug_no_pads_label), RowValue.Info(""),
@@ -574,6 +510,7 @@ fun DebugInfoScreen() {
 
     var focusedKey by remember { mutableStateOf<String?>(null) }
     val focused = rows.firstOrNull { it.key == focusedKey }
+    val focusedSection = focused?.section
     val navigation = rememberFocusedListNavigation(rows.map { it.key })
     val window = LocalWindowInfo.current
     LaunchedEffect(Unit) {
@@ -585,7 +522,8 @@ fun DebugInfoScreen() {
     val listState = rememberScrollState()
     val compact = stage.shape == StageShape.COMPACT
     val room = SettingsLayout.listRoom(compact) * k
-    val bringIntoView = rememberMarginBringIntoView(listState, before = room, after = room, stagePx = k)
+    val headed = rows.filterIndexedTo(HashSet()) { i, row -> i == 0 || rows[i - 1].section != row.section }
+    val bringIntoView = rememberMarginBringIntoView(listState, before = room, after = room, stagePx = k) { if (focused in headed) SettingsLayout.headingRoom(compact) * k else 0f }
 
     val margin = SettingsLayout.margin(stage)
     val list: @Composable (Modifier) -> Unit = { listModifier ->
@@ -599,14 +537,15 @@ fun DebugInfoScreen() {
                     verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px),
                 ) {
                     var previous: DebugSection? = null
+                    var headings = 0
                     rows.forEach { row ->
                         if (row.section != previous) {
                             val section = row.section
                             key("section-${section.name}") {
-                                BasicText((if (section.title == 0) ShapeSimulatorMenu.SECTION_TITLE else stringResource(section.title)).uppercase(Locale.ROOT), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 16.tpx, letterSpacing = .08.em),
-                                    modifier = Modifier.padding(start = 26.px, top = SettingsLayout.SECTION_TOP.px, bottom = 2.px))
+                                SettingsHeading(RowHeading(if (section.title == 0) ShapeSimulatorMenu.SECTION_TITLE else stringResource(section.title), section.icon), headings) { focusedSection == section }
                             }
                             previous = section
+                            headings++
                         }
                         key(row.key) {
                             // Rows on two lines (the panel beside a compact list) leave their description to the panel

@@ -11,7 +11,7 @@ import com.limelight.shell.data.ProfileStore
 /**
  * How a controller opens the DELOS stream menu: Select + Start pressed together, always, on every stream and every controller (owner,
  * 2026-12-28), and beside it a button or a combination of the player's own ([additionalButtons]; none until one is recorded). Back is the
- * stream's own button then (checkbox_back_game_bar, ConsoleConnection), Guide/Home always is (DELOS-android#320). The player's own buttons
+ * stream's own button then (ControllerHandler), and so is Guide/Home always (DELOS-android#320). The player's own buttons
  * and the bottom-edge touchscreen swipe are kept with the profile.
  */
 object StreamMenuSettings {

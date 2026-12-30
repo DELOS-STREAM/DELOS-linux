@@ -35,8 +35,7 @@
     <string name="tutorial_stream_chord_body">Při hraní stiskni současně %1$s a pak tlačítka pusť. Otevřeš menu streamu s klávesnicí, Overlay s výkonem, bitrate a dalšími funkcemi. Guide jde do PC.</string>
     <string name="tutorial_stream_chord_try">Stiskni současně %1$s a pak pusť</string>
     <string name="hint_guide_title">Guide v PC</string>
-    <string name="hint_guide_handheld">Stiskni Guide nebo podrž Zpět půl sekundy a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar.</string>
-    <string name="hint_guide_back">Stiskni Guide nebo krátce Zpět a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar. Podržením Zpět otevřeš Task View ve Windows.</string>
+    <string name="hint_guide_back">Stiskni Guide nebo krátce Zpět a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar. Podržením kteréhokoli z nich otevřeš Task View ve Windows.</string>
     <string name="tutorial_leave_title">Odpojit, nebo ukončit</string>
     <string name="tutorial_leave_body">Volba Odpojit nechá hru běžet na PC, takže se můžeš později vrátit. Volba Ukončit aplikaci hru na PC bez ptaní zavře.</string>
     <string name="tutorial_leave_try">Vyber Odpojit</string>
@@ -50,7 +49,7 @@
     <string name="tutorial_tap_try">Klepni na vybranou hru</string>
     <string name="tutorial_pull_try">Vytáhni hru nahoru</string>
     <string name="tutorial_hold_touch_try">Podrž prst na hře</string>
-    <string name="tutorial_stream_touch_body">Při hraní otevřeš menu streamu přejetím od spodního okraje nahoru nebo gestem Zpět na telefonu.</string>
+    <string name="tutorial_stream_touch_body">Při hraní otevřeš menu streamu přejetím nahoru od středu spodního okraje nebo gestem Zpět na telefonu.</string>
     <string name="tutorial_stream_touch_try">Přejeď zespodu nahoru</string>
     <string name="tutorial_ps_touch_body">Ve streamu z PlayStation funguje obrazovka jako touchpad DualSense: přejížděj po ní a klepej jako na gamepadu.</string>
 

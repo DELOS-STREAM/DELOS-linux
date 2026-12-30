@@ -466,7 +466,7 @@ void main(){vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
  float T=uTravel*rate,z=fract(h1+T/N),n=N*(1.-z)+.02;
  float o=clamp(uOpening,0.,1.),speed=speedOf(o)*rate*uPace;
  float g=(h2+h5+H(5u)-1.5)*uStream.y;th0=uStream.x>.5?floor(h3*uStream.x)/uStream.x*TAU+g*1.5:h3*TAU;if(uMode>6.5)th0=floor(h3*3.)+(h4<.78?.5+(h2-.5)*.38:h5);rad=mix(uR.x,uR.y,h3*7.-floor(h3*7.)<.68?1.-.22*h4*h4:sqrt(h4));
- float zoom=zoomOf(o),zoom0=zoomOf(max(0.,o-.016/2.2));
+ float zoom=zoomOf(o),zoom0=zoomOf(max(0.,o-.016/${HyperspaceConfig.OPENING_MS / 1000f}));
  float k=h5;kind=k<uKinds.x?1.:k<uKinds.x+uKinds.y?2.:k<uKinds.x+uKinds.y+uKinds.z?3.:k<uKinds.x+uKinds.y+uKinds.z+uKinds.w?4.:0.;
  float near=smoothstep(0.,1.,z),size=(kind==0.?mix(.46,.78,h2*h2):kind==1.?mix(.95,1.75,h2*h2):kind==2.?mix(1.,1.6,h2):kind==3.?mix(1.1,1.7,h2):mix(1.2,2.2,h2))*(kind==0.?clamp(1.15/pow(max(n,.05)*lens,.62),.66,1.12):clamp(1.15/pow(max(n,.05)*lens,.62),.30,2.1));
  /* A few are much larger. What is large on the screen is out of focus: soft, and its light spread over its area */

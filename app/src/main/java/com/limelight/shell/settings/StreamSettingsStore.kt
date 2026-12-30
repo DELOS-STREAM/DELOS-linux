@@ -80,7 +80,7 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             if (key in seen) return false
             val parent = catalog.all.firstOrNull { it.key == key } ?: return true
             val v = value(parent)
-            return v != false && v != "" && dependencyEnabled(parent.dependency, seen + key)
+            return v != false && v != "" && v != PreferenceConfiguration.DEVICE_OFF && dependencyEnabled(parent.dependency, seen + key)
         }
         return dependencyEnabled(spec.dependency, emptySet())
     }
@@ -250,7 +250,7 @@ internal const val CODEC_BITRATE_PREFIX = "ui_codec_bitrate_"
  */
 internal fun gyroSourceEnabled(sdk: Int, values: Map<String, *>): Boolean =
     (sdk >= 31 && (values["checkbox_gamepad_motion_sensors"] as? Boolean ?: (sdk != 31))) ||
-        values["checkbox_gamepad_motion_fallback"] as? Boolean ?: false
+        (values[PreferenceConfiguration.DEVICE_MOTION_PREF_STRING] ?: PreferenceConfiguration.DEVICE_OFF) != PreferenceConfiguration.DEVICE_OFF
 
 internal fun codecBitrateKey(codec: String) = CODEC_BITRATE_PREFIX + codec
 internal fun isCodecBitrateStorageKey(key: String) =

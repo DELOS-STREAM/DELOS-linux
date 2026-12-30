@@ -52,7 +52,7 @@ allowed repeats are named there) and no two rows of one settings tab share a gly
 (`SettingIconsTest`). Add a glyph by giving it its own semantic name in `tools/fonts/icons.txt`
 and re-running the generator; any Phosphor 2.1.2 icon is available, not only the bundled subset.
 Examples include USB, motion sensors, cursor, gestures, horizontal/vertical sensitivity, key layout,
-import/export, clipboard privacy, asynchronous decoding, upscaler mode and sharpness.
+import, clipboard privacy, asynchronous decoding, upscaler mode and sharpness.
 
 Stream menu actions distinguish keyboard/layout controls, task manager/statistics, sending/receiving,
 and touchscreen/cursor. Resume uses Play/Pause; starting an app uses Play. Identical actions and

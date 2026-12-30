@@ -175,7 +175,6 @@ import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.fadeMask
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
-import com.limelight.shell.ui.focusPulse
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.gameHeaderTint
 import com.limelight.shell.ui.px
@@ -364,13 +363,6 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         }
     }
 
-    // If the element that had the focus before a menu opened is gone, the focused game takes it back. Keyed on this PC's requesters: a
-    // restorer made for an earlier PC would ask that PC's map, whose requesters no cover of this row uses
-    val currentFocused by rememberUpdatedState(focused)
-    DisposableEffect(shell, requesters) {
-        shell.restoreScreenFocus = { runCatching { requester(currentFocused).requestFocus() }.getOrDefault(false) }
-        onDispose { shell.restoreScreenFocus = null }
-    }
 
     // Tile callbacks are remembered, so moving the focus recomposes only the two tiles whose focus changed
     val reducedMotion by rememberUpdatedState(appearance.reducedMotion)
@@ -417,6 +409,13 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
     val overview = remember(pc.uuid) { OverviewController(scope) }
+    // If the element that had the focus before a menu opened is gone, the open overview or the focused game takes it back. Keyed on this PC's
+    // requesters: a restorer made for an earlier PC would ask that PC's map, whose requesters no cover of this row uses
+    val currentFocused by rememberUpdatedState(focused)
+    DisposableEffect(shell, requesters, overview) {
+        shell.restoreScreenFocus = { runCatching { if (overview.app != null && !overview.leaving) overview.takeFocus?.invoke() == true else requester(currentFocused).requestFocus() }.getOrDefault(false) }
+        onDispose { shell.restoreScreenFocus = null }
+    }
     val actions = LocalGameActions.current
     val tracker = LocalFocusTracker.current
     val k = stage.dpPerPx * LocalDensity.current.density
@@ -1707,16 +1706,20 @@ internal fun Chip(icon: String, label: String, iconTint: Color? = null) {
 }
 
 /**
- * The shape and size of every info pill; [fill] is what lies behind its content, [border] its 1 px outline. The
+ * The shape and size of every info pill; [fill] is what lies behind its content, [tint] the color in it over the glass, [border] its 1 px outline. The
  * [entries] (icon and label each) sit in one pill, set apart by a thin vertical bar in the text color.
  */
 @Composable
-internal fun Pill(entries: List<PillEntry>, textColor: Color, iconColor: Color, fill: Modifier, border: Color) {
+internal fun Pill(entries: List<PillEntry>, words: Color, icons: Color, fill: Modifier, border: Color, tint: Color = Color.Transparent) {
+    val (measured, textColor) = com.limelight.shell.ui.rememberTagInk(words, LocalDelosColors.current.surface, tint)
+    // The icon keeps a color of its own while the words keep theirs
+    val iconColor = if (icons == words || textColor != words) textColor else icons
     Row(
         Modifier
+            .then(measured)
             .clip(CircleShape)
             .then(fill)
-            .border(1.px, border, CircleShape)
+            .border(1.px, com.limelight.shell.ui.tagRim(border, textColor), CircleShape)
             .padding(horizontal = 16.px, vertical = 6.px),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1836,14 +1839,12 @@ private fun GameTile(
                 clickCue = if (running != null && running.id != app.id) null else Cue.SELECT,
                 origin = if (wide) TransformOrigin(1f, .5f) else TransformOrigin.Center,
                 onFocusChange = { if (it) onFocused(index, app) },
-                // The cover stays lit (ring, scale, colors, pulse) while its context menu is open
+                // The cover stays lit (ring, scale, colors) while its context menu is open
                 onLookChange = { focused = it },
                 // Touch: a first tap on a cover only focuses it (its hero, info and chips follow), a tap on the focused cover starts it,
                 // so a tap meant to look at a game never launches it (the Settings rows' rule, issue #92)
                 onTouchTap = { wasFocused -> wasFocused },
             )
-            // The online pulse of the start screen, around the selected game
-            .then(if (focused) Modifier.focusPulse(geometry.corner) else Modifier)
             .staggerEntrance()
             .size((if (wide) geometry.wide else geometry.tile).px, geometry.height.px)
             .clip(RoundedCornerShape(geometry.corner.px))

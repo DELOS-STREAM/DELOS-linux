@@ -28,28 +28,18 @@ import com.limelight.shell.keyboard.FullKeyboard
 import com.limelight.shell.keyboard.FullKeyboardHost
 import com.limelight.shell.keyboard.FullKeyboardState
 import com.limelight.shell.keyboard.KeyHaptic
-import com.limelight.shell.keyboard.KeyboardAlign
-import com.limelight.shell.keyboard.KeyboardPrefs
 
 /**
  * Debug builds only: the real Full keyboard on the drawn game scene, started with
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen full_keyboard`
- * and optionally `--ei preview_opacity <0..100>`, `--es preview_align <left|center|right>` and, to try the size settings,
- * `--ez preview_custom_size true --ei preview_height <dp> --ei preview_width <dp>` (1000 = full width). Touch, the D-pad, the left
- * stick and the pad's buttons work as in a stream; the keys that would go to the PC are listed at the top left. A tap on the scene
+ * and optionally `--ei preview_opacity <0..100>`. Touch, the D-pad, the left stick and the pad's buttons work as in a stream; the keys that would go to the PC are listed at the top left. A tap on the scene
  * opens the keyboard again. Handled by `ShellActivity` before the shell (docs/GUI.md, "Full keyboard").
  */
 internal object FullKeyboardPreview {
     fun from(intent: Intent): (@Composable () -> Unit)? {
         if (intent.getStringExtra("preview_screen") != "full_keyboard") return null
-        val prefs = KeyboardPrefs(
-            autoFitDisabled = intent.getBooleanExtra("preview_custom_size", false),
-            heightDp = intent.getIntExtra("preview_height", 200),
-            widthDp = intent.getIntExtra("preview_width", 1000),
-            align = KeyboardAlign.parse(intent.getStringExtra("preview_align")),
-            opacityPercent = intent.getIntExtra("preview_opacity", 90).coerceIn(0, 100),
-        )
-        return { ScreenPreviews.OverVideo { FullKeyboardPreviewScreen(prefs) } }
+        val opacity = intent.getIntExtra("preview_opacity", 90)
+        return { ScreenPreviews.OverVideo { FullKeyboardPreviewScreen(opacity) } }
     }
 }
 
@@ -71,9 +61,9 @@ private class PreviewHost : FullKeyboardHost {
 }
 
 @Composable
-private fun FullKeyboardPreviewScreen(prefs: KeyboardPrefs) {
+private fun FullKeyboardPreviewScreen(opacity: Int) {
     val host = remember { PreviewHost() }
-    val state = remember { FullKeyboardState(host).also { it.prefs = prefs } }
+    val state = remember { FullKeyboardState(host).also { it.opacityPercent = opacity } }
     host.state = state
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {

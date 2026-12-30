@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">Оновити консолі</string>
     <string name="xbox_account">Обліковий запис Microsoft</string>
     <string name="xbox_account_none">Немає входу в Microsoft</string>
-    <string name="xbox_side_left">Хмара, залишок цього місяця</string>
+    <string name="xbox_side_left">Залишок у хмарі</string>
     <string name="xbox_sign_out">Вийти</string>
     <string name="xbox_signed_out">Виконано вихід з облікового запису Microsoft</string>
     <string name="xbox_problem_off_title">Вимкнену консоль не можна розбудити</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">Години на цей місяць вичерпано</string>
     <string name="xbox_problem_playtime">Хмара завершила стрім. Зі своєї консолі можна грати далі.</string>
     <string name="xbox_problem_playtime_action">Грати з консолі</string>
-    <string name="xbox_settings_note">Ці налаштування діють для кожного стріму XBOX. Інші налаштування не змінюються.</string>
+    <string name="xbox_settings_note">Ці налаштування діють для кожної трансляції з XBOX. Спільні однакові на всіх платформах.</string>
     <string name="xbox_settings_tab_account">Обліковий запис</string>
     <string name="xbox_settings_resolution_help">Розмір зображення, який DELOS просить у консолі. Автоматично: вирішує консоль. Для 1440p потрібна XBOX Series X або Series S, вихід якої встановлено на 1440p або 4K.</string>
     <string name="xbox_settings_resolution_auto">Автоматично</string>

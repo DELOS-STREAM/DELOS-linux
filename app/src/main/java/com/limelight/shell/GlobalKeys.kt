@@ -36,6 +36,9 @@ class GlobalKeys {
     /** While a first-use hint shows: B (and the system's Back where it is not what the hint teaches) closes it first; true consumes. */
     var hint: ((KeyEvent) -> Boolean)? = null
 
+    /** A press of the D-pad while nothing has the focus gives it back ([ScreenFocus]); true: it did, and the press moves nothing. */
+    var onDirection: (() -> Boolean)? = null
+
     /** Returns whether the event was consumed: both edges are, so no fallback key is synthesized. */
     fun dispatch(event: KeyEvent): Boolean {
         hint?.let { if (it(event)) return true }
@@ -48,6 +51,7 @@ class GlobalKeys {
             if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0 && !event.isCanceled) action()
             return true
         }
+        if (event.keyCode in DIRECTIONS) return event.action == KeyEvent.ACTION_DOWN && onDirection?.invoke() == true
         if (event.keyCode !in KEYS) return false
         val l = listener ?: return false
         if (event.keyCode == ShellKeys.KEYCODE_BUTTON_L2 || event.keyCode == ShellKeys.KEYCODE_BUTTON_R2) {
@@ -71,6 +75,8 @@ class GlobalKeys {
     }
 
     companion object {
+        private val DIRECTIONS = ShellKeys.KEYCODE_DPAD_UP..ShellKeys.KEYCODE_DPAD_RIGHT
+
         val KEYS = setOf(
             ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_X,
             ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,

@@ -144,12 +144,21 @@ class SettingsCapabilitiesChoicesTest {
         assertFalse(values(caps(), "list_fps", "custom_refresh_rate" to "NaN").contains("NaN"))
     }
 
-    @Test fun aScreenAbove120HzKeepsItsNativeEntryInPlace() {
-        val native = res.getString(com.limelight.R.string.settings_fps_native, 144)
-        val fast = caps(maxFps = 144f).choices(res, spec("list_fps"), emptyMap<String, Any>())
-        assertEquals(native, fast.single { it.value == "144" }.label)
-        val at120 = caps(maxFps = 120f).choices(res, spec("list_fps"), emptyMap<String, Any>())
-        assertFalse(at120.single { it.value == "120" }.label == res.getString(com.limelight.R.string.settings_fps_native, 120))
+    @Test fun theScreensHighestRateSaysNativeInPlace() {
+        // A 59.94 or 119.88 Hz screen is a 60 or 120 one; a panel's 90 or 144 is no preset or an unlocked one
+        listOf(59.94f to 60, 60f to 60, 90f to 90, 119.88f to 120, 120f to 120, 144f to 144).forEach { (screen, rate) ->
+            val offered = caps(maxFps = screen).choices(res, spec("list_fps"), emptyMap<String, Any>())
+            assertEquals("Native ($rate FPS)", offered.single { it.value == "$rate" }.label)
+            assertEquals("no other rate says it on $screen Hz", 1, offered.count { "Native" in it.label })
+        }
+    }
+
+    @Test fun aConsolesOwnSizeThatIsThisScreensSaysNative() {
+        val sizes = listOf(SettingChoice("720p", "1280x720"), SettingChoice("1080p", "1920x1080"))
+        assertEquals(listOf("720p", "Native (1920 × 1080)"), caps().named(res, sizes, emptyMap<String, Any>()).map { it.label })
+        val wide = SettingsCapabilities(listOf(NativeResolution(2400, 1080)), 1920, 60f, false, false, false, false, emptySet())
+        assertEquals("only the lines are the same", sizes, wide.named(res, sizes, emptyMap<String, Any>()))
+        assertEquals(listOf("Automatic", "720p", "Native (1920 × 1080)"), com.limelight.shell.xbox.sizeNames(res, caps(), emptyMap<String, Any>()).take(3))
     }
 
     @Test fun codecsAreOnlyThoseTheDeviceDecodes() {
@@ -184,9 +193,9 @@ class SettingsCapabilitiesChoicesTest {
         assertEquals(setOf("list_vrr"), SettingsCapabilities.vrrHiddenKeys(29))
         assertTrue(SettingsCapabilities.vrrHiddenKeys(36).isEmpty())
         val old = SettingsCapabilities.motionHiddenKeys(30, hasDeviceSensors = false)
-        assertTrue("checkbox_gamepad_motion_sensors" in old && "seekbar_gyro_smoothing" in old && "checkbox_force_device_motion" in old)
+        assertTrue("checkbox_gamepad_motion_sensors" in old && "seekbar_gyro_smoothing" in old && "list_device_motion" in old)
         assertTrue(SettingsCapabilities.motionHiddenKeys(33, hasDeviceSensors = true).isEmpty())
-        assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), SettingsCapabilities.motionHiddenKeys(33, false))
+        assertEquals(setOf("list_device_motion"), SettingsCapabilities.motionHiddenKeys(33, false))
     }
 
     /** A 2340 x 1080 phone whose punch hole takes 96 px off a short edge in landscape (Camera cutout, #166). */

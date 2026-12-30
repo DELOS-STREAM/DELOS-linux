@@ -73,12 +73,9 @@ class TutorialPlanTest {
         val handheld = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin)
         assertEquals(selectStart, handheld.chord)
         assertTrue(handheld.glyphs.none { GUIDE in it })
-        // Its Back is the stream's own button, unless the player has turned that off
+        // Its Back is the stream's own button
         assertFalse(handheld.backIsAction)
         assertNull(handheld.extra)
-        val older = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(windowsBack = false))
-        assertEquals(selectStart, older.chord)
-        assertTrue(older.backIsAction)
         // A Steam Deck: R4, its own button let go, as in a stream (L4 is Guide, the Steam button Steam's); no glyph draws it, no chord,
         // no system Back
         val deckControl = TutorialPlan.streamControl(TutorialInput.CONTROLLER, deck)
@@ -122,7 +119,6 @@ class TutorialPlanTest {
     fun `Back is the lesson only where it teaches it`() {
         assertTrue(TutorialPlan.backIsLesson(LessonId.BACK, TutorialInput.CONTROLLER, odin))
         assertFalse(TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, odin))
-        assertTrue(TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, odin.copy(windowsBack = false)))
         assertTrue("a phone's gesture", TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, phoneXbox))
         assertFalse(TutorialPlan.backIsLesson(LessonId.MOVE, TutorialInput.CONTROLLER, odin))
         assertFalse(TutorialPlan.backIsLesson(LessonId.INFO, TutorialInput.REMOTE, tv))
@@ -132,6 +128,10 @@ class TutorialPlanTest {
     fun `every input has a way out`() {
         assertEquals(WayOut.SKIP_PILL, TutorialPlan.wayOut(TutorialInput.REMOTE))
         assertEquals(WayOut.TAP_PILLS, TutorialPlan.wayOut(TutorialInput.TOUCH))
+        // With the swipe turned off the hint names the way that works
+        assertEquals(com.limelight.R.string.hint_stream_touch, TutorialPlan.streamControl(TutorialInput.TOUCH, odin).hint)
+        assertEquals(com.limelight.R.string.hint_stream_touch_back, TutorialPlan.streamControl(TutorialInput.TOUCH, phoneXbox.copy(menuSwipe = false)).hint)
+        assertEquals("its Back is the host's", com.limelight.R.string.hint_stream_chord, TutorialPlan.streamControl(TutorialInput.TOUCH, odin.copy(menuSwipe = false)).hint)
         assertEquals(WayOut.HOLD_Y, TutorialPlan.wayOut(TutorialInput.CONTROLLER))
         assertEquals(WayOut.HOLD_Y, TutorialPlan.wayOut(TutorialInput.KEYBOARD))
     }

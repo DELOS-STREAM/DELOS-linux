@@ -102,6 +102,9 @@ private object DissolveDevice {
     }
 }
 
+/** Whether Battery Saver is on: what only decorates stands still then ([LocalFocusWaves]). Snapshot state: whoever reads it follows. */
+internal fun batterySaver(context: Context): Boolean = DissolveDevice.powerSave(context)
+
 /**
  * Whether live backdrop blur may run now (the first-use hint's glass, [liquidGlass]): Android 12 or later (RenderEffect), not a TV and not
  * in Battery Saver; elsewhere the glass is its opaque plate.

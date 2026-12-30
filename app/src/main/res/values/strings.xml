@@ -7,17 +7,10 @@
     <string name="scut_game_running">%1$s is already running · quit it from DELOS first</string>
     <string name="scut_other_game_running">Another app is already running · quit it from DELOS first</string>
 
-    <string name="configuration_mode_move_buttons">Move buttons mode</string>
-    <string name="configuration_mode_resize_buttons">Resize buttons mode</string>
-    <string name="configuration_mode_disable_enable_buttons">Enable/Disable buttons mode</string>
-    <string name="configuration_mode_exiting">Exiting configuration mode</string>
     <string name="help_loading_title">Help Viewer</string>
     <string name="help_loading_msg">Loading help page…</string>
 
     <!-- Alignments -->
-    <string name="align_left">Left</string>
-    <string name="align_center">Center</string>
-    <string name="align_right">Right</string>
 
     <!-- PC view menu entries -->
 
@@ -48,8 +41,6 @@
     <string name="conn_starting">Starting</string>
 
     <!-- General strings -->
-    <string name="yes">Yes</string>
-    <string name="no">No</string>
     <string name="help">Help</string>
     <string name="slow_connection_msg">Slow connection to PC\nReduce your bitrate</string>
     <string name="poor_connection_msg">Poor connection to PC</string>
@@ -116,8 +107,13 @@
     <string name="category_gamepad_settings">Gamepad Settings</string>
     <string name="title_checkbox_multi_controller">Automatic gamepad detection</string>
     <string name="summary_checkbox_multi_controller">Unchecking this option forces a gamepad to always be present</string>
-    <string name="title_checkbox_vibrate_fallback">Rumble fallback on device</string>
-    <string name="summary_checkbox_vibrate_fallback">Vibrates your device to emulate rumble if your gamepad does not support it</string>
+    <string name="title_trackpad_speed">Trackpad speed</string>
+    <string name="title_screen_trackpad_speed">Screen trackpad speed</string>
+    <string name="title_touch_sensitivity_level">Touch sensitivity</string>
+    <string name="title_device_vibration">Device rumble</string>
+    <string name="title_device_motion">Device gyroscope</string>
+    <string name="device_vibration_fallback">When the gamepad cannot</string>
+    <string name="device_motion_fallback">When the gamepad has none</string>
     <string name="title_seekbar_vibrate_fallback_strength">Device rumble strength</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplify or reduce the vibration intensity on your device</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -138,10 +134,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">Lets the PC read the gyroscope and accelerometer of a connected external gamepad that has them. Needs Android 12 or newer. Turn it off if no app uses motion to save a little power and network traffic.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Gyroscope on other gamepads</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">Also sends the gyroscope of a gamepad that is not a PlayStation controller, such as an XBOX controller or a Steam Deck. The PC then sees that gamepad as a PlayStation controller and games show PlayStation buttons.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Built-in device gyroscope</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Uses this device\'s own gyroscope and accelerometer (a handheld\'s built-in sensors) when the connected gamepad has none or your Android version cannot read them.\nNote: the PC may then see your gamepad as a PlayStation controller.</string>
-    <string name="title_checkbox_force_device_motion">Prefer built-in gyroscope</string>
-    <string name="summary_checkbox_force_device_motion">Uses the device\'s own sensors even if the external gamepad reports working ones.</string>
     <string name="title_seekbar_gyro_smoothing">Gyro smoothing</string>
     <string name="summary_seekbar_gyro_smoothing">Steadies the gyroscope before it is sent to the PC. 0 is off; higher values remove more jitter but add a little delay to slow aiming. Fast flicks stay responsive. Applies to the next stream; the stream menu (More) changes it live.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -155,8 +147,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">Enabling this option may break right clicking on some buggy devices</string>
 
     <string name="title_checkbox_vibrate_keyboard">Vibrate on press</string>
-    <string name="dialog_title_reset_osc">Reset Layout</string>
-    <string name="dialog_text_reset_osc">Are you sure you want to delete your saved on-screen controls layout?</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI Settings</string>
@@ -294,10 +284,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">Import keyboard layout</string>
-    <string name="title_export_keyboard_layout">Export keyboard layout</string>
-    <string name="summary_import_keyboard_layout">This will overwrite the current layout.</string>
-    <string name="summary_export_keyboard_layout">Export the current keyboard layout</string>
     <string name="title_manual_enter_bitrate">Custom bitrate</string>
     <string name="summary_manual_enter_bitrate">Enter bitrate manually.\nCan exceed the maximum range of the seekbar.</string>
     <string name="dialog_manual_enter_bitrate">Enter bitrate in Mbps. Round to 0.5.</string>
@@ -321,29 +307,11 @@
     <string name="title_auto_orientation">Match device orientation</string>
     <string name="summary_auto_orientation">The streaming screen will be displayed according to the device\'s orientation when the stream begins.</string>
     <string name="title_import_special_button">Import custom keys</string>
-    <string name="summary_import_special_button">Available in Back Menu and special keys.\nNote: Importing will overwrite current configuration, please backup accordingly.</string>
-    <string name="title_special_key_layout">Special Key Layout</string>
-    <string name="title_show_virtual_key">Display virtual keys on screen</string>
-    <string name="summary_show_virtual_key">Display a layer of virtual special keys on the touchscreen.</string>
-    <string name="title_default_layout_scheme">Default layout profile</string>
-    <string name="summary_default_layout_scheme">Each layout profile is initially the same (generated based on the keyboards.json file), you can delete and adjust it yourself</string>
+    <string name="summary_import_special_button">Available in Send keys in the stream menu.\nNote: Importing will overwrite current configuration, please backup accordingly.</string>
     <string name="summary_vibrate_keyboard">When you click the screen button, it will trigger the phone motor vibration.</string>
-    <string name="title_square_buttons">Normal buttons are square buttons</string>
-    <string name="summary_square_buttons">Virtual button shapes are square buttons, by default they are round.</string>
-    <string name="title_reset_keyboard_layout">Reset virtual keyboard layout</string>
-    <string name="summary_reset_keyboard_layout">Initialize the special key layout (reset the default selected layout scheme)</string>
     <string name="title_joyconfix">Joy-Con fix</string>
     <string name="summary_joyconfix">If your JoyCon cannot be used or has key recognition issues, you can try to enable this feature. Adapted for Android 10 and above</string>
     <string name="title_keyboard_opacity">Keyboard opacity</string>
-    <string name="title_onscreen_keyboard_autofit">Manual keyboard size</string>
-    <string name="title_onscreen_keyboard_height">Keyboard height</string>
-    <string name="title_onscreen_keyboard_width">Keyboard width</string>
-    <string name="title_onscreen_keyboard_align_mode">Keyboard position</string>
-    <string name="summary_onscreen_keyboard_height">Adjust the height of the virtual full keyboard</string>
-    <string name="summary_onscreen_keyboard_autofit">Dont adjust the size and position of the keyboard automatically and allows custom size </string>
-    <string name="summary_onscreen_keyboard_width">Adjust the width of the virtual full keyboard</string>
-    <string name="summary_onscreen_keyboard_align_mode">How the virtual full keyboard aligns to the view port</string>
-    <string name="title_key_grid_free_stick">Floating sticks</string>
     <string name="title_fullexdisplay_mode">External display mode</string>
     <string name="summary_fullexdisplay_mode">Allows full immersive secondary screen mode with automatically matched refresh rate and resolution. Manual settings won\'t apply in this mode. May not work with every device or display.</string>
     <string name="title_top_center_display">Align picture to top</string>
@@ -354,24 +322,10 @@
     <string name="summary_global_touch_sensitivity">By default not selected, only effective on the right half of the screen (suitable for playing Genshin Impact), selected to be effective within the full screen range.</string>
     <string name="title_auto_touch_sensitivity">Recenter at screen edge</string>
     <string name="summary_auto_touch_sensitivity">Normally high sensitivity, small sliding distance will exceed the boundary, resulting in unable to move, you can select this option.</string>
-    <string name="title_touch_sensitivity_x">Touch sensitivity, horizontal</string>
-    <string name="summary_touch_sensitivity_x">Multi-touch mode, when playing games, some games may not meet the sensitivity adjustment needs, you can use this option to modify the sensitivity of the field of view.</string>
-    <string name="title_touch_sensitivity_y">Touch sensitivity, vertical</string>
-    <string name="summary_touch_sensitivity_y">Multi-touch mode, when playing games, some games may not meet the sensitivity adjustment needs, you can use this option to modify the sensitivity of the field of view.</string>
     <string name="title_debug_info">Debug info</string>
     <string name="summary_debug_info">Test gamepad vibration and other stuff.</string>
-    <string name="title_touchpad_sensitivity_x">Screen trackpad speed, horizontal</string>
-    <string name="summary_touchpad_sensitivity_x">For mouse touchpad mode and virtual special button touchpad control;\nBoth share a sensitivity value, but the sensitivity performance may be different.\nDoes anyone use both together?</string>
-    <string name="title_touchpad_sensitivity_y">Screen trackpad speed, vertical</string>
-    <string name="summary_touchpad_sensitivity_y">For mouse touchpad mode and virtual special button touchpad control;\nBoth share a sensitivity value, but the sensitivity performance may be different.\nDoes anyone use both together?</string>
-    <string name="title_device_rumble">Always rumble on device</string>
-    <string name="summary_device_rumble">If you are not satisfied with the vibration of the connected gamepad, you can enable this option.\nInvalid for forced use of the built-in DELOS USB driver</string>
     <string name="title_clear_default_special_button">Hide built-in key combos</string>
     <string name="summary_clear_default_special_button">If you feel the built-in commands in the Back Menu are useless, you can disable them and use your imported ones.</string>
-    <string name="title_trackpad_sensitivity_x">Trackpad speed, horizontal</string>
-    <string name="summary_trackpad_sensitivity_x">X axis Sensitivity of the trackpad, negative to invert direction</string>
-    <string name="title_trackpad_sensitivity_y">Trackpad speed, vertical</string>
-    <string name="summary_trackpad_sensitivity_y">Y axis Sensitivity of the trackpad, negative to invert direction</string>
     <string name="title_trackpad_drag_drop_vibration">Vibrate on trackpad drag</string>
     <string name="summary_trackpad_drag_drop_vibration">Enables vibration feedback for drag-and-drop actions on Samsung trackpad devices.</string>
     <string name="title_trackpad_drag_drop_threshold">Hold time before drag</string>
@@ -406,14 +360,13 @@
     <string name="title_checkbox_system_text_keyboard">Always use the system keyboard</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Sticky modifier keys</string>
     <string name="summary_checkbox_system_text_keyboard">Text fields in DELOS open the device’s own keyboard, also with a controller.</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Use sticky modifier keys on virtual full keyboard and custom onscreen keyboard.</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Use sticky modifier keys on the full on-screen keyboard.</string>
     <string name="mouse_mode_multi_touch">Multi-touch</string>
     <string name="mouse_mode_absolute_touch">Mouse follows finger</string>
     <string name="mouse_mode_track_pad_natural">Trackpad (double-tap to drag)</string>
     <string name="mouse_mode_track_pad_gaming">Trackpad for games (hold to drag)</string>
     <string name="mouse_mode_disabled">Off</string>
     <string name="mouse_mode_absolute_touch_swapped">Mouse follows finger (buttons swapped)</string>
-    <string name="keyboard_layout_set_1">Profile 1</string>
     <string name="clipboard_sync_unsupported">This server does not support clipboard sync. Please install or upgrade your server to the latest version of Apollo.</string>
     <string name="send_clipboard_failed">Failed to send clipboard</string>
     <string name="external_display_info">External Display connected with: %1$dx%2$d at %3$.1fHz</string>
@@ -422,21 +375,8 @@
     <string name="get_clipboard_failed">Failed to get clipboard</string>
     <string name="send_clipboard_success">Clipboard sent successfully</string>
     <string name="get_clipboard_success">Clipboard get successfully</string>
-    <string name="cancel">Cancel</string>
     <string name="unlocking_or_starting">Server is starting or computer is unlocking, please wait…</string>
 
-
-    <!-- Keyboard -->
-    <string name="keyboard_clear_all">Clear All</string>
-    <string name="keyboard_clear_all_restore">Restore</string>
-    <string name="keyboard_add_keys">Add Keys</string>
-    <string name="keyboard_select_keys">Select Keys to Add</string>
-    <string name="keyboard_keys_added">%d keys added successfully</string>
-    <string name="keyboard_duplicates_skipped">%d duplicates were skipped</string>
-    <string name="keyboard_configure_movable">You can now move the settings button.</string>
-    <string name="keyboard_load_error">Error loading keyboard configuration: %s</string>
-    <string name="keyboard_add">Add</string>
-    <string name="keyboard_key_custom">%s (Custom)</string>
 
     <!-- Compliance -->
 

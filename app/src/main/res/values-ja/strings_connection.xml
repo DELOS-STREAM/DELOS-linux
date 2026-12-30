@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">このセッションは別のデバイスで開始されたため、終了できません。そのデバイスまたはPCでストリームを終了してください。（エラー %1$d）</string>
     <string name="conn_launch_failed">PCでアプリを開始できませんでした</string>
+    <string name="conn_input_denied_controller">PCでコントローラーが許可されていません ·\nサーバーのWeb UIで権限を変更してください</string>
+    <string name="conn_input_denied_touch">PCでタッチ操作が許可されていません ·\nサーバーのWeb UIで権限を変更してください</string>
+    <string name="conn_input_denied_pen">PCでペンが許可されていません ·\nサーバーのWeb UIで権限を変更してください</string>
+    <string name="conn_input_denied_mouse">PCでマウスが許可されていません ·\nサーバーのWeb UIで権限を変更してください</string>
+    <string name="conn_input_denied_keyboard">PCでキーボードが許可されていません ·\nサーバーのWeb UIで権限を変更してください</string>
 </resources>

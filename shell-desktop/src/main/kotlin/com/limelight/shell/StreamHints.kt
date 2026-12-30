@@ -70,14 +70,11 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
 
     private fun show() {
         val input = currentTutorialInput()
-        val device = tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family)
+        val device = tutorialDevice(game, ControllerGlyphs.family).copy(menuSwipe = game.menuSwipeOn)
         val res = game.resources
         val due = buildList {
-            // On a console the Back key of a handheld is the console's own button, so the hint does not name it for the menu
-            val side = game.intent.streamSide()
-            val xbox = side == PlatformSide.XBOX
-            val shown = if (side == PlatformSide.PC) device else device.copy(windowsBack = true)
-            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, shown))
+            val xbox = game.intent.streamSide() == PlatformSide.XBOX
+            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, device))
             if (game.playStation != null && store.shows(HintKind.PLAYSTATION)) playStationHint(res, input, device)?.let { add(HintKind.PLAYSTATION to it) }
             if (xbox && store.shows(HintKind.XBOX)) xboxHint(res, input, device)?.let { add(HintKind.XBOX to it) }
         }
@@ -132,7 +129,7 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
             delay(GUIDE_DELAY_MS)
             game.runOnUiThread {
                 if (game.isFinishing || menuOpen() || shown.any { it.first == HintKind.GUIDE }) return@runOnUiThread
-                val content = guideHint(game.resources, guideInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
+                val content = guideHint(game.resources, guideInput(), tutorialDevice(game, ControllerGlyphs.family))
                     ?: return@runOnUiThread
                 present(listOf(HintKind.GUIDE to content))
             }

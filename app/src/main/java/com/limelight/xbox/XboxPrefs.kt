@@ -1,9 +1,12 @@
 package com.limelight.xbox
 
 import com.limelight.binding.input.geranos.GeranosMigration
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.ps.PsPrefs
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.settings.ConsoleStorage
+import com.limelight.shell.settings.ControlsMigration
 
 /**
  * The XBOX stream settings, separate from every PC profile and from the PlayStation's: their own preferences file. The classic stream keys
@@ -48,10 +51,11 @@ internal object XboxPrefs {
     /** The pacing modes of a console stream, the PlayStation's. */
     val PACING_MODES = PsPrefs.FRAME_PACING
 
-    /** The settings file, with what a console streams written the first time (the classic keys' own defaults are a PC's). */
+    /** The settings file, with what a console streams written the first time (the classic keys' own defaults are a PC's), and the profile's shared rows ([ConsoleStorage]). */
     fun prefs(context: Context): SharedPreferences {
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        if (!prefs.contains(SIZE)) prefs.edit()
+        val fresh = !prefs.contains(SIZE)
+        if (fresh) prefs.edit()
             .putString(SIZE, AUTO)
             .putString(RESOLUTION, classicSize(AUTO))
             .putString(FPS, "60")
@@ -59,14 +63,15 @@ internal object XboxPrefs {
             .putString("video_format", "neverh265")
             .putBoolean("checkbox_enable_hdr", false)
             // As on PlayStation: a handheld whose built-in controls announce no vibrator still plays the console's rumble
-            .putBoolean("checkbox_vibrate_fallback", true)
+            .putString(PreferenceConfiguration.DEVICE_VIBRATION_PREF_STRING, PreferenceConfiguration.DEVICE_FALLBACK)
             .apply()
         // An older file has another size there for "auto"
         val classic = classicSize(size(prefs))
         if (prefs.getString(RESOLUTION, null) != classic) prefs.edit().putString(RESOLUTION, classic).apply()
         PsPrefs.migratePacing(prefs)
         GeranosMigration.migrate(prefs)
-        return prefs
+        ControlsMigration.migrate(prefs)
+        return ConsoleStorage.open(context, prefs, fresh)
     }
 
     fun size(prefs: SharedPreferences): String = prefs.getString(SIZE, null)?.takeIf { it in SIZES } ?: AUTO
@@ -94,12 +99,16 @@ internal object XboxPrefs {
     const val AUTO_LINES = 1440
 
     /**
-     * Opus frames of [frameMs] that wait before playback starts, and at most: the time [PsPrefs.audioBuffer] gives its 10 ms frames, with room
-     * for the bursts of a Wi-Fi, and one of them more over the [internet].
+     * Opus frames of [frameMs] that wait before playback starts, and at most: the time [PsPrefs.audioBuffer] gives its 10 ms frames, one of
+     * them more over the [internet], and room for [STALL_ROOM_MS]. After a stall the sound waits that much longer; [AudioCatchUp] takes it
+     * back once the network is calm.
      */
     fun audioBuffer(prefs: SharedPreferences, frameMs: Int, internet: Boolean = false): Pair<Int, Int> {
         val (start, max) = PsPrefs.audioBuffer(prefs, internet)
         fun frames(count: Int) = ((count * 10 + frameMs - 1) / frameMs).coerceAtLeast(1)
-        return frames(start).let { it to maxOf(frames(max), it + 3) }
+        return frames(start).let { it to maxOf(frames(max), it + 3, (STALL_ROOM_MS + frameMs - 1) / frameMs) }
     }
+
+    /** A Series X on Wi-Fi held everything back for about 80 ms every second or two (owner, 2026-12-30): with less room each burst after it was cut, and the next stall was heard again. */
+    private const val STALL_ROOM_MS = 120
 }

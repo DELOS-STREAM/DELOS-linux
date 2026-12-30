@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Controles por toque</string>
-    <string name="help_checkbox_geranos">Controles por toque (beta): um analógico e botões na tela para jogar sem controle. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles ficam ocultos enquanto um controle está conectado; o menu do stream pode mostrá-los ou ocultá-los.</string>
+    <string name="help_checkbox_geranos">Controles por toque (beta): um analógico e botões na tela para jogar sem controle. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. O menu do stream pode mostrá-los ou ocultá-los.</string>
+    <string name="title_checkbox_geranos_only_without_controller">Só sem controle</string>
+    <string name="help_checkbox_geranos_only_without_controller">Os controles por toque aparecem enquanto nenhum controle está conectado, nem integrado, nem por USB ou Bluetooth, e somem assim que você conecta um. Desativado, eles ficam também com um controle. O menu do stream pode mostrá-los até um controle ser conectado ou desconectado de novo.</string>
     <string name="title_list_geranos_layout">Layout</string>
     <string name="help_list_geranos_layout">Quais botões ficam na tela e onde.</string>
     <string name="geranos_layout_clean">Limpo</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">Um deslize para cima olha para baixo e um deslize para baixo olha para cima.</string>
     <string name="title_seekbar_geranos_dead_zone">Zona morta do jogo</string>
     <string name="help_seekbar_geranos_dead_zone">Quanto o jogo deixa o analógico se mover antes de reagir. Aumente quando deslizes pequenos não giram a câmera, diminua quando a câmera pula no início de um deslize.</string>
-    <string name="title_seekbar_geranos_size">Tamanho dos botões</string>
-    <string name="help_seekbar_geranos_size">O tamanho dos controles. Eles mantêm o mesmo tamanho real em cada tela; em uma tela muito pequena ficam menores para caber.</string>
+    <string name="title_seekbar_geranos_scale">Tamanho dos botões</string>
+    <string name="help_seekbar_geranos_scale">O tamanho dos controles. 100 %% é o que combina com esta tela: maiores em um tablet, para tudo ficar ao alcance. Em uma tela muito pequena ficam menores para caber.</string>
     <string name="title_seekbar_geranos_opacity">Opacidade</string>
     <string name="help_seekbar_geranos_opacity">Quão visíveis são os controles. Um botão pressionado sempre aparece claramente. O menu do stream tem a mesma barra deslizante.</string>
     <string name="title_checkbox_geranos_toggle">Manter LT, LB e L3 ao tocar</string>

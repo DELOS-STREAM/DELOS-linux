@@ -38,16 +38,21 @@ class PadMenuButtonsTest {
         toggleMouseEmulation = { mouseToggles += it },
         taskView = { taskViews++ },
         changed = {},
+        homeOpen = { !chorded },
+        homeChorded = { chorded },
     )
+
+    /** The native bridge saw something else used with Home. */
+    private var chorded = false
 
     private fun advance(ms: Long) {
         now += ms
         timers.filter { it.first <= now }.forEach { timers.remove(it); it.second() }
     }
 
-    private fun key(code: Int, down: Boolean, pad: Int = 0, back: PadMenuButtons.Back = PadMenuButtons.Back.MENU, canceled: Boolean = false,
+    private fun key(code: Int, down: Boolean, pad: Int = 0, console: Boolean = false, homeIsGuide: Boolean = console, canceled: Boolean = false,
                     mouseEmulation: Boolean = true, repeat: Int = 0) =
-        buttons.onKey(code, down, repeat, canceled, pad, back, mouseEmulation)
+        buttons.onKey(code, down, repeat, canceled, pad, console, homeIsGuide, mouseEmulation)
 
     // The Steam Deck's back buttons: R4 PADDLE1, L4 PADDLE2, R5 PADDLE3, L5 PADDLE4
 
@@ -110,70 +115,91 @@ class PadMenuButtonsTest {
         assertFalse(buttons.guideDown)
     }
 
-    /** Guide is the PC's from the press, a short one too, and never opens the menu (DELOS-android#320). */
-    @Test fun guideIsGuideOnThePcFromThePress() {
-        assertTrue(key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1))
-        assertTrue(buttons.guideDown)
-        assertEquals(1, buttons.guidePad)
-        key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
-        assertFalse(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1)
-        advance(GuideTapHold.HOLD_MS.toLong())
-        assertTrue(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
-        assertFalse(buttons.guideDown)
+    // HomeOnAPcTest and BackIsGuideTest: on a PC a tap is a short Guide pulse, a hold Task View
+
+    @Test fun aTapIsAShortGuideAndAHoldTaskView() {
+        for (button in listOf(ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_BACK)) {
+            taskViews = 0
+            assertTrue(key(button, true, pad = 1))
+            assertFalse(buttons.guideDown, "undecided")
+            advance(GuideTapHold.HOLD_MS - 1L)
+            key(button, false, pad = 1)
+            assertTrue(buttons.guideDown)
+            assertEquals(1, buttons.guidePad)
+            advance(PadMenuButtons.GUIDE_TAP_PULSE_MS.toLong())
+            assertFalse(buttons.guideDown)
+            key(button, true)
+            advance(GuideTapHold.HOLD_MS.toLong())
+            assertEquals(1, taskViews)
+            advance(5_000)
+            key(button, false)
+            assertFalse(buttons.guideDown)
+            assertEquals(1, taskViews)
+        }
         assertEquals(0, menus)
+        assertTrue(timers.isEmpty())
+    }
+
+    @Test fun homeUsedWithSomethingElseIsNoTapAndNoHold() {
+        for (held in listOf(50L, 1_000L)) {
+            key(ShellKeys.KEYCODE_BUTTON_MODE, true)
+            chorded = true
+            advance(held)
+            key(ShellKeys.KEYCODE_BUTTON_MODE, false)
+            assertFalse(buttons.guideDown, "its Guide was the native bridge's")
+            chorded = false
+        }
+        assertEquals(0, taskViews)
+    }
+
+    @Test fun theMenuForgetsAnUndecidedHome() {
+        key(ShellKeys.KEYCODE_BUTTON_MODE, true)
+        buttons.reset()
+        advance(GuideTapHold.HOLD_MS.toLong())
+        key(ShellKeys.KEYCODE_BUTTON_MODE, true, repeat = 4)
+        key(ShellKeys.KEYCODE_BUTTON_MODE, false)
+        assertFalse(buttons.guideDown)
+        assertEquals(0, taskViews)
+    }
+
+    /** A console's own button, and one the player recorded for the stream menu. */
+    @Test fun homeOfTheHostIsGuideFromThePress() {
+        for (console in listOf(true, false)) {
+            assertTrue(key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1, console = console, homeIsGuide = true))
+            assertTrue(buttons.guideDown)
+            assertEquals(1, buttons.guidePad)
+            advance(GuideTapHold.HOLD_MS.toLong())
+            assertTrue(buttons.guideDown)
+            key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1, console = console, homeIsGuide = true)
+            assertFalse(buttons.guideDown)
+        }
+        assertEquals(0, menus)
+        assertEquals(0, taskViews)
         assertTrue(timers.isEmpty())
     }
 
     // BackIsGuideTest: on a console Back is its own button, from the press to the release
 
     @Test fun aConsolesBackIsHeldForAsLongAsTheFingerHoldsIt() {
-        assertTrue(key(ShellKeys.KEYCODE_BACK, true, pad = 4, back = PadMenuButtons.Back.GUIDE))
+        assertTrue(key(ShellKeys.KEYCODE_BACK, true, pad = 4, console = true))
         assertTrue(buttons.guideDown, "on the press, not after a hold")
         assertEquals(4, buttons.guidePad)
         advance(3_000)
-        key(ShellKeys.KEYCODE_BACK, true, pad = 4, back = PadMenuButtons.Back.GUIDE, repeat = 1)
+        key(ShellKeys.KEYCODE_BACK, true, pad = 4, console = true, repeat = 1)
         assertTrue(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BACK, false, pad = 4, back = PadMenuButtons.Back.GUIDE)
+        key(ShellKeys.KEYCODE_BACK, false, pad = 4, console = true)
         assertFalse(buttons.guideDown)
         assertEquals(0, menus)
         assertEquals(0, taskViews)
     }
 
     @Test fun aMenuLetsGoOfAConsolesBackAndTheRestOfTheHoldDoesNotPressAgain() {
-        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.GUIDE)
+        key(ShellKeys.KEYCODE_BACK, true, console = true)
         assertTrue(buttons.reset())
-        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.GUIDE, repeat = 9)
+        key(ShellKeys.KEYCODE_BACK, true, console = true, repeat = 9)
         assertFalse(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BACK, false, back = PadMenuButtons.Back.GUIDE)
+        key(ShellKeys.KEYCODE_BACK, false, console = true)
         assertFalse(buttons.guideDown)
-        assertEquals(0, menus)
-    }
-
-    @Test fun theDevicesBackKeyTapsTheMenuAndHoldsGuide() {
-        assertTrue(key(ShellKeys.KEYCODE_BACK, true, pad = 4))
-        key(ShellKeys.KEYCODE_BACK, false, pad = 4)
-        assertEquals(1, menus)
-        key(ShellKeys.KEYCODE_BACK, true, pad = 4)
-        advance(GuideTapHold.HOLD_MS.toLong())
-        assertTrue(buttons.guideDown)
-        assertEquals(4, buttons.guidePad)
-        key(ShellKeys.KEYCODE_BACK, false, pad = 4)
-        assertFalse(buttons.guideDown)
-    }
-
-    @Test fun backGameBarTapsGuideAndHoldsTaskView() {
-        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.WINDOWS)
-        key(ShellKeys.KEYCODE_BACK, false, back = PadMenuButtons.Back.WINDOWS)
-        assertEquals(0, menus)
-        assertTrue(buttons.guideDown)
-        advance(PadMenuButtons.GUIDE_TAP_PULSE_MS.toLong())
-        assertFalse(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.WINDOWS)
-        advance(GuideTapHold.WINDOWS_HOLD_MS.toLong())
-        assertEquals(1, taskViews)
-        key(ShellKeys.KEYCODE_BACK, false, back = PadMenuButtons.Back.WINDOWS)
         assertEquals(0, menus)
     }
 

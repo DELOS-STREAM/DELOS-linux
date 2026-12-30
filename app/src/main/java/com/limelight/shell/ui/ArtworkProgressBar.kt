@@ -67,7 +67,7 @@ fun ArtworkProgressBar(progress: ArtworkProgress?, label: String, source: dev.ch
         ) {
             val p = last[0] ?: return@AnimatedVisibility
             Column(
-                Modifier.width(620.px).glassHalo(RoundedCornerShape(26.px)).clip(RoundedCornerShape(26.px)).glass(GlassRole.PANEL, colors.surface3, RoundedCornerShape(26.px), source ?: LocalBackdropHaze.current).border(1.px, colors.line, RoundedCornerShape(26.px))
+                Modifier.width(620.px).glassWindow(RoundedCornerShape(26.px), source ?: LocalBackdropHaze.current).border(1.px, colors.line, RoundedCornerShape(26.px))
                     .padding(horizontal = 26.px, vertical = 18.px),
                 verticalArrangement = Arrangement.spacedBy(12.px),
             ) {

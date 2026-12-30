@@ -3,7 +3,9 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">触摸控制</string>
-    <string name="help_checkbox_geranos">触摸控制（测试版）：屏幕上的摇杆和按键，无需手柄即可游玩。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。连接手柄时会隐藏；也可以在串流菜单中显示或隐藏。</string>
+    <string name="help_checkbox_geranos">触摸控制（测试版）：屏幕上的摇杆和按键，无需手柄即可游玩。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。可以在串流菜单中显示或隐藏。</string>
+    <string name="title_checkbox_geranos_only_without_controller">仅无手柄时</string>
+    <string name="help_checkbox_geranos_only_without_controller">没有连接任何手柄（内置、USB 或蓝牙）时显示触摸控制，一旦连接手柄就会隐藏。关闭后，连接手柄时也会保留。在串流菜单中显示后，会保持到下次连接或断开手柄为止。</string>
     <string name="title_list_geranos_layout">布局</string>
     <string name="help_list_geranos_layout">屏幕上有哪些按钮以及它们的位置。</string>
     <string name="geranos_layout_clean">简洁</string>
@@ -42,8 +44,8 @@
     <string name="help_checkbox_geranos_invert">向上滑动看向下方，向下滑动看向上方。</string>
     <string name="title_seekbar_geranos_dead_zone">游戏死区</string>
     <string name="help_seekbar_geranos_dead_zone">游戏在反应前允许摇杆移动的距离。当小滑动无法转动视角时调高，当滑动开始时视角跳动则调低。</string>
-    <string name="title_seekbar_geranos_size">按键大小</string>
-    <string name="help_seekbar_geranos_size">控制的大小。它们在每个屏幕上保持相同的实际大小；在很小的屏幕上会变小以适应。</string>
+    <string name="title_seekbar_geranos_scale">按键大小</string>
+    <string name="help_seekbar_geranos_scale">控制的大小。100 %% 是适合此屏幕的大小：在平板上更大，让所有按键都触手可及。在很小的屏幕上会变小以适应。</string>
     <string name="title_seekbar_geranos_opacity">不透明度</string>
     <string name="help_seekbar_geranos_opacity">控制的可见程度。按下的按键始终清晰可见。串流菜单也有相同的滑块。</string>
     <string name="title_checkbox_geranos_toggle">点按以保持 LT、LB 和 L3</string>

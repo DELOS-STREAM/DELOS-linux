@@ -116,6 +116,12 @@ internal object AspectRatios {
     /** A resolution's label (owner, 2026-12-01): only its exact size, "1920 × 1200", never a class name such as Full HD or 1080p. */
     fun name(value: String): String = value.replace("x", " × ") // l10n-ignore: a resolution's numbers
 
+    /** A size in a few letters: a 16:9 one by its lines ("1080p"), any other by its numbers. */
+    fun lines(value: String): String {
+        val height = height(value) ?: return value
+        return if (value.substringBefore('x').toIntOrNull() == height * 16 / 9) "${height}p" else name(value) // l10n-ignore
+    }
+
     private fun ratio(name: String): Double = name.split(':').let { it[0].toDouble() / it[1].toDouble() }
 
     private fun even(value: Double): Int = (value / 2).roundToInt() * 2

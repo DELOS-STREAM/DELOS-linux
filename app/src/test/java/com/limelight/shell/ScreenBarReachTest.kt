@@ -13,7 +13,7 @@ class ScreenBarReachTest {
 
     @Test
     fun aScreenThatGoesBackReservesTheBackButtonWhetherOrNotItShowsNow() {
-        for (s in listOf(Screen.SettingsSearch, Screen.DebugInfo, Screen.DeviceDetails, Screen.CreateProfile(editing = true, back = Screen.Profile)))
+        for (s in listOf(Screen.SettingsSearch, Screen.DebugInfo(), Screen.DeviceDetails(), Screen.CreateProfile(editing = true, back = Screen.Profile)))
             assertEquals("$s", BarReach.BACK, s.barReach(windowControls = false))
     }
 

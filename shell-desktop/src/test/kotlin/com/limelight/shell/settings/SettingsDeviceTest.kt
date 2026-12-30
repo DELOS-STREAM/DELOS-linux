@@ -56,7 +56,7 @@ class SettingsDeviceTest {
     fun `the pads' motion rows show on the desktop and default on`() {
         // SDL forwards a pad's gyroscope: the gamepad sensor and Gyro smoothing rows show without device sensors
         val hidden = SettingsCapabilities.motionHiddenKeys(gamepadSensorSdk, hasDeviceSensors = false)
-        assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), hidden)
+        assertEquals(setOf("list_device_motion"), hidden)
         assertEquals(true, gyroSourceEnabled(gamepadSensorSdk, emptyMap<String, Any>()))
     }
 
@@ -88,8 +88,7 @@ class SettingsDeviceTest {
     fun `Rumble feel shows where the controllers rumble, without the rows of a device's own motor`() {
         val directory = File(".")
         val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
-        val ownMotor = setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc",
-            "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble")
+        val ownMotor = setOf("list_device_vibration", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc", "checkbox_vibrate_keyboard")
         val saved = DesktopControllers.rumble
         try {
             for (rumble in listOf(false, true)) {

@@ -22,5 +22,4 @@
     <string name="companion_controls_fps_note">Z %1$d na %2$d FPS</string>
     <string name="companion_controls_gyro_sideways">Vodorovně</string>
     <string name="companion_controls_gyro_up_down">Svisle</string>
-    <string name="companion_controls_shot_saved">Snímek obrazovky uložen</string>
 </resources>

@@ -47,7 +47,7 @@ internal class InputOnlyOverlay(private val game: DelosStreamActivity) {
                     Stage(appearance.stageSize) {
                         val k = LocalStage.current.dpPerPx * LocalDensity.current.density
                         val boxes = remember(controls, k) { controls.map { HintBox(it.left / k, it.top / k, it.right / k, it.bottom / k) } }
-                        InputOnlyMessage(!menuOpen, boxes, streamHint(game.resources, currentTutorialInput(), rememberTutorialDevice(prefs)))
+                        InputOnlyMessage(!menuOpen, boxes, streamHint(game.resources, currentTutorialInput(), rememberTutorialDevice().copy(menuSwipe = game.isMenuSwipeOn)))
                     }
                 }
             }

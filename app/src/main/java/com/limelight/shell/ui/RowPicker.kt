@@ -123,14 +123,14 @@ sealed interface RowPopup {
     val title: String
 
     /**
-     * [options] (their labels) with the current one [selected] (-1: none); a pick calls [onPick] with its index. [onReset]: "Reset to profile value"
-     * as the last item (a custom game setting).
+     * [options] (their labels) with the current one [selected] (-1: none); a pick calls [onPick] with its index. [actions] follow them (a
+     * custom game setting's reset), then what the other places hold ([more]).
      */
     data class Options(
-        override val title: String, val options: List<String>, val selected: Int, val onPick: (Int) -> Unit, val onReset: (() -> Unit)? = null,
+        override val title: String, val options: List<String>, val selected: Int, val onPick: (Int) -> Unit, val actions: List<RowAction> = emptyList(), val more: RowMore? = null,
     ) : RowPopup {
-        /** The list's items: the options and the reset. */
-        val count get() = options.size + if (onReset != null) 1 else 0
+        /** The list's items: the options, the actions and the places with their heading. */
+        val count get() = options.size + actions.size + (more?.count ?: 0)
     }
 
     /**
@@ -154,9 +154,26 @@ data class RowPopupRequest(val popup: RowPopup, val anchor: Rect?)
 /** Opens a row's popup at the focused row; null where no shell can show one (the row then steps on a tap, as A does). */
 val LocalRowPicker = staticCompositionLocalOf<((RowPopup) -> Unit)?> { null }
 
-/** The popup [value] opens on a touch tap or Options, or null for a row that has none (a toggle, an action, a choice without its options). [onReset]: a choice's reset item. */
-internal fun rowPopupFor(title: String, value: RowValue, onReset: (() -> Unit)? = null): RowPopup? = when {
-    value is RowValue.Choice && value.onPick != null && !value.options.isNullOrEmpty() -> RowPopup.Options(title, value.options, value.selected, value.onPick, onReset)
+/** Something a row offers besides its values. */
+@Immutable
+class RowAction(val icon: String, val label: String, val run: () -> Unit)
+
+/** What a row's popup adds to its values: under [title] the other [places] with what they hold, [all] of them at once first. */
+@Immutable
+class RowMore(val title: String, val all: RowAction?, val places: List<RowPlace>) {
+    internal val count get() = 1 + (if (all != null) 1 else 0) + places.size
+}
+
+/** Another place of a row's value: [run] gives it the value, [detail] is what it holds now. Without [run] it has the value ([done]) or cannot take it. */
+@Immutable
+class RowPlace(val label: String, val detail: String?, val done: Boolean, val run: (() -> Unit)?)
+
+/**
+ * The popup [value] opens on a touch tap or Options, or null for a row that has none (an action, a choice without its options). [actions] and [more]
+ * end a choice's list.
+ */
+internal fun rowPopupFor(title: String, value: RowValue, actions: List<RowAction> = emptyList(), more: RowMore? = null): RowPopup? = when {
+    value is RowValue.Choice && value.onPick != null && !value.options.isNullOrEmpty() -> RowPopup.Options(title, value.options, value.selected, value.onPick, actions, more)
     value is RowValue.Slider -> RowPopup.Value(title, value)
     else -> null
 }
@@ -198,7 +215,7 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val bottom = area.bottom
     val side = P.SIDE_MARGIN + stage.frame.left
     val place = when (popup) {
-        is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom, side)
+        is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom, side, if (popup.more != null) P.LIVE_WIDTH else P.OPTIONS_WIDTH)
         is RowPopup.Live -> P.options(anchor, popup.most, 0, stage.stageWidth, stage.stageHeight, top, bottom, side, P.LIVE_WIDTH)
         is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom, side)
     }
@@ -332,10 +349,22 @@ private fun OptionsCard(popup: RowPopup.Options, list: Float, active: Boolean, o
                     onClose()
                 }
             }
-            popup.onReset?.let { reset ->
-                OptionRow(stringResource(R.string.settings_game_reset_menu), current = false, requester = null, icon = Symbols.RESET) {
+            popup.actions.forEachIndexed { i, action ->
+                OptionRow(action.label, current = false, requester = if (i == 0 && popup.options.isEmpty()) first else null, icon = action.icon) {
                     onClose()
-                    reset()
+                    action.run()
+                }
+            }
+            popup.more?.let { more ->
+                Box(Modifier.fillMaxWidth().height(P.OPTION.px).padding(start = 24.px, end = 22.px, bottom = 8.px), contentAlignment = Alignment.BottomStart) {
+                    MarqueeText(more.title, active = true, style = TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
+                }
+                more.all?.let { all -> OptionRow(all.label, current = false, requester = null, icon = all.icon) { onClose(); all.run() } }
+                more.places.forEach { place ->
+                    // Those that take nothing stay reachable: a long list scrolls only with the focus
+                    OptionRow(place.label, current = place.done, requester = null, live = LiveEntry(place.label, place.label, place.detail), dimmed = place.run == null && !place.done) {
+                        place.run?.let { onClose(); it() }
+                    }
                 }
             }
         }
@@ -469,9 +498,12 @@ private fun LiveCard(popup: RowPopup.Live, list: Float, active: Boolean, onClose
     }
 }
 
+/** An entry that is only shown. */
+private const val OFF = .45f
+
 /** An option (`.menu-item` of the prototype): the focused one on a tint of the main color with a 3 px ring, the current one with a check. */
 @Composable
-private fun OptionRow(label: String, current: Boolean, requester: FocusRequester?, icon: String? = null, live: LiveEntry? = null, onFocused: () -> Unit = {}, onClick: () -> Unit) {
+private fun OptionRow(label: String, current: Boolean, requester: FocusRequester?, icon: String? = null, live: LiveEntry? = null, dimmed: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
     val fill by animateColorAsState(if (focused) colors.accent.copy(alpha = .17f) else Color.Transparent, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "optionFill")
@@ -480,7 +512,7 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
             .fillMaxWidth()
             .height(P.OPTION.px)
             // One that is turned off under the thumb keeps the focus until it is moved on, or the list would be left without any
-            .then(if (live?.enabled == false) Modifier.alpha(.45f).focusProperties { canFocus = focused } else Modifier)
+            .then(if (live?.enabled == false) Modifier.alpha(OFF).focusProperties { canFocus = focused } else if (dimmed) Modifier.alpha(OFF) else Modifier)
             .focusEffects(
                 onClick = { if (live?.enabled != false) onClick() }, corner = 28f, focusScale = P.OPTION_LOOK.scale, ring = P.OPTION_RING, glow = null, clickCue = Cue.SELECT,
                 onFocusChange = { focused = it; if (it) onFocused() }, focusRequester = requester,

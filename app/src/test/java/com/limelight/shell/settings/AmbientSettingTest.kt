@@ -8,7 +8,6 @@ import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.ProfilesManager
 import com.limelight.shadows.ShadowGameManager
 import com.limelight.shadows.ShadowMoonBridge
-import com.limelight.shell.ps.PsSettingsTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,13 +83,8 @@ class AmbientSettingTest {
         assertTrue(AmbientSettings.KEYS.none { it in GameSettingsStore.KEYS })
     }
 
-    @Test fun aPlatformWithoutTheFillHidesTheRowsAndKeepsTheConsolesAppearanceTabForEdgeBlur() {
+    @Test fun aPlatformWithoutTheFillHidesTheRows() {
         assertEquals(emptySet<String>(), SettingsCapabilities.ambientHiddenKeys(true))
-        val hidden = SettingsCapabilities.ambientHiddenKeys(false)
-        assertEquals(AmbientSettings.KEYS.toSet(), hidden)
-        assertTrue(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(emptySet()))
-        // Edge blur stays (DELOS for Linux); without it too (a TV that draws no fill) the tab goes
-        assertTrue(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(hidden))
-        assertEquals(PsSettingsTab.entries - PsSettingsTab.APPEARANCE, PsSettingsTab.visible(hidden + com.limelight.shell.ps.EDGE_BLUR_KEY))
+        assertEquals(AmbientSettings.KEYS.toSet(), SettingsCapabilities.ambientHiddenKeys(false))
     }
 }

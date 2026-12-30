@@ -358,7 +358,7 @@ Paths are relative to `app/src/main/` unless otherwise stated.
 | `java/com/limelight/shell/settings/MenuAutoSave.kt` | Changed-setting debounce and flush |
 | `java/com/limelight/shell/StreamMenu.kt`, `java/com/limelight/shell/StreamMenuRoot.kt` | Live controls, remembered multiplier choice and source-specific persistence |
 | `java/com/limelight/shell/StreamStats.kt` | Game/shown FPS fields and formatting |
-| `java/com/limelight/ps/PsPrefs.kt`, `java/com/limelight/shell/ps/PsSettingsScreen.kt` | Console settings file and picture-setting row |
+| `java/com/limelight/ps/PsPrefs.kt`, `java/com/limelight/shell/ps/ConsoleSettingsRows.kt` | Console settings file and picture-setting row |
 
 ## Verification
 

@@ -43,7 +43,7 @@
     <string name="help_checkbox_enable_audiofx">允许Android的均衡器和音效处理串流声音。需要这些系统音效时使用；处理可能会增加音频延迟。</string>
     <string name="help_checkbox_host_audio">让串流应用的声音在电脑和本设备上同时播放。如果只想在这里听到游戏声音，而不通过电脑扬声器播放，请关闭此项。</string>
     <string name="help_seekbar_deadzone">忽略摇杆在中心附近的小幅移动，避免漂移的摇杆自行操控游戏。值越大，需要更大的移动才会开始输入。负值可抵消手柄自带的死区。</string>
-    <string name="help_checkbox_multi_controller">向电脑报告手柄的连接和断开。关闭后，即使没有实体手柄，也会保持一个虚拟手柄连接，这对只在启动时检测手柄的游戏有帮助。</string>
+    <string name="help_checkbox_multi_controller">跟踪手柄的连接和断开。关闭后，即使没有实体手柄也会保持一个虚拟手柄连接，这有助于只在启动时查找手柄的游戏。</string>
     <string name="help_checkbox_usb_driver">对Android无法自行处理的受支持有线XBOX和Nintendo Switch Pro手柄，使用 DELOS USB驱动。Android可能会请求访问USB设备的权限。</string>
     <string name="help_checkbox_usb_bind_all">即使Android已能处理，也让 DELOS USB驱动接管受支持的手柄。需要开启USB手柄驱动。仅作为兼容性的变通方法使用，正常的Android输入已能正确工作时不要使用。</string>
     <string name="help_checkbox_mouse_emulation">允许在串流中按住Start键，在常规游戏操作和电脑鼠标操作之间切换手柄。需要在没有实体鼠标的情况下操作桌面菜单时开启。</string>
@@ -51,24 +51,27 @@
     <string name="help_checkbox_flip_face_buttons">在游戏输入中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航和触摸控制不受影响。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">始终将手柄触控板转换为电脑鼠标移动。关闭后，若电脑和游戏支持，将发送原生触控板输入。</string>
     <string name="help_checkbox_gamepad_motion_sensors">将外接手柄的陀螺仪和加速度计数据发送到电脑。需要系统可读取的手柄传感器。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。</string>
-    <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。</string>
-    <string name="help_checkbox_gamepad_motion_fallback">当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可提供体感输入，游戏可能会识别为PlayStation手柄。</string>
-    <string name="help_checkbox_force_device_motion">即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。请同时开启“设备内置陀螺仪”。适合想通过移动掌机而非手柄来瞄准时使用。</string>
+    <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。</string>
+    <string name="help_list_device_motion_fallback">当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可提供体感输入，游戏可能会识别为PlayStation手柄。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。</string>
+    <string name="help_list_device_motion_always">即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。适合想通过移动掌机而非手柄来瞄准时使用。此时 Select 是触摸板按键（在多数游戏中为地图或菜单），Select + L1 是 创建。</string>
     <string name="help_seekbar_gyro_smoothing">过滤传感器的细小抖动，让陀螺仪瞄准更稳定。值为0时关闭平滑。值越高，慢速移动越稳，但会增加一些延迟；快速甩动仍保持灵敏。设置在下次串流时生效；串流菜单中的“更多”可实时更改。</string>
     <string name="help_checkbox_enable_joyconfix">为按键缺失或映射错误的Joy-Con应用兼容性修复。如果你的Joy-Con已能正确报告按键，请保持关闭。</string>
     <string name="help_checkbox_gamepad_enable_battery_report">向电脑报告已连接手柄的电量。部分设备在读取电量时会短暂中断触控或鼠标输入；如果发现输入周期性卡顿，请关闭此项。</string>
     <string name="help_checkbox_enable_rumble">将游戏请求的震动传递给兼容的手柄。可用效果取决于手柄及其连接方式和驱动。这与在 DELOS 菜单中导航时的振动无关。</string>
     <string name="help_list_rumble_feel">更改游戏震动的播放方式，不影响菜单导航时的振动。此处的选择从下次串流开始生效；在串流菜单中可以即时比较各预设。</string>
-    <string name="help_checkbox_vibrate_fallback">当连接的手柄无法震动时，通过本设备的振动马达播放游戏震动。需要内置振动马达；它不会为手柄增加震动硬件。</string>
-    <string name="help_checkbox_enable_device_rumble">即使连接的手柄也能震动，仍通过本设备的振动马达播放游戏震动。使用USB手柄驱动时此选项无效。</string>
+    <string name="help_list_device_vibration_fallback">当连接的手柄无法震动时，通过本设备的振动马达播放游戏震动。需要内置振动马达；它不会为手柄增加震动硬件。</string>
+    <string name="help_list_device_vibration_always">即使连接的手柄也能震动，仍通过本设备的振动马达播放游戏震动。使用USB手柄驱动时此选项无效。</string>
+    <string name="help_list_device_vibration">何时通过本设备的振动马达播放游戏震动。需要内置振动马达。</string>
+    <string name="help_list_device_vibration_off">游戏时本设备不震动。</string>
+    <string name="help_list_device_motion">何时向游戏发送本设备而非手柄的体感。</string>
+    <string name="help_list_device_motion_off">不向游戏发送本设备的体感。</string>
     <string name="help_seekbar_vibrate_fallback_strength">调整本设备播放游戏震动的强度，不影响界面触感反馈。需要支持振幅控制的振动马达；不支持的设备无法呈现不同强度。</string>
     <string name="help_mouse_mode_list">选择触摸串流画面时如何操控电脑：直接触摸、鼠标移动、触控板或不使用触摸输入。请选择适合桌面或游戏的模式。在串流菜单中的更改也会保存。</string>
     <string name="help_checkbox_mouse_local_cursor">使用实体鼠标时显示系统指针。这与视频中可见的电脑光标是分开的；如果同时看到两个指针会让你分心，请保持关闭。</string>
     <string name="help_checkbox_multi_touch_gestures">在多点触控模式下添加快捷手势：三指打开系统键盘，四指打开完整的 DELOS 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。</string>
     <string name="help_checkbox_mouse_nav_buttons">将实体鼠标的后退和前进键发送到电脑。如果这些按键、右键或导航在你的鼠标上表现异常，请关闭此项。</string>
     <string name="help_checkbox_absolute_mouse_mode">发送精确的指针位置，而不是相对鼠标移动。适合桌面操作；许多用鼠标瞄准的游戏需要相对移动，玩这些游戏时请关闭此项。</string>
-    <string name="help_seekbar_trackpad_sensitivity_x">设置在实体触控板上移动时指针的水平移动距离。数值越大移动越远；负值会反转水平方向。</string>
-    <string name="help_seekbar_trackpad_sensitivity_y">设置在实体触控板上移动时指针的垂直移动距离。数值越大移动越远；负值会反转垂直方向。</string>
+    <string name="help_seekbar_trackpad_sensitivity_x">设置在实体触控板上移动时指针的移动距离，各方向相同。数值越大移动越远；负值会反转方向。</string>
     <string name="help_checkbox_trackpad_drag_drop_vibration">在受支持的三星触控板上，长按开始拖动时震动。此项确认拖放的开始，而非普通点击；其他触控板可能不支持。</string>
     <string name="help_seekbar_trackpad_drag_drop_threshold">设置在受支持的三星触控板上需要按住多久才开始拖动。缩短可更快拖动；如果普通触摸会误触发拖动，请延长。</string>
     <string name="help_checkbox_trackpad_swap_axis">交换实体触控板的水平和垂直输入。仅在设备将触控板报告为旋转时用来纠正；如果移动已跟随手指，请保持关闭。</string>
@@ -80,33 +83,19 @@
     <string name="help_checkbox_smart_clipboard_sync_toast">自动剪贴板传输成功或失败时显示简短通知。此项只控制提示；自动剪贴板同步需单独启用。</string>
     <string name="help_checkbox_hide_clipboard_content">将从电脑剪贴板接收的文本标记为敏感，以便系统隐藏剪贴板预览。文本仍会正常传输；此项不会加密文本，也不会关闭剪贴板同步。</string>
     <string name="help_seekbar_keyboard_axi_opacity">设置完整屏幕键盘在画面上的不透明度。不透明度越低，越能看到后面的游戏；越高，按键越容易看清。虚拟手柄的不透明度单独设置。</string>
-    <string name="help_onscreen_keyboard_autofit">关闭完整屏幕键盘的自动适配，以便自行设置宽度、高度和位置。仅在自动尺寸不适合屏幕时启用。</string>
-    <string name="help_seekbar_onscreen_keyboard_height">启用手动键盘尺寸时，设置完整键盘的高度。键盘越高，按键越大，但遮挡的串流画面也越多。</string>
-    <string name="help_seekbar_onscreen_keyboard_width">启用手动键盘尺寸时，设置完整键盘的宽度。加宽可增大按键间距，缩窄可让按键更易触及。</string>
-    <string name="help_list_onscreen_keyboard_align_mode">使用手动键盘尺寸时，设置完整屏幕键盘的水平位置。选择最容易触及的一侧；这不会改变键盘布局或发送的按键。</string>
     <string name="help_checkbox_system_text_keyboard">使用手柄或电视遥控器时，文本框会打开专为方向键设计的 DELOS 键盘。如果更喜欢设备上安装的键盘，请开启此项。触控输入以及日语、韩语和中文始终使用设备的键盘。</string>
     <string name="help_checkbox_enable_sticky_modifier_key_virtual_keyboard">点按 Shift、Ctrl、Alt 等屏幕修饰键后保持其激活。这样可以逐个按键输入快捷键，而不必同时按住多个虚拟按键。</string>
     <string name="help_checkbox_disable_warnings">隐藏串流画面上的连接质量警告。这不会解决网络问题，也不会隐藏统计信息面板；排查问题时请保留警告。</string>
     <string name="help_checkbox_remember_zoom_pan">在之后的会话中恢复串流的缩放和画面位置。关闭时，当前串流结束后会丢弃缩放和平移调整。</string>
     <string name="help_checkbox_enable_pip">使用其他 Android 应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要进行操作，请返回完整串流。</string>
     <string name="help_checkbox_window_fullscreen">DELOS 以全屏方式打开，而不是在窗口中打开。随时可按 F11 在全屏和窗口之间切换。</string>
-    <string name="help_seekbar_key_grid_opacity">设置特殊按键在画面上的不透明度。数值越低，越能看到游戏；越高，按键越容易找到。完整键盘的不透明度单独设置。</string>
-    <string name="help_checkbox_key_grid_free_stick">允许每个虚拟摇杆的中心在其控制区域内移动，而不是固定不动。如果拇指落点经常不同，可以使用此项。</string>
-    <string name="help_checkbox_enable_keyboard">使用下方选定的布局，在串流画面上显示自定义特殊按键控件。这些快捷按钮与完整的屏幕键盘相互独立。</string>
     <string name="help_checkbox_enable_clear_default_special_button">从串流菜单的“发送按键”列表中移除内置快捷键，只保留导入的命令。如果仍需要标准组合键，请关闭此项。</string>
     <string name="help_checkbox_vibrate_keyboard">点按屏幕键盘按键时，通过此设备的振动马达提供触感反馈。不会改变游戏震动或实体键盘输入。</string>
-    <string name="help_keyboard_axi_list">选择此个人资料五个自定义特殊按键布局中启用的那个。导入、导出和重置都作用于所选布局，因此使用这些操作前请先选好正确的槽位。</string>
-    <string name="help_checkbox_enable_keyboard_square">将自定义特殊按键显示为方形而非圆形。选择更容易辨认的形状；快捷键和发送到电脑的按键保持不变。</string>
-    <string name="help_option_reset_osc">立即将所选特殊按键布局恢复为默认值。其他布局槽位和个人资料不变。如需保留备份，请先导出所选布局。</string>
-    <string name="help_import_keyboard_file">通过Android文件选择器加载特殊按键布局，替换当前所选的布局槽位。如需保留其现有控件，请先导出该槽位。</string>
-    <string name="help_export_keyboard_file">将所选特殊按键布局保存为文件。可用作备份或在其他设备上导入；不包含其他布局槽位。</string>
     <string name="help_checkbox_enable_touch_sensitivity">使用下方的灵敏度滑块，调整多点触控操作在游戏中移动或转向的幅度。可在串流菜单中立即开启或关闭此项。</string>
     <string name="help_checkbox_enable_global_touch_sensitivity">在整个屏幕上应用自定义触控灵敏度。关闭时仅作用于右半屏，左半屏保持正常的移动行为。</string>
     <string name="help_checkbox_enable_touch_sensitivity_rotation_auto">快速转向拖动到达屏幕边缘时，将触点移回屏幕中心。这样转向可以继续而不会停在边缘；需配合自定义触控灵敏度使用。</string>
-    <string name="help_seekbar_touch_sensitivity_opacity_x">设置多点触控游戏输入的水平灵敏度。数值越高，同样的手指移动产生的水平移动或转向越大；数值越低，控制越精细。</string>
-    <string name="help_seekbar_touch_sensitivity_opacity_y">设置多点触控游戏输入的垂直灵敏度。数值越高，同样的手指移动产生的垂直移动或转向越大；数值越低，控制越精细。</string>
-    <string name="help_seekbar_touchpad_sensitivity_opacity">设置触屏触控板模式和自定义虚拟触控板的水平指针速度。调高可用更短的滑动划过桌面；调低可更精确地定位。</string>
-    <string name="help_seekbar_touchpad_sensitivity_y_opacity">设置触屏触控板模式和自定义虚拟触控板的垂直指针速度。调高可加快上下移动；调低可更精确地定位。</string>
+    <string name="help_seekbar_touch_sensitivity_opacity_x">设置多点触控游戏输入的灵敏度，各方向相同。数值越高，同样的手指移动产生的移动或转向越大；数值越低，控制越精细。</string>
+    <string name="help_seekbar_touchpad_sensitivity_opacity">设置触屏触控板模式和自定义虚拟触控板的指针速度，各方向相同。调高可用更短的滑动划过桌面；调低可更精确地定位。</string>
     <string name="help_checkbox_enable_perf_overlay">显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、发送前的处理时间（如已知），以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。</string>
     <string name="help_checkbox_enable_perf_overlay_lite">在顶部中央用一行精简统计信息代替完整面板。选择此项可露出更多游戏画面。串流菜单的浮层页面可在完整统计信息和紧凑统计信息之间切换。</string>
     <string name="help_seekbar_stats_size">将完整统计面板和紧凑行显示得更小或更大，范围 80 到 120 %%。越大越易读，越小露出的游戏画面越多。串流时可在串流菜单的浮层页面中更改。</string>
@@ -116,10 +105,10 @@
     <string name="help_checkbox_full_range">请求完整的视频亮度范围，即0–255而非16–235。仅在电脑和显示链路对范围解读一致时使用；不匹配可能导致暗部细节丢失或画面发白。</string>
     <string name="help_checkbox_prevent_packet_loss">大约每20毫秒发送一个很小的数据包，防止Wi-Fi进入省电暂停。遇到原因不明的周期性丢包时可以尝试；它无法修复信号弱或网络过载问题。</string>
     <string name="help_list_languages">选择 DELOS 菜单、帮助和串流消息所用的语言。适用于整个应用，而不仅是当前串流个人资料。</string>
-    <string name="help_import_special_button_file">为“发送按键”和特殊按键控件导入自定义组合键，替换此个人资料当前的自定义命令。请使用文档中的文件格式，以便正确读取命令。</string>
+    <string name="help_import_special_button_file">为“发送按键”导入自定义组合键，替换此个人资料当前的自定义命令。请使用文档中的文件格式，以便正确读取命令。</string>
     <string name="help_option_help_custom_keys">打开编写自定义按键命令文件的说明。创建文件后，使用“导入自定义按键”将其命令加载到此个人资料。</string>
     <string name="help_pref_debug_info">无需开始串流即可打开诊断：设备详情、手柄标识符和传感器、震动测试以及控件预览。可用于检查硬件支持或收集问题信息。</string>
-    <string name="help_about_diag_logs">在此设备上滚动记录事件和错误，最多2 MB。不会自动发送任何内容。可在“调试信息”中分享以排查问题；导出时会移除名称和地址。关闭后将停止记录新条目。</string>
+    <string name="help_about_diag_logs">在此设备上滚动记录事件和错误，最多2 MB。不会自动发送任何内容。可用下方各项分享以排查问题；导出时会移除名称和地址。关闭后将停止记录新条目。</string>
     <string name="help_ui_match_game_colors">使用所选应用封面中的三种颜色为 DELOS 背景着色，无封面时使用电脑图片。请先关闭Material You颜色。此项改变的是界面背景，而非串流的游戏画面。</string>
     <string name="help_frame_pacing_latency">立即显示最新解码的帧，以尽量减少延迟。追求响应速度时的默认选择；帧到达不均匀时画面可能不够流畅。</string>
     <string name="help_frame_pacing_balanced">根据屏幕刷新安排帧时序，兼顾流畅度与延迟。若“最低延迟”画面不均匀，可以试试。</string>
@@ -156,7 +145,7 @@
     <string name="help_list_rumble_feel_gentle">柔化并减弱游戏震动，手感更温和。</string>
     <string name="help_list_rumble_feel_kick_only">每次游戏震动先短促强震，再恢复正常强度。</string>
     <string name="help_list_rumble_feel_pulse_25">将游戏震动变为慢速脉冲，手感更深沉。</string>
-    <string name="help_list_rumble_feel_custom">使用“关于 > 调试信息”中的自定义震动值。</string>
+    <string name="help_list_rumble_feel_custom">使用你自己设置的震动值。</string>
     <string name="help_analog_scrolling_none">启用“手柄模拟鼠标”时，两个摇杆都不滚动。选择此项可避免误滚动。</string>
     <string name="help_analog_scrolling_right">启用“手柄模拟鼠标”时，用右摇杆滚动。适合用右手拇指滚动。</string>
     <string name="help_analog_scrolling_left">启用“手柄模拟鼠标”时，用左摇杆滚动。适合用左手拇指滚动。</string>
@@ -166,9 +155,6 @@
     <string name="help_mouse_mode_list_3">用于鼠标瞄准游戏的触控板。</string>
     <string name="help_mouse_mode_list_4">关闭触控；手写笔和边缘滑动仍可用。</string>
     <string name="help_mouse_mode_list_5">触控定位鼠标；左右键互换。</string>
-    <string name="help_list_onscreen_keyboard_align_mode_left">将手动调整大小的完整屏幕键盘放在左边缘。适合从左侧操作；需关闭自动调整大小。</string>
-    <string name="help_list_onscreen_keyboard_align_mode_center">将手动调整大小的完整屏幕键盘水平居中。两侧操作更均衡；需关闭自动调整大小。</string>
-    <string name="help_list_onscreen_keyboard_align_mode_right">将手动调整大小的完整屏幕键盘放在右边缘。适合从右侧操作；需关闭自动调整大小。</string>
     <string name="help_dynamic_resolution">请求%1$s像素的视频。较大尺寸可保留更多细节，但需要更多带宽和解码性能；较小尺寸更易于串流。电脑必须支持所请求的尺寸。</string>
     <!-- %1$s: a resolution such as 2560 × 1600 -->
     <!-- %1$s: a frame rate such as 59.94 -->
@@ -176,7 +162,6 @@
     <string name="help_dynamic_fps">向PC请求每秒%1$s帧。较高帧率可使画面更流畅，但会增加PC和解码器负担；屏幕最多只能显示到其刷新率。Warp模式会成倍提高请求的帧率。</string>
     <string name="help_list_languages_default">使用 DELOS 支持的第一个系统语言；若均不支持，则使用英语。选择此项可让应用跟随今后的系统语言更改。</string>
     <string name="help_dynamic_language">DELOS 的菜单、帮助和串流消息使用所选语言，不受系统语言影响。未翻译的文本以英语显示。此选择适用于所有个人资料。</string>
-    <string name="help_dynamic_keyboard_layout">启用此个人资料所选的特殊按键布局槽位。导入会替换此槽位，导出会将其保存为文件，重置会恢复默认值；其他四个槽位不变。</string>
     <!-- %1$d: megabits per second -->
     <string name="help_note_unavailable">已保存的选项目前无法在这些设置或此设备上使用。</string>
     <string name="help_note_decoder">此设备的视频解码器无法运行 %1$s。串流将改用 %2$s 开始，设置保持不变。</string>
@@ -239,13 +224,12 @@
     <string name="stream_help_open_onscreen_keyboard">关闭此菜单后，打开或关闭 DELOS 屏幕键盘，与键盘图块相同。</string>
     <string name="stream_help_touch_sensitivity">开关自定义触摸灵敏度并保留；在设置中调整。</string>
     <string name="stream_help_gyro_smoothing">立即稳定陀螺仪瞄准，并保留设置。0 表示关闭。平滑越强，缓慢移动的延迟越多。</string>
-    <string name="stream_help_gyro_smoothing_disabled">需要在设置中开启外接手柄陀螺仪或内置设备陀螺仪；从下次串流起生效。</string>
+    <string name="stream_help_gyro_smoothing_disabled">需要在设置中开启外接手柄陀螺仪或设备陀螺仪；从下次串流起生效。</string>
     <string name="stream_help_rumble_feel">选择电脑端震动的手感，立即生效并保存。菜单保持打开：可再次选择以对比。%1$s 返回。</string>
     <!-- %1$s: a key combination such as Ctrl + Alt + Delete -->
     <string name="stream_help_format_keys">向 PC 发送一次 %1$s，然后返回串流。</string>
     <!-- %1$s: the command name, cut to 35 characters -->
     <string name="stream_help_format_command">立即在 PC 上运行电脑端定义的命令 %1$s。在 Vibepollo 或 Apollo 中设置。</string>
-    <string name="help_checkbox_back_game_bar">在电脑串流中，短按返回键为 Guide（Steam 浮层、Game Bar），长按打开 Windows 任务视图（Win+Tab）。关闭后：短按打开串流菜单，长按为 Guide。这里指掌机或手柄上的返回键：手机的返回手势和电视遥控器始终打开串流菜单。在 PlayStation 上，返回键始终是 PS 键。</string>
     <string name="help_checkbox_dualsense_usb">通过USB连接DualSense时，使用游戏提供的自适应扳机和灯条效果，需要授予Android一次USB访问权限。关闭后由Android处理普通震动；不支持电脑音频触觉反馈。</string>
     <string name="help_checkbox_sound_on_device">连接USB DualSense时，让串流声音从本机扬声器或耳机播放，而不是从手柄播放。适合希望继续使用设备音响时开启，此时音量键可调节串流音量。</string>
     <string name="stream_help_take_screenshot">仅将视频画面保存到 Pictures/DELOS。</string>

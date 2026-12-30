@@ -122,17 +122,56 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
     // to the selected one (TabTurn)
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    val turn = rememberTabTurn(selected, { it }, GameSettingsStore.TABS.size)
-    val tab = turn.shown
+    val place = rememberSaveable(saver = SettingsPlace.saver(PAGES)) { SettingsPlace() }
+    val turn = rememberSettingsTurn(selected, place.page, { it }, GameSettingsStore.TABS.size)
+    val shown = turn.shown
+    val tab = shown.tab
     // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
     val touchscreen = remember(activity) { activity?.let { hasTouchscreen(it) } != false }
     val shownFor = (GeranosPrefs.KEYS + setOf("video_format", "list_sgsr_quality")).associateWith { values[it] }
-    val rows = remember(tab, caps, res, touchscreen, shownFor) {
+    val all = remember(tab, caps, res, touchscreen, shownFor) {
         gameSettingRows(res, profiles.catalog, GameSettingsStore.TABS[tab], caps?.hidden ?: emptySet(), touchscreen, shownFor)
     }
     // Text rows (custom resolution, refresh rate, bitrate) open the global settings' dialog, writing this game's values
-    val act = settingsActions(profiles, stream)
-    var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
+    val act = settingsActions(stream, screen)
+    var focusedKey by remember(shown) { mutableStateOf<String?>(null) }
+    val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
+    val transfer = rememberFocusTransfer()
+    var landing by remember { mutableStateOf<String?>(null) }
+    fun choicesOf(spec: SettingSpec) = if (spec.kind == SettingKind.CHOICE) (caps?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio) else spec.choices
+    fun valueOf(spec: SettingSpec): RowValue {
+        val current = values[spec.key] ?: spec.default
+        val choices = choicesOf(spec)
+        return when (spec.kind) {
+            SettingKind.TOGGLE -> if (spec.key == SettingsPage.ADVANCED) RowValue.Toggle(place.advanced) { place.advanced = it }
+                else RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
+            SettingKind.CHOICE -> RowValue.Choice(spec.choiceLabel(res, current, choices), { dir ->
+                nextSettingChoice(current, choices, dir)?.let { stream.write(spec, it.value) }
+            }, options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current },
+                onPick = { i -> choices.getOrNull(i)?.let { stream.write(spec, it.value) } })
+            SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min,
+                spec.min, spec.max, spec.step, spec.unit, spec.divisor,
+                minText = if (spec.key == "seekbar_gyro_smoothing") res.getString(R.string.settings_screen_gyro_off, 0) else null) { stream.write(spec, it) }
+            SettingKind.TEXT -> RowValue.Text(textValueLabel(res, spec.key, current)) { act(spec) }
+            // A subpage's entry: the only row of a game that opens something
+            SettingKind.ACTION -> RowValue.Action {
+                transfer.request()
+                landing = null
+                PAGES.firstOrNull { it.entry == spec.key }?.let(place::open)
+            }
+        }
+    }
+    // Controls lists its subpages, as in Settings; an app-wide row and a page of nothing else are not here
+    val pages = if (GameSettingsStore.TABS[tab] == SettingsTab.CONTROLS) PAGES else emptyList()
+    val paged = PagedRows(all, { it.row }, pages, shown.page, place.advanced, { page, own ->
+        val line = pageLine(res, page) { key -> own.firstOrNull { it.key == key }?.let(::valueOf) }
+        SettingSpec(page.entry, res.getString(page.label), pageHelp(res, page, line), "", line, SettingsTab.CONTROLS, SettingKind.ACTION, null, symbol = page.icon)
+    }) { hidden ->
+        val names = hidden.map { it.label }
+        SettingSpec(SettingsPage.ADVANCED, res.getString(R.string.debug_advanced_label), advancedHelp(res, names), "", advancedLine(names), SettingsTab.CONTROLS, SettingKind.TOGGLE, false,
+            symbol = Symbols.ADVANCED)
+    }
+    val rows = paged.shown
     // Focus on the Reset all pill (above the list): the panel then shows the game, not the row last focused
     var onBanner by remember { mutableStateOf(false) }
     val focused = rows.firstOrNull { it.row == focusedKey }.takeIf { !onBanner }
@@ -147,19 +186,32 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     }
     val custom = remember(game, overrideVersion) { game.customRows() }
     val tabCustom = customCounts(custom)
-    val transfer = rememberFocusTransfer()
+    // How many of the rows behind an entry or the advanced rows' switch are this game's own
+    fun customInside(spec: SettingSpec): String? {
+        val page = PAGES.firstOrNull { it.entry == spec.key }
+        val count = customCount(custom, page?.keys ?: if (spec.key == SettingsPage.ADVANCED) paged.page?.advanced.orEmpty() else return null)
+        return if (count == 0) null else res.getQuantityString(R.plurals.settings_page_custom_values, count, count)
+    }
     val window = LocalWindowInfo.current
-    val scroll = remember(tab) { ScrollState(0) }
-    val navigation = key(tab, game) { rememberFocusedListNavigation(rows.map { it.row }) }
+    val scroll = remember(shown) { ScrollState(0) }
+    val navigation = key(shown, game) { rememberFocusedListNavigation(rows.map { it.row }) }
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val compact = stage.shape == StageShape.COMPACT
     val room = SettingsLayout.listRoom(compact) * k
-    val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
+    fun heading(key: String): RowHeading? = if (pages.isEmpty()) sectionHeading(res, key) else paged.page?.let { pageHeading(res, it, key) }
+    val headed = firstOfSections(paged.list.map { it.row }, ::heading)
+    val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true) { if (focusedKey in headed) SettingsLayout.headingRoom(compact) * k else 0f }
     fun changeTab(next: Int) {
         if (next == selected) return
         transfer.request()
+        place.leave()
+        landing = null
         selected = next
+    }
+    PageBack(place.page) {
+        transfer.request()
+        landing = place.close()
     }
     DisposableEffect(shell, selected) {
         val handler: (Int) -> Unit = { dir ->
@@ -169,9 +221,10 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         shell.onShoulder = handler
         onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
     }
-    LaunchedEffect(tab, navigation, caps) {
-        if (caps == null) return@LaunchedEffect
-        val first = rows.firstOrNull()?.row ?: return@LaunchedEffect
+    LaunchedEffect(shown, navigation, caps) {
+        if (caps == null || shown != SettingsView(selected, place.page)) return@LaunchedEffect
+        val first = landing?.takeIf { key -> rows.any { it.row == key } } ?: rows.firstOrNull()?.row ?: return@LaunchedEffect
+        landing = null
         snapshotFlow { window.isWindowFocused }.first { it }
         withFrameNanos { }
         withFrameNanos { }
@@ -218,6 +271,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     androidx.compose.runtime.LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
     // What the help says of a row: where its value comes from, its help and its benchmark note (the docked help measures every row's)
     fun rowHelp(spec: SettingSpec): GameRowHelp {
+        if (spec.symbol != null) return GameRowHelp(spec, false, null, null, spec.description, null, false)
         val choices = caps?.choices(res, spec, values) ?: spec.choices
         return GameRowHelp(spec, spec.key in custom, profileValueLabel(res, spec, values[spec.key] ?: spec.default, choices),
             profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices),
@@ -275,8 +329,10 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         GameBanner(art, heroImage ?: coverImage ?: boxImage, appearance.heroBlur)
         // The eyebrow and the game's name (it keeps at least TITLE_MIN where the tabs need the room), the tabs and Reset all, which is flush
         // with the content's right edge like the settings' search; the count of the game's custom settings is the accent badge on the circle
-        SettingsHeader(headTop, tabs, selected, ::changeTab, title = { GameTitle(screen.pc.name, screen.app.name, Modifier) },
-            height = GameSettingsLayout.headHeight(stage), titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath, list = navigation) {
+        SettingsHeader(headTop, tabs, selected, ::changeTab, title = {
+                SettingsTitle(place.page, dotJoin(res, screen.app.name, GameSettingsStore.TABS[selected].label(res))) { GameTitle(screen.pc.name, screen.app.name, Modifier) }
+            },
+            height = GameSettingsLayout.headHeight(stage), titleKeeps = if (place.page == null) GameSettingsLayout.TITLE_MIN else Float.MAX_VALUE, buttonBreath = resetBreath, list = navigation) {
             val searchSize = SettingsLayout.searchSize(stage)
             Box(Modifier.size(searchSize.px)) {
                 CircleIconButton(Symbols.RESET, stringResource(R.string.settings_game_reset_all) + " · " + customSettingsLabel(res, custom.size),
@@ -292,8 +348,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         }
         // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, tabSwipe)
         Box(Modifier.fillMaxSize().padding(top = listTop.px).tabSwipe(turn)) {
-            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game), LocalRowValueUnder provides beside) {
-                key(tab, game) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(shown to game), LocalRowValueUnder provides beside) {
+                key(shown, game) {
                     // One ring glides between the rows; the host carries the list's size and viewport (room at the sides for the plate's glow, edges
                     // that fade while rows continue behind them), so the ring fades with the rows
                     SettingRowList(arrangement.listBox(dockShown).fillMaxHeight().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
@@ -301,49 +357,31 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                             modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                                 .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
                             verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
+                            val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size, 0)
                             // The global settings' section headings, over the first row of each section
-                            var previous = ""
-                            val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
-                            val laidOut = com.limelight.shell.ui.stagedRows(tab, rows.size, 0)
-                            rows.take(laidOut).forEach { spec ->
-                                if (spec.section != previous) {
-                                    key("section-${spec.section}") { SectionHeading(spec.section) }
-                                    previous = spec.section
-                                }
-                                key(spec.row) {
-                                    val current = values[spec.key] ?: spec.default
-                                    val choices = if (spec.kind == SettingKind.CHOICE) (caps?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio) else spec.choices
-                                    val value = when (spec.kind) {
-                                        SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
-                                        SettingKind.CHOICE -> RowValue.Choice(spec.choiceLabel(res, current, choices), { dir ->
-                                            nextSettingChoice(current, choices, dir)?.let { stream.write(spec, it.value) }
-                                        }, options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current },
-                                            onPick = { i -> choices.getOrNull(i)?.let { stream.write(spec, it.value) } })
-                                        SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min,
-                                            spec.min, spec.max, spec.step, spec.unit, spec.divisor,
-                                            minText = if (spec.key == "seekbar_gyro_smoothing") res.getString(R.string.settings_screen_gyro_off, 0) else null) { stream.write(spec, it) }
-                                        SettingKind.TEXT -> RowValue.Text(textValueLabel(res, spec.key, current)) { act(spec) }
-                                        else -> RowValue.Info(current?.toString().orEmpty())
-                                    }
-                                    val isCustom = spec.key in custom
-                                    val hint = bitrateHint.takeIf { spec.key == "seekbar_bitrate_kbps" }
-                                    val profileLine = res.getString(R.string.settings_game_profile_line, profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices))
-                                    val enabled = caps != null && stream.enabled(spec, caps, gpu)
-                                    // A custom row resets from START: a choice's list of values ends with the reset, a slider's menu opens its popup
-                                    // or resets, another row's menu resets; X resets it directly
-                                    val adjust = rowPopupFor(spec.label, value).takeIf { value is RowValue.Slider && enabled && picker != null }
-                                        ?.let { popup -> listOf(MenuItem(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(popup) }) }.orEmpty()
-                                    val menu = if (isCustom) ContextMenu(spec.label, adjust + MenuItem(Symbols.RESET, res.getString(R.string.settings_game_reset_menu)) { resetRow(spec.key) }) else null
-                                    SettingRow(spec.icon, spec.label, value, Modifier.focusedListRow(navigation, spec.row),
-                                        // Compact: the dock under the list says where the focused value comes from, so a plain row keeps only the hint
-                                        description = (if (compact) hint else dotJoin(res, res.getString(R.string.settings_game_from_profile), hint)).takeIf { !isCustom },
-                                        override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
-                                        enabled = enabled, contextMenu = menu,
-                                        impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
-                                        subtitle = settingSubtitle(res, spec.key), status = SettingsHelp.gpuFit(res, spec.key, values, gpu)?.takeIf { SettingsHelp.showsGpuFitDot(spec.key) }?.state?.tone(),
-                                        onFocused = { focusedKey = spec.row },
-                                        popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
-                                }
+                            SettingsRows(paged, { it.row }, { spec -> heading(spec.row) },
+                                place.advanced, laidOut, { focusedKey }) { spec, at ->
+                                val choices = choicesOf(spec)
+                                val value = valueOf(spec)
+                                val isCustom = spec.key in custom
+                                val hint = bitrateHint.takeIf { spec.key == "seekbar_bitrate_kbps" }
+                                val profileLine = res.getString(R.string.settings_game_profile_line, profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices))
+                                val enabled = caps != null && stream.enabled(spec, caps, gpu)
+                                // A custom row resets from START: a choice's list of values ends with the reset, a slider's menu opens its popup
+                                // or resets, another row's menu resets; X resets it directly
+                                val adjust = rowPopupFor(spec.label, value).takeIf { value is RowValue.Slider && enabled && picker != null }
+                                    ?.let { popup -> listOf(MenuItem(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(popup) }) }.orEmpty()
+                                val menu = if (isCustom) ContextMenu(spec.label, adjust + MenuItem(Symbols.RESET, res.getString(R.string.settings_game_reset_menu)) { resetRow(spec.key) }) else null
+                                SettingRow(spec.icon, spec.label, value, at.focusedListRow(navigation, spec.row),
+                                    // Compact: the dock under the list says where the focused value comes from, so a plain row keeps only the hint
+                                    description = (if (compact) hint else dotJoin(res, res.getString(R.string.settings_game_from_profile), hint)).takeIf { !isCustom && spec.symbol == null },
+                                    override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
+                                    enabled = enabled, contextMenu = menu,
+                                    impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
+                                    subtitle = if (spec.symbol != null) spec.section.ifEmpty { null } else settingSubtitle(res, spec.key),
+                                    custom = customInside(spec), status = SettingsHelp.gpuFit(res, spec.key, values, gpu)?.takeIf { SettingsHelp.showsGpuFitDot(spec.key) }?.state?.tone(),
+                                    onFocused = { focusedKey = spec.row },
+                                    popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
                             }
                         }
                     }
@@ -356,11 +394,14 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 detail = detail, tabCustom = tabCustom,
                 showImpactLegend = focusedHelp?.legend == true, gpuFit = gpuFit,
                 dock = compact && !beside,
-                dockRows = if (arrangement.docked) rows.map(::rowHelp) else emptyList(),
+                dockRows = if (arrangement.docked) paged.whole.map(::rowHelp) else emptyList(),
             )
         }
     }
 }
+
+/** A game is a PC's. */
+private val PAGES = ControlsPages.on(com.limelight.shell.side.PlatformSide.PC)
 
 /**
  * Where the per-game screen puts its banner, header row, list and panel (stage px; docs/GUI.md). The header row ([SettingsHeader]: the
@@ -525,16 +566,37 @@ internal fun GameBanner(art: GameArt, image: ImageBitmap?, blurPx: Int) {
 /** The eyebrow ("Game settings · the PC") over the game's name, each on one line: the per-game header row's title ([SettingsHeader]). */
 @Composable
 internal fun GameTitle(pc: String, game: String, modifier: Modifier) {
+    EyebrowTitle(stringResource(R.string.settings_game_eyebrow, pc), game, modifier)
+}
+
+/**
+ * A header row's title of two lines: a small [eyebrow] over the [name] (one game's settings, a subpage of a tab). A long name scrolls in the
+ * room it gets; [whole]: it is short, keeps its width and the eyebrow never asks for more than that or [GameSettingsLayout.TITLE_MIN].
+ */
+@Composable
+internal fun EyebrowTitle(eyebrow: String, name: String, modifier: Modifier = Modifier, whole: Boolean = false) {
     val colors = LocalDelosColors.current
     val k = stageUnit()
     // The prototype's text shadows (0 2 10 and 0 4 24) keep the text legible on a bright hero
     val shadow = if (colors.dark) com.limelight.shell.ui.textShadow(.5f, 3f, 12f, k) else null
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(GameSettingsLayout.TITLE_GAP.px)) {
-        BasicText(stringResource(R.string.settings_game_eyebrow, pc).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+    val least = GameSettingsLayout.TITLE_MIN.px
+    val gap = GameSettingsLayout.TITLE_GAP.px
+    Layout(modifier = modifier, content = {
+        BasicText(eyebrow.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = GameSettingsLayout.EYEBROW_SIZE.tpx, letterSpacing = .06.em, shadow = shadow))
-        MarqueeText(game,
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = GameSettingsLayout.NAME_SIZE.tpx,
-                lineHeight = GameSettingsLayout.NAME_LINE.em, shadow = shadow))
+        val style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = GameSettingsLayout.NAME_SIZE.tpx,
+            lineHeight = GameSettingsLayout.NAME_LINE.em, shadow = shadow)
+        if (whole) BasicText(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style) else MarqueeText(name, style = style)
+    }) { (overM, nameM), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val under = nameM.measure(loose)
+        val most = if (whole) maxOf(under.width, least.roundToPx()).coerceAtMost(loose.maxWidth) else loose.maxWidth
+        val over = overM.measure(loose.copy(maxWidth = most))
+        val overWidth = over.width.coerceAtMost(most)
+        layout(maxOf(overWidth, under.width), over.height + gap.roundToPx() + under.height) {
+            over.place(0, 0)
+            under.place(0, over.height + gap.roundToPx())
+        }
     }
 }
 
@@ -621,7 +683,7 @@ internal fun gameSettingsSource(
     fun sentence(@androidx.annotation.StringRes id: Int, value: String, custom: Boolean, icon: String, title: String) =
         helpSource(custom, icon, title, res.getString(id, marker, xButton), marker, value)
     return when {
-        focused == null -> helpSource(total > 0, if (total > 0) Symbols.TUNE else Symbols.CHECK_CIRCLE, customSettingsLabel(res, total),
+        focused == null || focused.symbol != null -> helpSource(total > 0, if (total > 0) Symbols.TUNE else Symbols.CHECK_CIRCLE, customSettingsLabel(res, total),
             customSummary(res, tabCustom), "", "")
         isCustom -> sentence(if (touch) R.string.settings_game_profile_value_touch else R.string.settings_game_profile_value_button,
             profileLabel.orEmpty(), true, Symbols.TUNE, res.getString(R.string.settings_game_custom_title))

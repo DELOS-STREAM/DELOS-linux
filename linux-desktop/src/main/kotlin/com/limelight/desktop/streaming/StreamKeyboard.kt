@@ -31,9 +31,8 @@ internal class StreamKeyboard(
     fun show() {
         if (stream.isFinishing || state.open) return
         val prefs = stream.prefConfig
-        // KeyBoardLayoutController.refreshLayout: the size and opacity settings
-        state.setPrefs(prefs.onscreenKeyboardAutoFitDisabled, prefs.onscreenKeyboardHeight, prefs.onscreenKeyboardWidth,
-            prefs.onscreenKeyboardAlignMode, prefs.oscKeyboardOpacity)
+        // KeyBoardLayoutController.refreshLayout: the opacity setting
+        state.opacityPercent = prefs.oscKeyboardOpacity
         if (remove == null) remove = stream.addOverlay(StreamSession.Z_KEYBOARD) { FullKeyboardOverlay(stream, state) }
         state.show()
         changed()

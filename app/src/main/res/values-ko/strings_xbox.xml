@@ -80,7 +80,7 @@
     <string name="xbox_side_refresh">콘솔 새로고침</string>
     <string name="xbox_account">Microsoft 계정</string>
     <string name="xbox_account_none">Microsoft 계정에 로그인하지 않음</string>
-    <string name="xbox_side_left">클라우드, 이번 달 남은 시간</string>
+    <string name="xbox_side_left">클라우드 남은 시간</string>
     <string name="xbox_sign_out">로그아웃</string>
     <string name="xbox_signed_out">Microsoft 계정에서 로그아웃했어요</string>
     <string name="xbox_problem_off_title">꺼진 콘솔은 깨울 수 없어요</string>
@@ -103,7 +103,7 @@
     <string name="xbox_problem_playtime_title">이번 달 시간을 모두 썼어요</string>
     <string name="xbox_problem_playtime">클라우드에서 스트림을 끝냈어요. 내 콘솔에서는 계속 플레이할 수 있어요.</string>
     <string name="xbox_problem_playtime_action">콘솔에서 플레이</string>
-    <string name="xbox_settings_note">이 설정은 모든 XBOX 스트림에 적용돼요. 다른 설정은 그대로예요.</string>
+    <string name="xbox_settings_note">이 설정은 모든 XBOX 스트림에 적용돼요. 공통 설정은 모든 플랫폼에서 같아요.</string>
     <string name="xbox_settings_tab_account">계정</string>
     <string name="xbox_settings_resolution_help">DELOS가 본체에 요청하는 화면 크기예요. 자동은 본체가 정해요. 1440p는 출력을 1440p나 4K로 설정한 XBOX Series X 또는 Series S가 필요해요.</string>
     <string name="xbox_settings_resolution_auto">자동</string>

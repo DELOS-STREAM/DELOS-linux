@@ -18,4 +18,9 @@
     <!-- %1$d: the PC's error code -->
     <string name="conn_quit_foreign">이 세션은 다른 기기에서 시작되어 종료할 수 없어요. 해당 기기나 PC에서 스트림을 종료해 주세요. (오류 %1$d)</string>
     <string name="conn_launch_failed">PC가 앱을 시작하지 못했어요</string>
+    <string name="conn_input_denied_controller">PC가 컨트롤러를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요</string>
+    <string name="conn_input_denied_touch">PC가 터치를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요</string>
+    <string name="conn_input_denied_pen">PC가 펜을 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요</string>
+    <string name="conn_input_denied_mouse">PC가 마우스를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요</string>
+    <string name="conn_input_denied_keyboard">PC가 키보드를 허용하지 않아요 ·\n서버의 웹 UI에서 이 기기의 권한을 바꿔 주세요</string>
 </resources>

@@ -63,6 +63,7 @@ import com.limelight.xbox.SystemXboxClock
 import com.limelight.xbox.XboxConsole
 import com.limelight.xbox.XboxEntry
 import com.limelight.xbox.XboxKept
+import com.limelight.xbox.named
 import com.limelight.xbox.XboxSignInState
 import com.limelight.xbox.XboxStatus
 import com.limelight.xbox.warnings
@@ -387,13 +388,14 @@ private fun ConsolesPage() {
     val res = textResources()
     val source = rememberXbox()
     val account by source.account.collectAsStateWithLifecycle()
+    val kept by source.kept.collectAsStateWithLifecycle()
     LaunchedEffect(source) { if (source.account.value.listed == null || !source.account.value.loading) source.refresh(all = false) }
     val back: () -> Unit = { shell.back() }
     when (val page = XboxListPage.of(account)) {
         XboxListPage.None -> MessagePage(Symbols.SEARCH, stringResource(R.string.xbox_consoles_none_title), stringResource(R.string.xbox_consoles_none),
             stringResource(R.string.xbox_consoles_again), Symbols.REFRESH, { source.refresh() }, back)
-        is XboxListPage.Consoles -> ConsoleList(page.consoles) { console ->
-            source.add(console)
+        is XboxListPage.Consoles -> ConsoleList(page.consoles.map { it.named(kept) }) { console ->
+            source.add(page.consoles.first { it.id == console.id })
             StartFocus.xbox = console.id
             shell.navigate(Screen.Start)
             shell.showToast(res.getString(R.string.xbox_added, console.name), Symbols.CHECK_CIRCLE, kind = ToastKind.SUCCESS)

@@ -81,6 +81,9 @@ internal object RowValueFit {
      */
     fun under(room: Float, name: Float, value: Float, gap: Float): Boolean = name + gap + value > room
 
+    /** True when a custom row's reset pill with its word ([pill] wide) stands [gap] after the text ([text] wide) in the [room] left of the value. */
+    fun wholeReset(room: Int, text: Int, gap: Int, pill: Int): Boolean = text + gap + pill <= room
+
     /** Where a one-line row puts its parts ([oneLine]): its [height], the text block's top and the value's top, all from the row's top. */
     data class OneLine(val height: Int, val blockTop: Int, val valueTop: Int)
 

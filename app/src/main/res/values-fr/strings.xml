@@ -6,16 +6,9 @@
     <string name="scut_game_running">%1$s est déjà lancé · quitte-le d’abord depuis DELOS</string>
     <string name="scut_other_game_running">Une autre appli est déjà lancée · quitte-la d’abord depuis DELOS</string>
 
-    <string name="configuration_mode_move_buttons">Mode déplacement des boutons</string>
-    <string name="configuration_mode_resize_buttons">Mode redimensionnement des boutons</string>
-    <string name="configuration_mode_disable_enable_buttons">Mode activation/désactivation des boutons</string>
-    <string name="configuration_mode_exiting">Sortie du mode configuration</string>
     <string name="help_loading_title">Visionneuse d’aide</string>
     <string name="help_loading_msg">Chargement de la page d’aide…</string>
 
-    <string name="align_left">Gauche</string>
-    <string name="align_center">Centre</string>
-    <string name="align_right">Droite</string>
 
     <string name="nettest_title_waiting">Test de la connexion réseau</string>
     <string name="nettest_text_waiting">DELOS teste ta connexion réseau pour savoir si des ports nécessaires sont bloqués.\n\nCela peut prendre quelques secondes…</string>
@@ -35,8 +28,6 @@
     <string name="conn_metered">Attention : ta connexion réseau active est limitée !</string>
     <string name="conn_starting">Démarrage</string>
 
-    <string name="yes">Oui</string>
-    <string name="no">Non</string>
     <string name="help">Aide</string>
     <string name="slow_connection_msg">Connexion lente vers le PC\nRéduis ton débit</string>
     <string name="poor_connection_msg">Mauvaise connexion vers le PC</string>
@@ -96,8 +87,13 @@
     <string name="category_gamepad_settings">Réglages de la manette</string>
     <string name="title_checkbox_multi_controller">Détection automatique des manettes</string>
     <string name="summary_checkbox_multi_controller">Si tu décoches cette option, une manette est toujours considérée comme présente</string>
-    <string name="title_checkbox_vibrate_fallback">Vibration de secours sur l’appareil</string>
-    <string name="summary_checkbox_vibrate_fallback">Fait vibrer ton appareil pour simuler la vibration si ta manette ne la gère pas</string>
+    <string name="title_trackpad_speed">Vitesse du trackpad</string>
+    <string name="title_screen_trackpad_speed">Vitesse du trackpad à l’écran</string>
+    <string name="title_touch_sensitivity_level">Sensibilité tactile</string>
+    <string name="title_device_vibration">Vibration de l’appareil</string>
+    <string name="title_device_motion">Gyroscope de l’appareil</string>
+    <string name="device_vibration_fallback">Si la manette ne peut pas</string>
+    <string name="device_motion_fallback">Si la manette n’en a pas</string>
     <string name="title_seekbar_vibrate_fallback_strength">Force des vibrations de l’appareil</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifie ou réduit l’intensité de la vibration de ton appareil</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -118,10 +114,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">Permet au PC de lire le gyroscope et l’accéléromètre d’une manette externe connectée qui en possède. Nécessite Android 12 ou plus récent. Désactive si aucune appli n’utilise le mouvement, pour économiser un peu d’énergie et de réseau.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Gyroscope des autres manettes</string>
     <string name="summary_checkbox_gamepad_motion_other_pads">Envoie aussi le gyroscope d’une manette qui n’est pas une manette PlayStation, comme une manette XBOX ou un Steam Deck. Le PC voit alors cette manette comme une manette PlayStation et les jeux affichent les boutons PlayStation.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Gyroscope intégré de l’appareil</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Utilise le gyroscope et l’accéléromètre de cet appareil (les capteurs intégrés d’une console portable) quand la manette connectée n’en a pas ou que ta version d’Android ne peut pas les lire.\nNote : le PC peut alors voir ta manette comme une manette PlayStation.</string>
-    <string name="title_checkbox_force_device_motion">Préférer le gyroscope intégré</string>
-    <string name="summary_checkbox_force_device_motion">Utilise les capteurs de l’appareil même si la manette externe en signale qui fonctionnent.</string>
     <string name="title_seekbar_gyro_smoothing">Lissage du gyroscope</string>
     <string name="summary_seekbar_gyro_smoothing">Stabilise le gyroscope avant son envoi au PC. 0 = désactivé ; plus la valeur est haute, moins il y a de tremblements, mais la visée lente prend un léger retard. Les mouvements rapides restent réactifs. S’applique au prochain stream ; le menu du stream (Plus) le modifie en direct.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
@@ -134,8 +126,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">Activer cette option peut empêcher le clic droit sur certains appareils défectueux</string>
 
     <string name="title_checkbox_vibrate_keyboard">Vibrer à l’appui</string>
-    <string name="dialog_title_reset_osc">Réinitialiser la disposition</string>
-    <string name="dialog_text_reset_osc">Veux-tu vraiment supprimer ta disposition enregistrée des commandes à l’écran ?</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Réglages de l’interface</string>
@@ -262,10 +252,6 @@
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="title_import_keyboard_layout">Importer une disposition de clavier</string>
-    <string name="title_export_keyboard_layout">Exporter la disposition du clavier</string>
-    <string name="summary_import_keyboard_layout">Cela écrasera la disposition actuelle.</string>
-    <string name="summary_export_keyboard_layout">Exporte la disposition actuelle du clavier</string>
     <string name="title_manual_enter_bitrate">Débit personnalisé</string>
     <string name="summary_manual_enter_bitrate">Saisis le débit manuellement.\nPeut dépasser la plage maximale du curseur.</string>
     <string name="dialog_manual_enter_bitrate">Saisis le débit en Mbps. Arrondi à 0,5.</string>
@@ -289,29 +275,11 @@
     <string name="title_auto_orientation">Suivre l’orientation de l’appareil</string>
     <string name="summary_auto_orientation">L’écran de stream s’affiche selon l’orientation de l’appareil au début du stream.</string>
     <string name="title_import_special_button">Importer des touches personnalisées</string>
-    <string name="summary_import_special_button">Disponible dans le menu Retour et les touches spéciales.\nNote : l’importation écrase la configuration actuelle, pense à sauvegarder.</string>
-    <string name="title_special_key_layout">Disposition des touches spéciales</string>
-    <string name="title_show_virtual_key">Afficher les touches virtuelles à l’écran</string>
-    <string name="summary_show_virtual_key">Affiche une couche de touches spéciales virtuelles sur l’écran tactile.</string>
-    <string name="title_default_layout_scheme">Profil de disposition par défaut</string>
-    <string name="summary_default_layout_scheme">Chaque profil de disposition est identique au départ (généré à partir du fichier keyboards.json), tu peux le supprimer et l’ajuster toi-même</string>
+    <string name="summary_import_special_button">Disponible dans Envoyer des touches, dans le menu du stream.\nNote : l’importation écrase la configuration actuelle, pense à sauvegarder.</string>
     <string name="summary_vibrate_keyboard">Quand tu touches un bouton à l’écran, le moteur de vibration du téléphone se déclenche.</string>
-    <string name="title_square_buttons">Boutons normaux carrés</string>
-    <string name="summary_square_buttons">Les boutons virtuels sont carrés ; ils sont ronds par défaut.</string>
-    <string name="title_reset_keyboard_layout">Réinitialiser le clavier virtuel</string>
-    <string name="summary_reset_keyboard_layout">Initialise la disposition des touches spéciales (réinitialise le schéma de disposition sélectionné par défaut)</string>
     <string name="title_joyconfix">Correctif Joy-Con</string>
     <string name="summary_joyconfix">Si ton JoyCon ne fonctionne pas ou si ses touches sont mal reconnues, essaie d’activer cette option. Adapté à Android 10 et plus</string>
     <string name="title_keyboard_opacity">Opacité du clavier</string>
-    <string name="title_onscreen_keyboard_autofit">Taille manuelle du clavier</string>
-    <string name="title_onscreen_keyboard_height">Hauteur du clavier</string>
-    <string name="title_onscreen_keyboard_width">Largeur du clavier</string>
-    <string name="title_onscreen_keyboard_align_mode">Position du clavier</string>
-    <string name="summary_onscreen_keyboard_height">Règle la hauteur du clavier complet virtuel</string>
-    <string name="summary_onscreen_keyboard_autofit">N’ajuste pas automatiquement la taille et la position du clavier et permet une taille personnalisée</string>
-    <string name="summary_onscreen_keyboard_width">Règle la largeur du clavier complet virtuel</string>
-    <string name="summary_onscreen_keyboard_align_mode">Comment le clavier complet virtuel s’aligne sur la zone d’affichage</string>
-    <string name="title_key_grid_free_stick">Sticks flottants</string>
     <string name="title_fullexdisplay_mode">Mode écran externe</string>
     <string name="summary_fullexdisplay_mode">Active un mode immersif complet sur le second écran, avec fréquence et résolution ajustées automatiquement. Les réglages manuels ne s’appliquent pas dans ce mode. Peut ne pas fonctionner avec tous les appareils ou écrans.</string>
     <string name="title_top_center_display">Aligner l’image en haut</string>
@@ -322,24 +290,10 @@
     <string name="summary_global_touch_sensitivity">Par défaut non cochée : n’agit que sur la moitié droite de l’écran (adapté à Genshin Impact) ; cochée : agit sur tout l’écran.</string>
     <string name="title_auto_touch_sensitivity">Recentrer au bord de l’écran</string>
     <string name="summary_auto_touch_sensitivity">Avec une sensibilité normalement élevée, un petit glissement dépasse les limites et empêche tout mouvement ; tu peux alors cocher cette option.</string>
-    <string name="title_touch_sensitivity_x">Sensibilité tactile, horizontale</string>
-    <string name="summary_touch_sensitivity_x">En mode multitouch, certains jeux ne répondent pas aux besoins de sensibilité ; tu peux utiliser cette option pour modifier la sensibilité du champ de vision.</string>
-    <string name="title_touch_sensitivity_y">Sensibilité tactile, verticale</string>
-    <string name="summary_touch_sensitivity_y">En mode multitouch, certains jeux ne répondent pas aux besoins de sensibilité ; tu peux utiliser cette option pour modifier la sensibilité du champ de vision.</string>
     <string name="title_debug_info">Infos de débogage</string>
     <string name="summary_debug_info">Teste la vibration de la manette et d’autres choses.</string>
-    <string name="title_touchpad_sensitivity_x">Vitesse du trackpad à l’écran, horizontale</string>
-    <string name="summary_touchpad_sensitivity_x">Pour le mode pavé tactile de la souris et le contrôle par pavé tactile des boutons spéciaux virtuels ;\nLes deux partagent une même valeur, mais la sensibilité peut différer.\nQuelqu’un utilise-t-il les deux ensemble ?</string>
-    <string name="title_touchpad_sensitivity_y">Vitesse du trackpad à l’écran, verticale</string>
-    <string name="summary_touchpad_sensitivity_y">Pour le mode pavé tactile de la souris et le contrôle par pavé tactile des boutons spéciaux virtuels ;\nLes deux partagent une même valeur, mais la sensibilité peut différer.\nQuelqu’un utilise-t-il les deux ensemble ?</string>
-    <string name="title_device_rumble">Toujours vibrer sur l’appareil</string>
-    <string name="summary_device_rumble">Si la vibration de la manette connectée ne te satisfait pas, tu peux activer cette option.\nSans effet si le pilote USB intégré de DELOS est forcé</string>
     <string name="title_clear_default_special_button">Masquer les combinaisons de touches intégrées</string>
     <string name="summary_clear_default_special_button">Si les commandes intégrées du menu Retour ne te servent pas, tu peux les désactiver et utiliser celles que tu as importées.</string>
-    <string name="title_trackpad_sensitivity_x">Vitesse du trackpad, horizontale</string>
-    <string name="summary_trackpad_sensitivity_x">Sensibilité de l’axe X du trackpad ; une valeur négative inverse le sens</string>
-    <string name="title_trackpad_sensitivity_y">Vitesse du trackpad, verticale</string>
-    <string name="summary_trackpad_sensitivity_y">Sensibilité de l’axe Y du trackpad ; une valeur négative inverse le sens</string>
     <string name="title_trackpad_drag_drop_vibration">Vibrer au glissement sur le trackpad</string>
     <string name="summary_trackpad_drag_drop_vibration">Active le retour de vibration pour le glisser-déposer sur les appareils Samsung à trackpad.</string>
     <string name="title_trackpad_drag_drop_threshold">Durée d’appui avant glissement</string>
@@ -374,14 +328,13 @@
     <string name="title_checkbox_system_text_keyboard">Toujours utiliser le clavier du système</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Touches de modification persistantes</string>
     <string name="summary_checkbox_system_text_keyboard">Les champs de texte de DELOS ouvrent le clavier de l’appareil, même avec une manette.</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Utilise des touches de modification persistantes sur le clavier complet virtuel et le clavier personnalisé à l’écran.</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Utilise des touches de modification persistantes sur le clavier complet à l’écran.</string>
     <string name="mouse_mode_multi_touch">Multitouch</string>
     <string name="mouse_mode_absolute_touch">La souris suit le doigt</string>
     <string name="mouse_mode_track_pad_natural">Trackpad (double appui pour glisser)</string>
     <string name="mouse_mode_track_pad_gaming">Trackpad pour jeux (maintenir pour glisser)</string>
     <string name="mouse_mode_disabled">Désactivé</string>
     <string name="mouse_mode_absolute_touch_swapped">La souris suit le doigt (boutons inversés)</string>
-    <string name="keyboard_layout_set_1">Profil 1</string>
     <string name="clipboard_sync_unsupported">Ce serveur ne gère pas la synchro du presse-papiers. Installe ou mets à jour ton serveur avec la dernière version d’Apollo.</string>
     <string name="send_clipboard_failed">Échec de l’envoi du presse-papiers</string>
     <string name="external_display_info">Écran externe connecté : %1$dx%2$d à %3$.1f Hz</string>
@@ -390,20 +343,9 @@
     <string name="get_clipboard_failed">Échec de la récupération du presse-papiers</string>
     <string name="send_clipboard_success">Presse-papiers envoyé</string>
     <string name="get_clipboard_success">Presse-papiers récupéré</string>
-    <string name="cancel">Annuler</string>
     <string name="unlocking_or_starting">Le serveur démarre ou l’ordinateur se déverrouille, patiente…</string>
 
 
-    <string name="keyboard_clear_all">Tout effacer</string>
-    <string name="keyboard_clear_all_restore">Restaurer</string>
-    <string name="keyboard_add_keys">Ajouter des touches</string>
-    <string name="keyboard_select_keys">Choisir les touches à ajouter</string>
-    <string name="keyboard_keys_added">%d touches ajoutées</string>
-    <string name="keyboard_duplicates_skipped">%d doublons ignorés</string>
-    <string name="keyboard_configure_movable">Tu peux maintenant déplacer le bouton des réglages.</string>
-    <string name="keyboard_load_error">Erreur de chargement de la configuration du clavier : %s</string>
-    <string name="keyboard_add">Ajouter</string>
-    <string name="keyboard_key_custom">%s (perso)</string>
 
     <string name="title_enable_commit_text">Saisie par glissement et à la voix</string>
     <string name="summary_enable_commit_text">Transmet le texte de plusieurs caractères des claviers virtuels (saisie gestuelle, prédictions, dictée vocale). Peut gêner les jeux qui attendent une saisie touche par touche.</string>

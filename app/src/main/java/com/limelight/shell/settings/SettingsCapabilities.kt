@@ -60,6 +60,11 @@ data class SettingsCapabilities(
     fun natives(values: Map<String, *>): List<NativeResolution> =
         if (besideCutout(values)) mutableListOf<NativeResolution>().also { addResolution(it, cutoutWidth, cutoutHeight) } else resolutions
 
+    /** [choices] of a console's own sizes: one that is a size of this screen says so, as in the PC's list. */
+    fun named(res: ShellText, choices: List<SettingChoice>, values: Map<String, *>): List<SettingChoice> = natives(values).let { own ->
+        choices.map { choice -> own.firstOrNull { it.value == choice.value }?.let { choice.copy(label = it.label(res)) } ?: choice }
+    }
+
     /** The shape of the Device native aspect ratio for [values]: the largest mode, or the panel without the cutout's band. */
     fun nativeSize(values: Map<String, *>): Pair<Int, Int> =
         if (besideCutout(values)) cutoutWidth to cutoutHeight else nativeWidth to nativeHeight
@@ -134,9 +139,8 @@ data class SettingsCapabilities(
         "list_fps" -> {
             val filtered = spec.choices.filter { values["checkbox_unlock_fps"] == true || (it.value.toFloatOrNull() ?: 0f) <= max(60f, maxFps + 2f) }
             val native = SettingChoice(res.getString(R.string.settings_fps_native, maxFps.roundToInt()), maxFps.roundToInt().toString())
-            // A screen above 120 Hz (144, 165, 240) keeps its "native" label in place of the preset with the same rate; 60 and
-            // 120 keep their plain preset labels (the same rule as DELOS for Apple)
-            val base = if (maxFps.roundToInt() > 120) filtered.map { if (it.value == native.value) native else it } else filtered
+            // The rate that is the screen's highest says so, whether it is a preset or not; a 59.94 or 119.88 Hz screen is a 60 or 120 one
+            val base = filtered.map { if (it.value == native.value) native else it }
             val custom = (values["custom_refresh_rate"] as? String)?.takeIf { it.toFloatOrNull()?.let { f -> f.isFinite() && f > 0 } == true }
             (base + native + listOfNotNull(custom?.let { SettingChoice(res.getString(R.string.settings_fps_custom, it), it) })).distinctBy { it.value }
         }
@@ -147,10 +151,8 @@ data class SettingsCapabilities(
             it.value !in platformUnportedFramePacing &&
                 (values["video_format"] != "pyrowave" || it.value != "fast-vsync" && it.value != "phase-lock")
         }
-        // The classic array repeats a formatted label; make the five stored layouts distinguishable.
         // A selection that matches no preset (Advanced edits in the Debug lab) stays visible instead of looking unset
         "list_rumble_feel" -> if (values[spec.key] == "CUSTOM") spec.choices + SettingChoice(res.getString(R.string.settings_choice_custom), "CUSTOM") else spec.choices
-        "keyboard_axi_list" -> spec.choices.mapIndexed { i, choice -> choice.copy(label = res.getString(R.string.settings_layout_number, i + 1)) }
         else -> spec.choices
     }
 
@@ -198,7 +200,7 @@ data class SettingsCapabilities(
             if (!device.usbHost) hidden += setOf("checkbox_usb_driver", "checkbox_usb_bind_all", "checkbox_dualsense_usb", "checkbox_sound_on_device",
                 com.limelight.ps.PsPrefs.SOUND_ON_DEVICE)
             if (!device.pictureInPicture || device.fireOs) hidden += "checkbox_enable_pip"
-            if (!device.vibrator) hidden += setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble", "list_rumble_feel", GeranosPrefs.RUMBLE)
+            if (!device.vibrator) hidden += setOf(PreferenceConfiguration.DEVICE_VIBRATION_PREF_STRING, "seekbar_vibrate_fallback_strength", "checkbox_vibrate_keyboard", "list_rumble_feel", GeranosPrefs.RUMBLE)
             if (!device.amplitudeControl) hidden += "seekbar_vibrate_fallback_strength"
             val hdr10 = device.hdr10
             val main10 = device.main10
@@ -206,9 +208,6 @@ data class SettingsCapabilities(
             hidden += vrrHiddenKeys(device.sdk)
             hidden += ambientHiddenKeys(device.ambientFill)
             hidden += platformUnportedKeys
-            if (platformUnportedCategories.isNotEmpty()) {
-                hidden += SettingsCatalog(activity).all.filter { it.category in platformUnportedCategories }.map { it.key }
-            }
             hidden += windowHiddenKeys(device.windowFullscreen)
             val largest = modes.maxByOrNull { it.width.toLong() * it.height }
             return SettingsCapabilities(native.distinctBy { it.value }, maxWidth,
@@ -242,7 +241,7 @@ data class SettingsCapabilities(
          */
         internal fun motionHiddenKeys(sdk: Int, hasDeviceSensors: Boolean): Set<String> = buildSet {
             if (sdk < 31) addAll(setOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads"))
-            if (!hasDeviceSensors) addAll(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"))
+            if (!hasDeviceSensors) add(PreferenceConfiguration.DEVICE_MOTION_PREF_STRING)
             if (sdk < 31 && !hasDeviceSensors) add("seekbar_gyro_smoothing")
         }
 

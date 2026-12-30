@@ -119,14 +119,13 @@ public class StreamPointerHandlerTest {
 
     @Test
     public void sensitivityScalesTheMovementOfEachFinger() {
-        prefs.touchSensitivityX = 200;
-        prefs.touchSensitivityY = 50;
+        prefs.touchSensitivity = 200;
 
         // The first move starts the finger where it is
         assertArrayEquals(new float[] { 100f, 100f }, move(100f, 100f), EPSILON);
-        // Then every movement is scaled: x twice as far, y half as far
-        assertArrayEquals(new float[] { 120f, 110f }, move(110f, 120f), EPSILON);
-        assertArrayEquals(new float[] { 140f, 120f }, move(120f, 140f), EPSILON);
+        // Then every movement is scaled: twice as far
+        assertArrayEquals(new float[] { 120f, 140f }, move(110f, 120f), EPSILON);
+        assertArrayEquals(new float[] { 140f, 180f }, move(120f, 140f), EPSILON);
 
         // Lifting the finger forgets it
         sensitivity(MotionEvent.ACTION_UP, 120f, 140f, true);
@@ -135,8 +134,7 @@ public class StreamPointerHandlerTest {
 
     @Test
     public void sensitivityLeavesAFingerOutsideTheSensitiveHalfAlone() {
-        prefs.touchSensitivityX = 200;
-        prefs.touchSensitivityY = 200;
+        prefs.touchSensitivity = 200;
 
         sensitivity(MotionEvent.ACTION_MOVE, 100f, 10f, false);
         assertArrayEquals(new float[] { 95f, 20f }, sensitivity(MotionEvent.ACTION_MOVE, 95f, 20f, false), EPSILON);
@@ -144,8 +142,7 @@ public class StreamPointerHandlerTest {
 
     @Test
     public void aFingerCrossingBetweenTheHalvesStartsAfresh() {
-        prefs.touchSensitivityX = 200;
-        prefs.touchSensitivityY = 200;
+        prefs.touchSensitivity = 200;
 
         // On the right half the finger runs ahead of itself
         move(600f, 100f);
@@ -159,8 +156,7 @@ public class StreamPointerHandlerTest {
 
     @Test
     public void aCancelledGestureForgetsItsFingers() {
-        prefs.touchSensitivityX = 200;
-        prefs.touchSensitivityY = 200;
+        prefs.touchSensitivity = 200;
         move(100f, 100f);
         move(110f, 110f);
 
@@ -172,8 +168,7 @@ public class StreamPointerHandlerTest {
 
     @Test
     public void aFingerGoingDownStartsAfreshEvenIfItsLastTouchNeverEnded() {
-        prefs.touchSensitivityX = 200;
-        prefs.touchSensitivityY = 200;
+        prefs.touchSensitivity = 200;
         move(100f, 100f);
         move(110f, 110f);
 
@@ -197,8 +192,7 @@ public class StreamPointerHandlerTest {
     @Test
     public void automaticRotationRecentresAFingerThatLeavesTheStream() {
         prefs.touchSensitivityRotationAuto = true;
-        prefs.touchSensitivityX = 400;
-        prefs.touchSensitivityY = 400;
+        prefs.touchSensitivity = 400;
 
         move(900f, 400f);
         // Scaled four times, the finger would end at x 1100 and y 600, past the 1000 x 500 stream

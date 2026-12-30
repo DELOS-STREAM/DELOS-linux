@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_gamepad">게임패드</string>
+    <string name="settings_page_gyroscope">자이로스코프</string>
+    <string name="settings_page_mouse">마우스와 트랙패드</string>
+    <string name="settings_page_keyboard">키보드</string>
+    <string name="settings_section_touchscreen">터치스크린</string>
+    <string name="settings_page_gamepad_help">버튼, 스틱, USB 게임패드 연결이에요.</string>
+    <string name="settings_page_rumble_help">게임패드와 이 기기의 게임 진동, 그리고 DELOS를 조작할 때의 반응이에요.</string>
+    <string name="settings_page_gyroscope_help">게임패드나 이 기기를 움직여 조준해요.</string>
+    <string name="settings_page_geranos_help">터치 컨트롤: 게임패드 없이 플레이하는 화면 속 스틱과 버튼이에요.</string>
+    <string name="settings_page_mouse_help">화면 터치, 마우스, 트랙패드가 하는 일이에요.</string>
+    <string name="settings_page_keyboard_help">화면 키보드와 물리 키보드, 나만의 단축키, 클립보드예요.</string>
+    <string name="settings_page_menu_help">게임 중에 스트림 메뉴를 여는 방법이에요.</string>
+    <string name="settings_page_advanced_help">대부분의 플레이어에게 필요 없는 옵션을 보여줘요.</string>
+    <string name="settings_page_now">현재: %1$s</string>
+    <string name="settings_page_line_dead_zone">데드존 %1$s</string>
+    <string name="settings_page_line_buttons">버튼은 게임패드 그대로</string>
+    <string name="settings_page_line_buttons_swapped">A/B와 X/Y 바뀜</string>
+    <string name="settings_page_line_gamepad">게임패드: %1$s</string>
+    <string name="settings_page_line_device">기기: %1$s</string>
+    <string name="settings_page_line_aiming">조준: %1$s</string>
+    <string name="settings_page_line_size">크기 %1$s</string>
+    <string name="settings_page_line_touch">터치: %1$s</string>
+    <string name="settings_page_line_trackpad">트랙패드 %1$s</string>
+    <string name="settings_page_line_mouse">게임패드를 마우스로: %1$s</string>
+    <string name="settings_page_line_keyboard_system">시스템 키보드</string>
+    <string name="settings_page_line_keyboard_own">DELOS 키보드</string>
+    <string name="settings_page_line_clipboard_on">클립보드: 자동 동기화</string>
+    <string name="settings_page_line_clipboard_off">클립보드: 동기화 안 함</string>
+    <string name="settings_page_line_menu_buttons">또는 %1$s</string>
+    <string name="settings_page_line_menu_swipe">또는 위로 스와이프</string>
+    <plurals name="settings_page_custom_values">
+        <item quantity="other">%d개</item>
+    </plurals>
+    <string name="settings_page_keyboard_console_help">화면 키보드예요.</string>
+</resources>
