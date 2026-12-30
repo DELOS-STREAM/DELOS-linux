@@ -85,6 +85,9 @@ internal fun XboxAccountCircle(plan: StartPlan, player: XboxPlayer, modifier: Mo
     val active = player.pass == XboxPass.ACTIVE
     val start = c.logoStart(stage.safe.left, fit.side)
     val room = stage.stageWidth - start - StatusBarLayout.edge(stage.safe.right)
+    // The readings enter together, in the place after the circle's, which is taken when the circle is composed
+    val stagger = LocalEntranceStagger.current
+    val place = remember { lazy(LazyThreadSafetyMode.NONE) { stagger.take() } }
     GlideRingHost(FocusRing(c.LOOK.band, c.LOOK.outset), corner = 999f, focusScale = c.LOOK.scale) {
         SubcomposeLayout(XboxRow.place(plan)) { constraints ->
             val k = stage.dpPerPx * density
@@ -94,7 +97,7 @@ internal fun XboxAccountCircle(plan: StartPlan, player: XboxPlayer, modifier: Mo
                     face = { PlayerPicture(player, fit.side) },
                     text = { lit -> AccountText(name, player, fit.beside, if (fit.beside) room - fit.side - c.labelGap(fit.side) else room, lit) })
             }.single().measure(Constraints(maxWidth = constraints.maxWidth))
-            fun readings(size: FigureSize, slot: AccountSlot) = subcompose(slot) { if (active) Readings(player, size, fit.beside) }.map { it.measure(Constraints()) }
+            fun readings(size: FigureSize, slot: AccountSlot) = subcompose(slot) { if (active) Readings(player, size, fit.beside, place.value) }.map { it.measure(Constraints()) }
             val sizes = if (stage.stageWidth < TIGHT_STAGE) listOf(FigureSize.TIGHT, FigureSize.LINES) else FigureSize.entries.toList()
             var size = sizes.last()
             var parts = emptyList<androidx.compose.ui.layout.Placeable>()
@@ -177,30 +180,30 @@ private fun AccountText(name: String, player: XboxPlayer, beside: Boolean, width
     }
 }
 
-/** The Gamerscore and the hours, each its own part, only those the service gave. */
+/** The Gamerscore and the hours, each its own part, only those the service gave; both enter at [place]. */
 @Composable
-private fun Readings(player: XboxPlayer, size: FigureSize, beside: Boolean) {
+private fun Readings(player: XboxPlayer, size: FigureSize, beside: Boolean, place: Int) {
     val accent = LocalDelosColors.current.accentText
-    player.gamerscore?.let { Reading(groupedNumber(it), "Gamerscore", size, if (beside) Alignment.CenterHorizontally else Alignment.End) { mark -> ScoreMark(mark) } } // l10n-ignore
-    player.playtime?.let { Reading(xboxTime(it.left), stringResource(R.string.xbox_settings_hours), size, if (beside) Alignment.CenterHorizontally else Alignment.Start) { Symbol(Symbols.TIMER, size.icon.tpx, accent, filled = true) } }
+    player.gamerscore?.let { Reading(groupedNumber(it), "Gamerscore", size, if (beside) Alignment.CenterHorizontally else Alignment.End, Modifier.staggerEntrance(place)) { mark -> ScoreMark(mark) } } // l10n-ignore
+    player.playtime?.let { Reading(xboxTime(it.left), stringResource(R.string.xbox_settings_hours), size, if (beside) Alignment.CenterHorizontally else Alignment.Start, Modifier.staggerEntrance(place)) { Symbol(Symbols.TIMER, size.icon.tpx, accent, filled = true) } }
 }
 
 @Composable
-private fun Reading(text: String, caption: String, size: FigureSize, align: Alignment.Horizontal, mark: @Composable (Float) -> Unit) {
-    if (size == FigureSize.LINES) return Figure(text, size, mark)
+private fun Reading(text: String, caption: String, size: FigureSize, align: Alignment.Horizontal, modifier: Modifier, mark: @Composable (Float) -> Unit) {
+    if (size == FigureSize.LINES) return Figure(text, size, modifier, mark)
     val colors = LocalDelosColors.current
-    Column(horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(8.px)) {
-        Figure(text, size, mark)
+    Column(modifier, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(8.px)) {
+        Figure(text, size, mark = mark)
         BasicText(caption, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.2.em), maxLines = 1, softWrap = false)
     }
 }
 
 /** A reading's figure after its [mark]: large in the title's face, a small line's in the text's. */
 @Composable
-private fun Figure(text: String, size: FigureSize, mark: @Composable (Float) -> Unit) {
+private fun Figure(text: String, size: FigureSize, modifier: Modifier = Modifier, mark: @Composable (Float) -> Unit) {
     val colors = LocalDelosColors.current
     val small = size == FigureSize.LINES
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size.gap.px)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size.gap.px)) {
         mark(size.mark)
         BasicText(text, style = TextStyle(color = colors.text, fontFamily = if (small) Figtree else Unbounded, fontWeight = FontWeight.SemiBold, fontSize = size.text.tpx, lineHeight = 1.2.em,
             letterSpacing = (if (small) 0f else -.02f).em, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)

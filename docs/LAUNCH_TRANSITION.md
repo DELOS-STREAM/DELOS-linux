@@ -48,11 +48,11 @@ PlayStation and Tide is not verified on a device in this document.
 
 `LaunchArrival.writePose()` is the canonical CPU curve source. MediaCodec/DELOS output consume its six values directly; PyroWave passes the coherent tuple through JNI. Blur footprint sizing receives `MAX_BLUR_SOURCE_PIXELS` from Java, so native code does not maintain an independent magic blur cap. GL and Vulkan sampling adapt the same top-left image-space warp to their existing presentation coordinate systems; crop/rotation/SurfaceTexture transforms and the P010 vertical mapping are not replaced by the effect.
 
-Each live image refreshes its RGB mip source when needed. The final RGB-separation effect uses at most three prefiltered texture lookups, rather than a full-resolution blur kernel per channel. A repeated animation tick uses the last actual decoded image without re-decoding, advancing temporal history, rebuilding its mip pyramid, copying a CPU bitmap, or constructing per-frame Runnable/array objects.
+Each live image refreshes its RGB mip source when needed. The blur reads the mip level of its size, magnified with a cubic B-spline (four samples a level, two levels, three channels while the colours are apart): plain bilinear magnification showed the level's texels as squares of up to 16 pixels (owner, 2026-12-30). A repeated animation tick uses the last actual decoded image without re-decoding, advancing temporal history, rebuilding its mip pyramid, copying a CPU bitmap, or constructing per-frame Runnable/array objects.
 
 ## Timeline, activation and bounded waits
 
-The normal exit clock is 2200 ms; pose values match the approved reference: initial 118% zoom and blur 20 source-pixel units; settle starts at opening 0.68 (`HyperspaceConfig.STREAM_SETTLE_START`): the hole begins at 0.36, but it is closed or small until then, and the spring, the blur and the colour fringes must play where they are seen; spring damping 3.8, frequency 15, squish 0.10, spring zoom 0.025, spatial warp 70 source pixels, and RGB split peak control 9. The endpoint is exactly identity scale with zero skew, warp, blur and split.
+The normal exit clock is 1700 ms: initial 118% zoom and blur 20 source-pixel units; the picture springs from the moment the hole begins to open, at 0.36, to the end (`HyperspaceConfig.STREAM_SETTLE_START` = `OPENS_AT`; owner, 2026-12-30). The hole grows with the power 1.2 and the spring fades slowly, so its swings, the blur and the colour fringes are seen at every size of the hole; decay 4, spring damping 2.2, frequency 17, squish 0.10, spring zoom 0.025, spatial warp 70 source pixels, and RGB split peak control 9. The endpoint is exactly identity scale with zero skew, warp, blur and split.
 
 | Event | Exit phase / budget |
 | --- | --- |
@@ -66,7 +66,7 @@ The normal exit clock is 2200 ms; pose values match the approved reference: init
 | Direct identity presentation policy | At most 400 ms before exceptional restoration proceeds. |
 | Fresh direct-frame wait | At most 350 ms after the codec returns to its real surface. |
 
-The exit is one linear run of 2200 ms. It had a checkpoint at 0.60 until 2026-12-29: an XBOX stream that started its video again held it there for 1.5 s, and the tunnel stood. Pictures that stop during the exit do not hold it; it lands on the last one. Neither connection nor decoder initialization waits for an animation timer.
+The exit is one linear run of 1700 ms. It had a checkpoint at 0.60 until 2026-12-29: an XBOX stream that started its video again held it there for 1.5 s, and the tunnel stood. Pictures that stop during the exit do not hold it; it lands on the last one. Neither connection nor decoder initialization waits for an animation timer.
 
 The log has one line for each start, in ms after the connection: `Start: connected after 4210 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272, effect shown`. Its end says whether the effect took part: `shown`, `left out: <why>` or `ended with: <why>`. It is in logcat and in the app's own log.
 

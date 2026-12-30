@@ -531,12 +531,12 @@ Launch-parameter inspection is strictly read-only:
 | Visible dwell of a connection line | **1200 ms** | `HyperspaceConfig.LINE_MS` |
 | When a stream runs, and the bounds | see 6.4 | `LaunchFlow` |
 | The progress line is full | At **24%** of the exit | `HyperspaceConfig.LINE_FULL_AT` |
-| Exit duration | **2200 ms** | `HyperspaceConfig.OPENING_MS` |
+| Exit duration | **1700 ms** | `HyperspaceConfig.OPENING_MS` |
 | Fade of the information block | The first **34%** of the exit | `HyperspaceConfig.INFO_FADE_END` |
 | Soft central aperture, and the game's sound with it | from **36%** to the end of the exit, its edge 0.16 of the height to each side | `HyperspaceConfig.OPENS_AT`, `OPENS_POWER`, `OPENING_EDGE` |
 | Reduced-motion fade | **500 ms** | `HyperspaceConfig.REDUCED_OPENING_MS` |
 | Zoom of the arriving stream image | **118%**, settling to exactly **100%** | `HyperspaceConfig.STREAM_INITIAL_ZOOM` |
-| The arriving image holds its zoom and blur, then springs and settles | until **68%** of the exit, then to its end | `HyperspaceConfig.STREAM_SETTLE_START` |
+| The arriving image springs and settles as the aperture opens | from **36%** to the end of the exit | `HyperspaceConfig.STREAM_SETTLE_START` |
 | The effect is ready | Before the exit, with a **500 ms** bound once the stream runs | `LaunchArrival.READY_WAIT_MS` |
 | The effect draws every frame | From **30%** of the exit | `LaunchArrival.DRAWN_FROM` |
 | Completion | **1 s** bound | `LaunchArrival.COMPLETE_WAIT_MS` |

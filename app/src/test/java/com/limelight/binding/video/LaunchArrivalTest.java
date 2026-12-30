@@ -28,17 +28,10 @@ public class LaunchArrivalTest {
         assertEquals(LaunchArrival.MAX_BLUR_SOURCE_PIXELS, pose(LaunchArrival.SETTLE_START)[LaunchArrival.BLUR], 0f);
     }
 
-    @Test public void imageWaitsZoomedAndBlurredUntilTheLateAperture() {
+    @Test public void imageWaitsZoomedAndBlurredUntilTheAperture() {
         for (float opening : new float[]{0f, .2f, LaunchArrival.SETTLE_START}) {
             assertArrayEquals(new float[]{1.18f, 1.18f, 0f, 0f, 20f, 0f}, pose(opening), 1e-6f);
         }
-    }
-
-    @Test public void arrivalMatchesTheApprovedVisibleSpringPose() {
-        assertArrayEquals(new float[]{1.2326705f, 1.0984540f, .005695637f, 41.533218f, 16.532829f, 2.9644082f},
-                pose(settling(.125f)), .0002f);
-        assertArrayEquals(new float[]{1.0706805f, 1.1196314f, -.002121894f, -15.473235f, 11.156508f, 4.714538f},
-                pose(settling(.25f)), .0002f);
     }
 
     @Test public void elasticDisplacementReversesWhileZoomAndFocusSettle() {

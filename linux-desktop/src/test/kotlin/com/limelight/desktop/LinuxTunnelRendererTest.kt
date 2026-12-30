@@ -146,15 +146,15 @@ class LinuxTunnelRendererTest {
         return count.toDouble() / (WIDTH / 2 * (HEIGHT / 2))
     }
 
-    /** The wobble, the blur and the colour fringes are there after .68 too, where the tunnel has opened far enough for them to be seen. */
+    /** The wobble, the blur and the colour fringes play from the hole's beginning until it is whole. */
     @Test fun theStreamArrivesWithItsWobbleAndColourFringes() {
         val side = PlatformSide.PC
         val picture = TunnelPicture(LaunchTunnel.GATES, side.tunnelColours(side.passageColors(Appearance(), null)), CEILING)
-        // Fine grey lines and squares: every shift, blur and fringe shows on them
+        // Grey bars and lines, wide enough to outlast the blur: every shift, blur and fringe shows on them
         val grey = Surface.makeRasterN32Premul(WIDTH, HEIGHT).use { target ->
             target.canvas.clear(Color.WHITE)
             org.jetbrains.skia.Paint().use { ink ->
-                for (x in 0 until WIDTH step 16) target.canvas.drawRect(Rect.makeXYWH(x.toFloat(), 0f, 5f, HEIGHT.toFloat()), ink)
+                for (x in 0 until WIDTH step 96) target.canvas.drawRect(Rect.makeXYWH(x.toFloat(), 0f, 48f, HEIGHT.toFloat()), ink)
                 for (y in 0 until HEIGHT step 40) target.canvas.drawRect(Rect.makeXYWH(0f, y.toFloat(), WIDTH.toFloat(), 3f), ink)
             }
             target.makeImageSnapshot()
@@ -162,16 +162,51 @@ class LinuxTunnelRendererTest {
         val photo = File("../docs/readme/dashboard.webp").takeIf { it.isFile }?.let { Image.makeFromEncoded(it.readBytes()) }
         val plain = arrive(grey, 1f, null)
         assertEquals(0.0, plain.fringes(), 0.0)
-        for (opening in listOf(.68f, .76f, .84f, .92f)) {
+        for (opening in listOf(.4f, .5f, .6f, .7f, .8f, .9f)) {
             val posed = arrive(grey, opening, null)
             val name = "arrival-${(opening * 100).toInt()}"
             assertTrue("$name moves the picture: ${posed.differs(plain)}", posed.differs(plain) > .05)
-            // They grow from .68 on and are nearly gone at .92
-            if (opening > .7f && opening < .9f) assertTrue("$name has colour fringes: ${posed.fringes()}", posed.fringes() > .05)
+            // They grow with the hole and are nearly gone at its end
+            if (opening > .45f && opening < .85f) assertTrue("$name has colour fringes: ${posed.fringes()}", posed.fringes() > .05)
             keep("$name-lines", arrive(grey, opening, picture))
             photo?.let { keep(name, arrive(it, opening, picture)) }
         }
         renderer.release(picture)
+    }
+
+    /** Skia shrinks a picture for a wide blur in OpenGL: magnified again it must not show squares, so it is as smooth as the one made in full. */
+    @Test fun theArrivalsWidestBlurHasNoSquaresInOpenGl() {
+        val sigma = LaunchArrivalPass.blurSigma(com.limelight.binding.video.LaunchArrival.MAX_BLUR_SOURCE_PIXELS)
+        fun blurred(target: Surface): Bitmap {
+            target.canvas.clear(Color.BLACK)
+            org.jetbrains.skia.Paint().use { paint ->
+                org.jetbrains.skia.ImageFilter.makeBlur(sigma, sigma, org.jetbrains.skia.FilterTileMode.CLAMP, null, null).use { blur ->
+                    paint.imageFilter = blur
+                    target.canvas.saveLayer(null, paint)
+                }
+            }
+            org.jetbrains.skia.Paint().use { ink ->
+                ink.color = Color.WHITE
+                target.canvas.drawRect(Rect.makeXYWH(200f, 100f, 377f, 251f), ink)
+                for (i in 0 until 12) target.canvas.drawRect(Rect.makeXYWH(700f + i * 41, 120f + i * 37, 9f, 9f), ink)
+            }
+            target.canvas.restore()
+            target.flushAndSubmit(true)
+            return Bitmap().apply {
+                allocPixels(ImageInfo(WIDTH, HEIGHT, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+                assertTrue(target.readPixels(this, 0, 0))
+            }
+        }
+        val gl = blurred(surface)
+        keep("arrival-blur-gl", gl)
+        // A square's edge is a kink: the slope changes at once. A Gaussian's changes by at most 255 / (sigma² · 4) a pixel, and rounding adds 2
+        var kink = 0
+        for (y in 1 until HEIGHT - 1) for (x in 1 until WIDTH - 1) {
+            fun at(dx: Int, dy: Int) = Color.getR(gl.getColor(x + dx, y + dy))
+            kink = maxOf(kink, kotlin.math.abs(at(-1, 0) - 2 * at(0, 0) + at(1, 0)), kotlin.math.abs(at(0, -1) - 2 * at(0, 0) + at(0, 1)))
+        }
+        gl.close()
+        assertTrue("kink $kink", kink <= 255 / (4 * sigma * sigma) + 2.5f)
     }
 
     @Test fun aWindowWithoutGlIsToldSo() {

@@ -17,6 +17,9 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Surface
+import kotlin.math.floor
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -28,9 +31,9 @@ import kotlin.math.sqrt
  * is opaque so far (LaunchArrival.rests). It is ready once a frame went through it and complete once a frame
  * was drawn plainly at the end (Android's `DelosOutput.arrivalFramePresented`).
  *
- * The one difference: Android and Apple blur by sampling the picture's mip level log2(1 + blur) (a box of 1 + blur source
- * pixels); SkSL cannot choose a mip level, so the picture is blurred with a Gaussian of the same variance as that box
- * ([blurSigma]) before the pose samples it.
+ * The one difference: Android blurs by sampling a small mip level of the picture, magnified with a cubic B-spline; SkSL cannot choose a
+ * mip level, so the picture is blurred with a Gaussian of the same variance ([blurSigma]) before the pose samples it. It has no texels to
+ * show as squares.
  */
 class LaunchArrivalPass(private val log: (String) -> Unit) {
     private val mutableProgress = MutableStateFlow(-1f)
@@ -182,9 +185,16 @@ class LaunchArrivalPass(private val log: (String) -> Unit) {
         }
 
         /**
-         * The Gaussian of the arrival's [blur] (source pixels): Android samples mip level log2(1 + blur), a box of 1 + blur pixels,
-         * of which one pixel is the picture's own; the Gaussian has the variance the box adds, ((1 + blur)² − 1) / 12.
+         * The Gaussian of the arrival's [blur] (source pixels), as wide as Android's (arrival.frag, filtered): it mixes the two mip levels
+         * around log2(1 + blur) - 0.5, so their variances mix as well.
          */
-        fun blurSigma(blur: Float): Float = if (blur <= 0f) 0f else sqrt(((1f + blur) * (1f + blur) - 1f) / 12f)
+        fun blurSigma(blur: Float): Float {
+            val lod = maxOf(0f, log2(1f + maxOf(0f, blur)) - .5f)
+            val level = floor(lod)
+            return sqrt(levelVariance(level) * (1f - (lod - level)) + levelVariance(level + 1f) * (lod - level))
+        }
+
+        /** What mip [level] adds: its box of n = 2^level pixels, (n² - 1) / 12, and the B-spline that magnifies it, n² / 3; the picture itself nothing. */
+        private fun levelVariance(level: Float): Float = if (level < 1f) 0f else 4f.pow(level).let { (it - 1f) / 12f + it / 3f }
     }
 }

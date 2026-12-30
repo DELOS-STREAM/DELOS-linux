@@ -99,9 +99,10 @@ class LaunchTunnelTest {
         fun travel(frame: TunnelFrame) = frame.travel + HyperspaceTravel.exit(frame.progress, frame.opening)
         val pace = HyperspaceTravel.speed(1f) / 60f
         var last = travel(before)
-        for (i in 1..132) {
+        val frames = HyperspaceConfig.OPENING_MS * 60 / 1000
+        for (i in 1..frames) {
             time += 1f / 60
-            val now = travel(run.step(time, 1f, i / 132f))
+            val now = travel(run.step(time, 1f, i / frames.toFloat()))
             val step = now - last
             assertTrue("$i: $step", step >= pace * .99f && step < pace * 4f)
             if (i == 1) assertEquals("the exit begins at the tunnel's own speed", pace, step, pace * .1f)

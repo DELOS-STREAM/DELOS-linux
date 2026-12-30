@@ -19,6 +19,9 @@ import org.junit.Test
 import java.awt.EventQueue
 
 class FfmpegVideoRendererTest {
+    /** The window's GL is asked for in the native library, whichever test runs first. */
+    @org.junit.Before fun natives() { com.limelight.desktop.nativeapi.NativeMoonlightCore.load() }
+
     @Test fun allocatesYuv420SlotsAndTracksAspectRatioResolutionChanges() {
         val renderer = FfmpegVideoRenderer()
         try {
@@ -211,7 +214,7 @@ class FfmpegVideoRendererTest {
         }
     }
 
-    @Test fun aLaunchArrivalTheLoaderGivesUpOnStopsAndTheBlurMatchesTheMipLevelsBox() {
+    @Test fun aLaunchArrivalTheLoaderGivesUpOnStopsAndTheBlurIsAsWideAsAndroids() {
         val renderer = FfmpegVideoRenderer("arrival-error-test")
         renderer.arrival.setProgress(.6f)
         assertTrue(renderer.arrival.active)
@@ -219,8 +222,9 @@ class FfmpegVideoRendererTest {
         assertFalse(renderer.arrival.active)
         assertFalse(renderer.arrival.ready)
         assertEquals(0f, com.limelight.desktop.nativeapi.LaunchArrivalPass.blurSigma(0f), 0f)
-        // Android's full blur, mip level log2(21): a box of 21 source pixels adds the variance of a Gaussian of about 6 pixels
-        assertEquals(6.06f, com.limelight.desktop.nativeapi.LaunchArrivalPass.blurSigma(20f), .01f)
+        // Measured on arrival.frag's own sampling of a single bright pixel, at many places of its grid
+        for ((blur, sigma) in listOf(20f to 9.91f, 12f to 6.53f, 5f to 2.89f, 2f to 1.42f, 1f to .89f, .3f to 0f))
+            assertEquals("$blur", sigma, com.limelight.desktop.nativeapi.LaunchArrivalPass.blurSigma(blur), .02f)
     }
 
     @Test fun keepsBitmapMemoryAliveUntilComposeDetachesAndSkiaQueueDrains() {

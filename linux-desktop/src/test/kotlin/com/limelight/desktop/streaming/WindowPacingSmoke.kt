@@ -85,7 +85,7 @@ fun main(args: Array<String>) {
             if (arrival) LaunchedEffect(Unit) {
                 while (!renderer.hasDrawnFrame) delay(16)
                 delay(1000)
-                // StreamLoader: linear from 0 to 1 over the 2.2 s opening, then 1
+                // StreamLoader: linear from 0 to 1 over the opening, then 1
                 val start = System.nanoTime()
                 val span = com.limelight.shell.ui.HyperspaceConfig.OPENING_MS * 1_000_000L
                 var readyAt = -1f

@@ -73,7 +73,8 @@ class LaunchOpeningTest {
         assertEquals(HyperspaceConfig.OPENING_MS / 16 + 1, door.steps.size)
         door.steps.zipWithNext { a, b -> assertEquals(16L, b.first - a.first); assertTrue(b.second > a.second) }
         assertNull(door.failed)
-        assertEquals("Start: connected after 4000 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272, effect shown", line)
+        val done = 64 + (HyperspaceConfig.OPENING_MS + 15) / 16 * 16
+        assertEquals("Start: connected after 4000 ms, first picture +0, running +40, effect ready +64, opened +64, done +$done, full sound +$done, effect shown", line)
     }
 
     @Test fun picturesThatStopInsideDoNotStopIt() {

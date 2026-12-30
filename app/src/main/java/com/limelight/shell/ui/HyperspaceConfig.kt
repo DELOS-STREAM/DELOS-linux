@@ -7,7 +7,7 @@ import kotlin.math.pow
 /** Approved balanced-tunnel tuning; independent of Android and Compose for timeline tests. */
 internal object HyperspaceConfig {
     const val RENDER_SCALE = .6f
-    const val OPENING_MS = 2200
+    const val OPENING_MS = 1700
     const val REDUCED_OPENING_MS = 500
     const val LINE_MS = 1200L
     const val INFO_FADE_END = .34f
@@ -20,16 +20,16 @@ internal object HyperspaceConfig {
 
     /** Of the exit, where the picture begins to open out of the black far end; how it grows, and half its soft edge in heights of the screen. The game's sound begins there too. */
     const val OPENS_AT = .36f
-    const val OPENS_POWER = 1.8f
+    const val OPENS_POWER = 1.2f
     const val OPENING_EDGE = .16f
 
     // Real-stream arrival only; the accepted main tunnel travel is unchanged.
-    /** Later than [OPENS_AT]: until here the hole is closed or a dot, and the spring must play where it is seen. */
-    const val STREAM_SETTLE_START = .68f
+    /** The picture springs from the moment the hole opens until it is whole (owner, 2026-12-30); decay and damping keep it swinging while the hole grows. */
+    const val STREAM_SETTLE_START = OPENS_AT
     const val STREAM_INITIAL_ZOOM = 1.18f
-    const val STREAM_DECAY = 6f
-    const val STREAM_SPRING_DAMPING = 3.8f
-    const val STREAM_SPRING_FREQUENCY = 15f
+    const val STREAM_DECAY = 4f
+    const val STREAM_SPRING_DAMPING = 2.2f
+    const val STREAM_SPRING_FREQUENCY = 17f
     const val STREAM_SQUISH = .10f
     const val STREAM_SPRING_ZOOM = .025f
     const val STREAM_WARP = 70f

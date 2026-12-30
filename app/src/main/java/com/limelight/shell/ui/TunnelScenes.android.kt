@@ -132,7 +132,7 @@ float segment(vec2 p, vec2 a, vec2 b) {
     /** The way into the stream, one for every scene and its particles; its numbers have their twins in [HyperspaceTimeline]. */
     private const val ARRIVAL = """
 #define BASE (${HyperspaceConfig.VELOCITY}+uProgress*uProgress*${HyperspaceConfig.ACCELERATION})
-/* The arrival, the same for all six and for their particles. o: uOpening, linear over OPENING_MS (2.2 s). The speed only ever grows: the flight's
+/* The arrival, the same for all six and for their particles. o: uOpening, linear over OPENING_MS. The speed only ever grows: the flight's
    own, plus a square; the zoom's rate grows as well. Nothing starts anew and nothing stands. */
 float zoomOf(float o){return exp(${HyperspaceConfig.EXIT_ZOOM}*o*o);}
 float speedOf(float o){return BASE+${HyperspaceConfig.EXIT_SURGE}*o*o;}
