@@ -22,6 +22,7 @@ import com.limelight.shell.LoaderKey
 import com.limelight.shell.LoaderKeys
 import com.limelight.shell.settings.StreamMenuKeyboard
 import com.limelight.shell.settings.StreamMenuSettings
+import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.SystemClock
@@ -88,6 +89,12 @@ internal class StreamInput(
 
     private val swipe = StreamTouchSwipe()
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
+    /** Whether the gesture under way may be the menu's: decided by its first finger, so a pad that comes or goes meanwhile leaves nothing half done. */
+    private var swipeMayOpen = false
+
+    /** Without a gamepad the swipe opens the menu also when it is turned off: Linux has no Back gesture, and a player with only touch had no way there. */
+    private fun swipeOpensMenu(): Boolean =
+        swipeEnabled || InputDevice.getDeviceIds().none { InputDevice.getDevice(it)?.supportsSource(InputDevice.SOURCE_GAMEPAD) == true }
     /** "Right Alt as Meta" (StreamKeyHandler). */
     private val rightAlt = com.limelight.desktop.input.RightAltAsMeta { stream.prefConfig.rightAltAsMeta }
     /** The window's keys as the PC gets them; while Steam's on-screen keyboard is open its characters go as text (LinuxKeyTranslator). */
@@ -374,7 +381,8 @@ internal class StreamInput(
      * (Android cancels the touch's targets) and the menu opens.
      */
     fun touch(kind: StreamTouchSwipe.Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float): Boolean {
-        if (blocked || !swipeEnabled || stream.loaderShowing || height <= 0) return false
+        if (kind == StreamTouchSwipe.Kind.PRESS && fingersDown <= 1) swipeMayOpen = swipeOpensMenu()
+        if (blocked || !swipeMayOpen || stream.loaderShowing || height <= 0) return false
         val decision = swipe.onTouch(kind, fingersDown, x, y, height, density)
         if (decision == StreamMenuSwipeGesture.Decision.Capture) {
             touchScreen.cancel()

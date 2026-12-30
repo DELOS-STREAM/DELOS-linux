@@ -159,7 +159,8 @@ Limits on DELOS for Linux:
 ## Touch screen
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
-12 % of the height, more up than sideways, opens the stream menu (Android's `StreamMenuSwipe`, unless turned off in the settings).
+12 % of the height, more up than sideways, opens the stream menu (Android's `StreamMenuSwipe`). Turned off in the settings, it still
+works while no gamepad is connected: Linux has no Back gesture, so a player with only a touch screen would have no way to the menu.
 
 ## Remote Input
 

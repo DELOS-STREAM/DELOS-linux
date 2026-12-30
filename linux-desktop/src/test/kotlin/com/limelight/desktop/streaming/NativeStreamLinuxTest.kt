@@ -205,6 +205,35 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** The setting turns the swipe off for a player with a gamepad; one with only touch has no other way to the menu on Linux. */
+    @Test fun theSwipeTurnedOffStillOpensTheMenuWithoutAGamepad() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-swipe").toFile()
+        val pad = com.limelight.shell.platform.InputDevice(4711, "Pad", com.limelight.shell.platform.InputDevice.SOURCE_GAMEPAD)
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val settings = com.limelight.shell.data.ProfileStore.currentSettings(app)
+            for ((on, connected, opens) in listOf(Triple(true, true, true), Triple(true, false, true), Triple(false, true, false), Triple(false, false, true))) {
+                settings.edit().putBoolean(com.limelight.shell.settings.StreamMenuSettings.KEY_SWIPE, on).commit()
+                // As in the app, each start reads the settings anew
+                val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) {}
+                if (connected) com.limelight.shell.platform.InputDevice.add(pad) else com.limelight.shell.platform.InputDevice.remove(pad.id)
+                EventQueue.invokeAndWait {
+                    val input = StreamInput(stream) {}
+                    fun touch(kind: StreamTouchSwipe.Kind, y: Float, fingers: Int = 1) = input.touch(kind, fingers, 400f, y, 800, 1f)
+                    touch(StreamTouchSwipe.Kind.PRESS, 700f)
+                    // A gamepad that comes or goes in the middle of it changes nothing
+                    if (connected) com.limelight.shell.platform.InputDevice.remove(pad.id) else com.limelight.shell.platform.InputDevice.add(pad)
+                    assertEquals(opens, touch(StreamTouchSwipe.Kind.MOVE, 500f), "setting $on, gamepad $connected")
+                    assertEquals(opens, touch(StreamTouchSwipe.Kind.RELEASE, 500f, 0), "and its end, setting $on, gamepad $connected")
+                }
+            }
+        } finally {
+            com.limelight.shell.platform.InputDevice.remove(pad.id)
+            root.deleteRecursively()
+        }
+    }
+
     /**
      * The stream menu in the HDR stream window's interface (DELOS-STREAM/DELOS-linux#7): the stream's overlays composed off screen as
      * [HdrOverlayScene] composes them show nothing until the menu opens, then the menu, drawn over most of the picture.
