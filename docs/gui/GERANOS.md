@@ -203,5 +203,5 @@ stays as large in the hand on this device's screen, to the slider's nearest step
 - DELOS for Apple has it on iPhone and iPad: `docs/ARCHITECTURE.md` of DELOS-apple, section "DELOS Geranos, the touch controls".
 - DELOS for Linux: the same touch rules, layouts, settings and takeover (shared files); the view is a Compose layer around the stream's picture
   (`shell-desktop`, `GeranosControls.kt` and `OscStyle.kt`): every finger is its, the mouse goes past it to the picture. It needs a touch screen
-  and, as here, stays away while a gamepad is connected until the stream menu's Touch tile calls it, which on a Steam Deck is always: its own controls
-  are a gamepad. A computer has no vibration motor, so the rows about it are left out. `GeranosLayerTest`, `GeranosMigrationDesktopTest`.
+  and follows the rule above by itself (`TouchControlsOnStream`): on a Steam Deck, whose own controls are a gamepad, only the stream menu's Touch tile
+  or the rule turned off brings it. A computer has no vibration motor, so the rows about it are left out. `GeranosLayerTest`, `TouchControlsOnStreamTest`, `GeranosMigrationDesktopTest`.

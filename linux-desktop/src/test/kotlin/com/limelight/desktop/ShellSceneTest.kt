@@ -52,6 +52,7 @@ import com.limelight.shell.settings.ThemeChoice
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.side.ShellSide
 import com.limelight.shell.ui.Feedback
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.swing.Swing
@@ -89,20 +90,23 @@ abstract class ShellSceneTest {
     private val console = PsRegisteredConsole(PsTarget.PS5_1, ByteArray(16), ByteArray(16), byteArrayOf(2, 0, 0, 0, 0, 1), "PS5", null)
 
     /** The window: its scene on the UI thread, 48 ms of the animations' time to a frame. */
-    protected class Window(private val size: IntSize, density: Float = 1f, content: @Composable () -> Unit) {
+    protected class Window(private val size: IntSize, density: Float = 1f, dispatcher: CoroutineDispatcher = Dispatchers.Swing, content: @Composable () -> Unit) {
         private val surface = Surface.makeRasterN32Premul(size.width, size.height)
-        private val scene = onUi { InterfaceScene(size, Density(density), Dispatchers.Swing, content) }
+        private val scene = onUi { InterfaceScene(size, Density(density), dispatcher, content) }
         private var time = 1_000_000_000L
 
         /** [frames] frames; each also gives what waits off the UI thread and the shell's own delays a moment of real time. */
         fun run(frames: Int) = repeat(frames) {
-            onUi {
-                Snapshot.sendApplyNotifications()
-                time += 48_000_000
-                surface.canvas.clear(0)
-                scene.render(surface.canvas, time)
-            }
+            draw(48_000_000)
             Thread.sleep(12)
+        }
+
+        /** One frame, [nanos] of the animations' time after the last one. */
+        fun draw(nanos: Long) = onUi {
+            Snapshot.sendApplyNotifications()
+            time += nanos
+            surface.canvas.clear(0)
+            scene.render(surface.canvas, time)
         }
 
         /** One pointer's step, of a finger or the mouse. */
@@ -110,6 +114,13 @@ abstract class ShellSceneTest {
         fun pointer(event: PointerEventType, at: Offset, pressed: Boolean, type: PointerType) = onUi {
             if (type == PointerType.Mouse) scene.sendPointerEvent(event, at)
             else scene.sendPointerEvent(event, listOf(ComposeScenePointer(PointerId(1), at, pressed, type)), System.nanoTime() / 1_000_000)
+        }
+
+        /** What the window gives the element with the focus; false: none took it. */
+        @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+        fun key(key: androidx.compose.ui.input.key.Key, down: Boolean): Boolean = onUi {
+            val inner = InterfaceScene::class.java.getDeclaredField("scene").apply { isAccessible = true }.get(scene) as androidx.compose.ui.scene.ComposeScene
+            inner.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(key, if (down) androidx.compose.ui.input.key.KeyEventType.KeyDown else androidx.compose.ui.input.key.KeyEventType.KeyUp))
         }
 
         fun picture(): Image = onUi { surface.makeImageSnapshot() }
@@ -134,8 +145,15 @@ abstract class ShellSceneTest {
         home.deleteRecursively()
     }
 
+    /** The shell's buttons. */
+    protected val keys = GlobalKeys()
+
+    /** What the shell knows before its first frame: no PC, unless a test adds some. */
+    protected open fun world(repo: PcRepository, profiles: ProfileStore, startup: StartupStore) {}
+    internal open fun metadata(profiles: ProfileStore) = GameMetadataStore(app, profiles::settings)
+
     /** The shell on [screen] of [side], with one PlayStation, with its stores but without a window's devices or the network's PCs. */
-    protected fun shellAt(screen: Screen, size: IntSize = WIDE, theme: ThemeChoice, side: PlatformSide = PlatformSide.PLAYSTATION): Window {
+    protected fun shellAt(screen: Screen, size: IntSize = WIDE, theme: ThemeChoice, side: PlatformSide = PlatformSide.PLAYSTATION, dispatcher: CoroutineDispatcher = Dispatchers.Swing): Window {
         PsDesktopStreams.launch = { _, _, _ -> }
         return onUi {
             owner.registry.currentState = Lifecycle.State.RESUMED
@@ -149,18 +167,18 @@ abstract class ShellSceneTest {
             shell = ShellState(screen)
             val repo = PcRepository(app, profiles::settings)
             val feedback = silent()
-            val keys = GlobalKeys()
             val boxArt = BoxArtCache(app) { null }
             val artwork = ArtworkStore(app)
-            val metadata = GameMetadataStore(app, profiles::settings)
+            val metadata = metadata(profiles)
             val igdb = IgdbImageCache(app)
             val launcher = GameLauncher(app, repo)
             val startup = StartupStore(profiles::settings)
+            world(repo, profiles, startup)
             val setup = PcSetup(app, repo, profiles)
             val links = MutableStateFlow<ShellLink?>(null)
             results.value = null
-            Window(size) {
-                Locals { ShellRoot(look, feedback, keys, repo, boxArt, artwork, metadata, igdb, launcher, profiles, startup, setup, links, results, shell) }
+            Window(size, dispatcher = dispatcher) {
+                Locals { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.arrowFocus()) { ShellRoot(look, feedback, keys, repo, boxArt, artwork, metadata, igdb, launcher, profiles, startup, setup, links, results, shell) } }
             }
         }
     }

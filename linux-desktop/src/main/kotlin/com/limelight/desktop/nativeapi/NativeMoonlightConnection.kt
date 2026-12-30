@@ -2,6 +2,7 @@
 package com.limelight.desktop.nativeapi
 
 import com.limelight.nvstream.input.HostInput
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.nvstream.HostRoute
@@ -203,6 +204,12 @@ class NativeMoonlightConnection(
     fun sendMouseMove(dx: Int, dy: Int) {
         inputUsed?.invoke(HostInput.MOUSE)
         nativeSendMouseMove(dx, dy)
+    }
+
+    /** A finger at its share of the picture; LI_ERR_UNSUPPORTED where the PC takes none. */
+    fun sendTouchEvent(type: Byte, id: Int, x: Float, y: Float, pressure: Float): Int {
+        if (type == MoonBridge.LI_TOUCH_EVENT_DOWN) inputUsed?.invoke(HostInput.TOUCH)
+        return MoonBridge.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
     }
 
     fun sendKeepAlive() = nativeSendKeepAlive()

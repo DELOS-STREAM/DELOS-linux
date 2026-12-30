@@ -105,9 +105,27 @@ val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
     }
     into(layout.buildDirectory.dir("generated/xboxDebug"))
 }
+// The invented PCs and games of Android's screen previews, for the tests that draw a library (FilmWorldTest)
+val syncPreviewFixtures = tasks.register<Sync>("syncPreviewFixtures") {
+    // The filter below is no input by itself
+    inputs.file(buildFile)
+    from("../app/src/debug/java") {
+        include("com/limelight/shell/PreviewFixtures.kt")
+        // Its artwork, which Android's canvas draws, ends the file
+        var artwork = false
+        filter { line ->
+            if (line.startsWith("internal class PreviewArtworkStore(")) artwork = true
+            when {
+                artwork || line.startsWith("import android.graphics.") -> ""
+                else -> line.replace("import android.content.", "import com.limelight.shell.platform.")
+            }
+        }
+    }
+    into(layout.buildDirectory.dir("generated/previewFixtures"))
+}
 if (delosDebug.get()) {
     kotlin.sourceSets.main { kotlin.srcDir("src/debug/kotlin"); kotlin.srcDir(syncXboxDebugSources.map { it.destinationDir }) }
-    kotlin.sourceSets.test { kotlin.srcDir("src/testDebug/kotlin") }
+    kotlin.sourceSets.test { kotlin.srcDir("src/testDebug/kotlin"); kotlin.srcDir(syncPreviewFixtures.map { it.destinationDir }) }
 } else {
     kotlin.sourceSets.main { kotlin.srcDir("src/release/kotlin") }
 }

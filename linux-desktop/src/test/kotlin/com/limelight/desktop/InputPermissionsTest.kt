@@ -5,6 +5,7 @@ import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.nvstream.InputPermissions
 import com.limelight.nvstream.input.HostInput
+import com.limelight.nvstream.jni.MoonBridge
 import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +44,8 @@ class InputPermissionsTest {
         connection.sendMouseMove(1, 0)
         connection.sendMouseButton(1, true)
         connection.sendMouseScroll(120)
-        assertEquals(listOf(HostInput.KEYBOARD, HostInput.KEYBOARD, HostInput.MOUSE, HostInput.MOUSE, HostInput.MOUSE), used)
+        connection.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_DOWN, 1, .5f, .5f, 1f)
+        connection.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_UP, 1, .5f, .5f, 0f)
+        assertEquals(listOf(HostInput.KEYBOARD, HostInput.KEYBOARD, HostInput.MOUSE, HostInput.MOUSE, HostInput.MOUSE, HostInput.TOUCH), used)
     }
 }

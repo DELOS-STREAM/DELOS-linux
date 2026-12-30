@@ -134,7 +134,7 @@ internal class StreamInput(
             when {
                 !touchToHost -> 0
                 console != null -> console.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
-                else -> MoonBridge.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
+                else -> stream.liveConnection?.sendTouchEvent(type, id, x, y, pressure) ?: MoonBridge.LI_ERR_UNSUPPORTED
             }
         },
         newTimer = ::SwingTouchTimer,

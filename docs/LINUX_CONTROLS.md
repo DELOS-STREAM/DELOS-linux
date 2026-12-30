@@ -1,7 +1,8 @@
 # DELOS for Linux: controller shortcuts during a stream
 
 The pad's own state reaches the PC through SDL (`linux-desktop/src/native/sdl_controller.cpp`); the shortcuts below are decided on
-the client, 1:1 with Android's `ControllerHandler` (issue #102). Code: `PadMenuButtons.kt`, `StreamInput.kt`, `StreamTouchSwipe.kt`.
+the client, 1:1 with Android's `ControllerHandler` (issue #102). Code: `PadMenuButtons.kt`, `StreamInput.kt`, `StreamTouchSwipe.kt`; what must
+go out in one packet (Home with another button, Select) in `sdl_controller.cpp`.
 
 Controller battery reports follow the saved preference before forwarding starts;
 the default is on. See [streaming settings parity](LINUX_STREAM_SETTINGS_PARITY.md)
@@ -11,17 +12,20 @@ for the native mapping and physical acceptance limits.
 
 | Input | Tap / short press | Hold |
 | --- | --- | --- |
-| Guide/Home | Guide on the PC from the press, until released; never the stream menu (DELOS-android#320) | |
+| Guide/Home | A short Guide pulse on the PC; never the stream menu (DELOS-android#320) | 300 ms: Task View (Win+Tab) |
+| Guide/Home with another button, a trigger or a stick | Guide at once and before the other, until released (Guide + A) | |
+| Guide/Home recorded as a button for the stream menu, or on a console's stream | Guide from the press until released | |
+| Share (not a PlayStation pad's Mute, not the Steam Deck's "..." button, which is Steam's) | DELOS' own screenshot, with the camera's effect; it does not reach the PC, unless the player recorded it for the stream menu | |
+| Select alone, on a pad announced to the PC with a touchpad | The touchpad's press. With L1 it is Create, and L1 stays DELOS' until released | |
 | Select + Start pressed together, or the player's extra stream menu button | Opens the stream menu, and closes it | |
 | The device's own Back key (`KEYCODE_BACK`, not a pad's Select) on a PC | A short Guide pulse | 300 ms: Task View (Win+Tab) |
-| The same with "Back as Guide and Task View" off | Opens the stream menu | 500 ms: Guide on the PC |
 | The same on a console's stream | The console's own button, from the press until released | |
 | Start, pressed twice quickly (second press within 200 ms of the first release, held 750 ms) | | Opens the stream menu |
 | Start held 750 ms (with "Mouse emulation" on) | | Mouse emulation on or off |
 | Start+Select on a pad without a Guide button | | Guide on the PC while both are held |
 
-Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Select/View and Start pressed alone always reach the
-PC as they are. In mouse emulation the PC sees the pad at rest; A and B are the left and
+Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Start pressed alone always reaches the
+PC as it is, and so does Select/View on a pad without a touchpad. In mouse emulation the PC sees the pad at rest; A and B are the left and
 right mouse buttons, the sticks move the mouse or scroll ("Analog stick for scrolling"), the D-pad scrolls a notch, X held moves a
 fixed amount and Y doubles it.
 
@@ -161,6 +165,12 @@ Limits on DELOS for Linux:
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
 12 % of the height, more up than sideways, opens the stream menu (Android's `StreamMenuSwipe`). Turned off in the settings, it still
 works while no gamepad is connected: Linux has no Back gesture, so a player with only a touch screen would have no way to the menu.
+Beside DELOS Geranos it begins in the controls' free middle instead ([gui/GERANOS.md](gui/GERANOS.md)).
+
+## Input the PC does not allow
+
+A PC that gives this device no permission for a kind of input (controller, touch, mouse, keyboard) ignores it. The first time the player uses
+one in a stream, DELOS says so in a message (`InputPermissions`, the rule shared with Android in `InputPermissionWatch`).
 
 ## Remote Input
 

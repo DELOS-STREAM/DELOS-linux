@@ -88,7 +88,7 @@ class SettingsDeviceTest {
     fun `Rumble feel shows where the controllers rumble, without the rows of a device's own motor`() {
         val directory = File(".")
         val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
-        val ownMotor = setOf("list_device_vibration", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc", "checkbox_vibrate_keyboard")
+        val ownMotor = setOf("list_device_vibration", "seekbar_vibrate_fallback_strength", "checkbox_geranos_rumble", "checkbox_vibrate_keyboard")
         val saved = DesktopControllers.rumble
         try {
             for (rumble in listOf(false, true)) {
