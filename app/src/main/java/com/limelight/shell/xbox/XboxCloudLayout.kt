@@ -187,6 +187,9 @@ internal class XboxCloudLayout(stage: StageMetrics, val hasRecent: Boolean, colu
         }?.takeIf { it < fold }
     }
 
+    /** Where a page of [count] games goes by itself when it stands at [y], further than its end, as after a longer list; null: it stays. */
+    fun back(y: Float, count: Int): Float? = end(count).takeIf { y > it + 1f }
+
     /** The room under the last row that lets a short list scroll that far; [at]: where the page stands now, if further, as when it comes from a longer list. */
     fun tail(count: Int, at: Float = 0f): Float = max(end(count), min(at, fold)) - whole(count)
     private fun whole(count: Int) = max(0f, gridY + rows(count) * pitch - gapY + COVER.reach(coverHeight) - bottom)

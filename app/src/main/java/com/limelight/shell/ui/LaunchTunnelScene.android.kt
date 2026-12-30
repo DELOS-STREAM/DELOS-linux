@@ -80,14 +80,15 @@ internal object CalmTunnel {
         return LaunchHandoff.calm
     }
 
-    /** Three days are over: what is left of the count stands from now on. */
+    /** The days are over and this start tries again. Until it was judged the device stays as it was: a try too short, hot or saving power must not make every start a try. */
     private fun renew(context: Context, pixels: Int, count: Int, now: Long) {
         val prefs = prefs(context)
-        if (count > 0 && count < prefs.getInt(COUNT + pixels, 0)) prefs.edit().putInt(COUNT + pixels, count).putLong(AT + pixels, now).apply()
+        if (count > 0 && count < prefs.getInt(COUNT + pixels, 0)) prefs.edit().putLong(AT + pixels, now).apply()
     }
 
     /** The start under way gives up. Counted from the starts before it: its other window may have given up as well. */
     fun gaveUp(context: Context, pixels: Int, now: Long = System.currentTimeMillis()) {
+        LaunchHandoff.gaveUp += pixels
         val power = context.getSystemService(PowerManager::class.java)
         if (power != null && (power.isPowerSaveMode || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE)) return
         val installed = installed(context)
@@ -99,7 +100,7 @@ internal object CalmTunnel {
     /** The start under way holds the pace, unless it gave up already: it was no slow one, and what comes later in it counts from the beginning. */
     fun held(context: Context, pixels: Int) {
         val before = LaunchHandoff.slowStarts[pixels] ?: 0
-        if (before == 0 || prefs(context).getInt(COUNT + pixels, 0) > before) return
+        if (before == 0 || pixels in LaunchHandoff.gaveUp) return
         prefs(context).edit().remove(COUNT + pixels).remove(AT + pixels).apply()
         LaunchHandoff.slowStarts[pixels] = 0
     }

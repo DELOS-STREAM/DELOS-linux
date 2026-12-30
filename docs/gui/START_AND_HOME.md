@@ -408,7 +408,7 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
      busy moment, a slow display or a busy interface do not. Over 80 ms the particles are not tried first. The tunnel then fades out within
      half a second, never once the opening has begun. The next start tries its tunnel again, as the device may only have been hot or busy;
      when two starts in a row gave up in a window of the same number of pixels, every later one there is calm at once for three days or until
-     the app is updated (`CalmTunnel`). Then one start tries again; if it is slow too, the next three days are calm. A start in power save
+     the app is updated (`CalmTunnel`). Then one start tries again; if it is slow too or could not be judged, the next three days are calm. A start in power save
      mode or at thermal status SEVERE or worse is not counted. A start that held the pace for two looks clears the count, also for what
      comes later in it, one too short to be judged leaves it. The calm scene has the tunnel's timeline and dark colours,
      but gives way evenly from the opening's start, and the game's sound rises from there too (`launchPictureFrom`), also where it only stands in for a tunnel that failed or is late. The log says how each
@@ -490,7 +490,7 @@ Launch-parameter inspection is strictly read-only:
 
    Pictures that never run without a gap (a bad network) open the tunnel on the first fresh one from 1.5 s after the first picture, 4 s for an
    XBOX. A stream without any picture never opens; it ends with its result after 10 s (`NO_FRAME_MS`), also when
-   its surface was lost meanwhile.
+   its surface was lost meanwhile. Lost before the connection stood, the same result comes 10 s after the loss (`NoFrameLimit`).
    Before the exit begins, the arrival's effect has shown a picture too, or is left out after 500 ms. **Nothing waits inside the exit**: once
    begun it runs through in one go, also when the pictures stop, and the progress line fills with it.
 2. The exit is the same in all six tunnels: the flight and the zoom only ever get faster, the bends straighten, the black far end comes

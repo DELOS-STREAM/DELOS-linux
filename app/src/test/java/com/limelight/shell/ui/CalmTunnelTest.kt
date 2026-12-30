@@ -108,6 +108,24 @@ class CalmTunnelTest {
         assertFalse("the count began anew", CalmTunnel.kept(context, pixels, clock))
     }
 
+    /** A weak device's one try in three days counts as done, whatever kept it from being judged. */
+    @Test fun aTryThatWasNotJudgedIsNotRepeatedAtEveryStart() = both { between ->
+        val power = shadowOf(context.getSystemService(PowerManager::class.java))
+        repeat(2) { start(SLOW); between() }
+        clock += 3 * DAY
+        assertFalse(start(SLOW, seconds = 1)); between()
+        assertTrue("too short", start(SLOW)); between()
+        clock += 3 * DAY
+        power.setIsPowerSaveMode(true)
+        assertFalse(start(SLOW)); between()
+        assertTrue("saved power", start(SLOW)); between()
+        power.setIsPowerSaveMode(false)
+        clock += 3 * DAY
+        assertFalse("and it has its next one", start(FINE)); between()
+        assertFalse(start(SLOW)); between()
+        assertFalse(CalmTunnel.kept(context, pixels, clock))
+    }
+
     @Test fun aClockSetBackDoesNotKeepItCalm() {
         repeat(2) { start(SLOW) }
         clock -= 400 * DAY

@@ -46,6 +46,19 @@ class CalmTunnelDesktopTest {
         assertTrue(start(TV, slow = true), "one slow start is enough then")
     }
 
+    /** A slow computer's one try in three days counts as done, whatever kept it from being judged. */
+    @Test fun aTryThatWasNotJudgedIsNotRepeatedAtEveryStart() {
+        repeat(2) { start(TV, slow = true) }
+        now += CalmTunnel.HOLDS_MS
+        LaunchHandoff.drawTunnel(context)
+        assertFalse(CalmTunnel.shown(context, TV, now), "a try, too short to be judged")
+        assertTrue(start(TV, slow = true), "the next start is calm again")
+        now += CalmTunnel.HOLDS_MS
+        assertFalse(start(TV, slow = false), "and it has its next one")
+        assertFalse(start(TV, slow = true))
+        assertFalse(start(TV, slow = true), "the count began anew")
+    }
+
     private companion object {
         const val DECK = 1280 * 800
         const val TV = 3840 * 2160

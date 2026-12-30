@@ -16,6 +16,7 @@ import java.awt.font.FontRenderContext
 import java.io.File
 import kotlin.math.max
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -202,6 +203,9 @@ class XboxCloudLayoutTest {
         val need = layout.end(3)
         assertTrue(need < layout.fold)
         assertEquals("room to stand where the long list stood", layout.fold - need, layout.tail(3, layout.fold) - layout.tail(3), .01f)
+        assertEquals("it goes back by itself, whoever has the focus", need, layout.back(layout.fold, 3)!!, 0f)
+        assertNull("there it stays", layout.back(need, 3))
+        assertNull("a long list stays folded", layout.back(layout.fold, 48))
         assertEquals("and none once it is back", layout.tail(3), layout.tail(3, need), .01f)
     }
 

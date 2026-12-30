@@ -303,6 +303,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                             : StreamResultKt.describeNoVideoFrame(getResources(), stage));
         }
     };
+    private com.limelight.shell.NoFrameLimit noFrameLimit;
     // Debug builds: a measured A/B stream (StreamAb, ab_seconds) ends itself; the game on the PC keeps running
     private final Runnable abRunOver = new Runnable() {
         @Override
@@ -375,6 +376,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         com.limelight.shell.settings.GpuBenchmarkGate.stream(true);
         ActiveKeyboardInput.register(this);
         timerHandler = new Handler(Looper.getMainLooper());
+        noFrameLimit = new com.limelight.shell.NoFrameLimit(timerHandler, firstFrameDeadline);
 
         // We don't want a title bar
         requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -1167,7 +1169,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         @Override
         public void stopConnection() {
+            boolean wasConnecting = connecting;
             DelosStreamActivity.this.stopConnection();
+            noFrameLimit.surfaceLost(wasConnecting);
         }
     }
 
@@ -2095,7 +2099,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
                 connected = true;
                 connecting = false;
-                timerHandler.postDelayed(firstFrameDeadline, com.limelight.shell.StreamResultKt.NO_FRAME_MS);
+                noFrameLimit.connected();
                 // Delos: the stream's first-use hints, once the first picture shows
                 if (streamMenu != null && !isOnExternalDisplay() && !inputOnly) streamMenu.streamStarted();
                 if (StreamAb.getArmed() && StreamAb.getSeconds() > 0) {

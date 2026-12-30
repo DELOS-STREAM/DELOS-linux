@@ -370,6 +370,8 @@ private fun CloudDashboard(state: XboxCloudState, appearance: Appearance) {
         // Its game may stand far down in the new list: only a cover in sight can take the focus, now or once a layer over the page closes
         val at = games.indexOfFirst { it.id == state.focused }
         if (zone == CloudZone.GRID && !searching && !page.zooms && at >= layout.columns) jump(layout.rest(at / layout.columns, scrolled() / k, games.size))
+        // By touch no cover takes the focus and brings the page to its place
+        if (!page.zooms) layout.back(scrolled() / k, games.size)?.let { withFrameNanos { }; rest(it) }
         if (zone != CloudZone.GRID && zone != CloudZone.MESSAGE || shell.layer != null || state.info != null) return@LaunchedEffect
         repeat(60) {
             withFrameNanos { }

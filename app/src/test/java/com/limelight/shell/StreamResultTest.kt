@@ -78,6 +78,7 @@ class StreamFailureTextTest {
         assertFalse(ends(inputOnly = true))
         assertFalse(ends(shown = true))
         assertTrue("the surface was lost behind the loader", ends(connected = false))
+        assertTrue("nor does an input-only one connect again", ends(inputOnly = true, connected = false))
         assertFalse("lost after the picture was seen", ends(connected = false, covered = false))
         assertTrue("no loader, as on an external display", ends(covered = false))
         assertFalse(ends(ended = true))
