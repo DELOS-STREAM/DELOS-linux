@@ -85,6 +85,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             DiagLog.i("Window", "Focus lost (to ${event.oppositeWindow?.javaClass?.simpleName ?: "another app"})") // l10n-ignore
             // A held direction's release goes elsewhere (ShellActivity.android.kt:445)
             HoldPace.release()
+            heldKeys.focusLost()
             if (inGamescope) {
                 // Sony's sign-in window (LinuxPsSignIn) has the focus while it shows: taking it back made the two windows hand it
                 // to each other every few milliseconds (DELOS-linux#37)
@@ -108,7 +109,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * coming back returns into a parked console stream ([LinuxShell.resumeParkedConsole]).
      */
     private fun gamescopeFocusChanged(focused: Boolean) = EventQueue.invokeLater {
-        if (!focused) HoldPace.release()
+        if (!focused) {
+            HoldPace.release()
+            heldKeys.focusLost()
+        }
         shell.streams.active?.handleFocusChange(focused)
         if (focused) { steamPark.stop(); shell.resumeParkedConsole() } else steamPark.restart()
     }
@@ -131,9 +135,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /** A pad's press Steam's desktop layout also sends as a keyboard key: taken once ([PadKeyEcho]). UI thread. */
     private val padKeyEcho = PadKeyEcho()
 
-    /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
-    private val keysDown = HashMap<Int, Long>()
-    private val keyRepeats = HashMap<Int, Int>()
+    /** The keyboard's keys held down, for the repeat count of AWT's auto-repeat. */
+    private val heldKeys = HeldKeys()
     /** A B (Android's BACK fallback) went down and nothing took it: its release goes back. Per device. */
     private val backPending = HashSet<Int>()
 
@@ -236,19 +239,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         val down = event.id == AwtKeyEvent.KEY_PRESSED
         val now = SystemClock.uptimeMillis()
         if (!padKeyEcho.pass(PadKeyEcho.Source.KEYBOARD, keyCode, down, now)) return true
-        val repeat: Int
-        val downTime: Long
-        if (down) {
-            val first = keysDown.putIfAbsent(keyCode, now)
-            downTime = first ?: now
-            repeat = if (first == null) 0 else (keyRepeats[keyCode] ?: 0) + 1
-            keyRepeats[keyCode] = repeat
-        } else {
-            downTime = keysDown.remove(keyCode) ?: now
-            keyRepeats.remove(keyCode)
-            repeat = 0
-        }
-        val platform = KeyEvent(downTime, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, repeat,
+        val press = heldKeys.event(HeldKeys.id(keyCode, event), down, now)
+        val platform = KeyEvent(press.downTime, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, press.repeatCount,
             metaState(event.modifiersEx), KEYBOARD_ID, source = InputDevice.SOURCE_KEYBOARD)
         // The volume dial first, before the stream, its menu and the shell, as Android's windows hand it their keys (VolumeHud)
         if (VolumeHud.dispatch(shell.streams.active ?: shell.context, platform)) return true
