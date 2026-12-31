@@ -409,6 +409,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // The failures of a poll the log has heard of: each kind once
         val failuresLogged = HashSet<String>()
         val schedule = PadSchedule()
+        var connected = 0
         // Debug builds: the controllers' way to the PC once a second (the Steam Deck's proof of the millisecond reads)
         val timing = if (com.limelight.BuildConfig.DEBUG && controllers) InputTimingLog { DiagLog.i("Input", it) } else null // l10n-ignore
         if (timing != null) SdlController.setInputTiming(true)
@@ -416,7 +417,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             while (running) {
                 val now = SystemClock.uptimeMillis()
                 watchdog.padBeat(now)
-                val whole = schedule.whole(controllers && SdlController.forwarding)
+                val whole = schedule.whole(controllers && SdlController.forwarding, idle = connected == 0 && shell.streams.active == null)
                 try {
                     if (!whole) {
                         if (SdlController.pump()) forwardMotion()
@@ -439,7 +440,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                             val events = SdlController.poll()
                             events.forEach(::logPad)
                             events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
-                            if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
+                            if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) {
+                                connected = SdlController.connectedControllers()
+                                cuePads.refresh()
+                            }
                             if (events.any(::isTrackpadPointer)) {
                                 val pointer = events.filter(::isTrackpadPointer)
                                 EventQueue.invokeLater { onTrackpad(pointer) }
@@ -465,7 +469,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                         DiagLog.e("Input", "A controller poll failed; the controllers keep running", failure) // l10n-ignore
                     }
                 }
-                Thread.sleep(schedule.waitMs)
+                if (schedule.waitMs < PadSchedule.IDLE_MS) Thread.sleep(schedule.waitMs) else SdlThread.rest(schedule.waitMs)
             }
         } catch (_: InterruptedException) {
         } finally {

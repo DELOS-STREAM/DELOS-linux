@@ -18,7 +18,8 @@ class SdlThreadTest {
         val owner = Thread {
             SdlThread.claim()
             claimed.countDown()
-            while (!stop.await(2, TimeUnit.MILLISECONDS)) SdlThread.drain()
+            // As without a controller: work handed over does not wait for the rest to end
+            while (stop.count > 0) SdlThread.rest(60_000)
             SdlThread.release()
         }.apply { isDaemon = true; start() }
         assertTrue(claimed.await(2, TimeUnit.SECONDS))
@@ -32,6 +33,7 @@ class SdlThreadTest {
             assertEquals(42, SdlThread.call { 42 })
         } finally {
             stop.countDown()
+            SdlThread.post {}
             owner.join(2_000)
         }
     }

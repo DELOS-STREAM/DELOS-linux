@@ -36,6 +36,11 @@ object SdlThread {
         while (true) (tasks.poll() ?: return).run()
     }
 
+    /** Waits [ms] for the next turn, or until work is handed over, which it runs. Owner thread. */
+    fun rest(ms: Long) {
+        tasks.poll(ms, TimeUnit.MILLISECONDS)?.run()
+    }
+
     /** Runs [work] on SDL's thread and returns its result; at once when the caller is that thread or there is none. */
     fun <T> call(work: () -> T): T {
         val current = owner

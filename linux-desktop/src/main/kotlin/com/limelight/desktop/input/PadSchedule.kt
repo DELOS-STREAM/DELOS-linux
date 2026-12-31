@@ -4,7 +4,8 @@ package com.limelight.desktop.input
 /**
  * When the controllers' loop does what. A stream's pads are read every millisecond, as Moonlight Qt reads them: every fourth turn is the
  * whole one (SDL's records for the shell, the window's work), the three between only send what the pads did to the PC
- * ([SdlController.pump]), without allocating. Without a stream the loop does its whole turn every four milliseconds. Pad thread.
+ * ([SdlController.pump]), without allocating. Without a stream the loop does its whole turn every four milliseconds, and while there is no
+ * controller either only as often as it takes to see one that comes. Pad thread.
  */
 internal class PadSchedule {
     private var pumps = 0
@@ -13,9 +14,9 @@ internal class PadSchedule {
     var waitMs = WHOLE_MS
         private set
 
-    /** Whether the turn that starts now is a whole one; [forwarding]: a stream takes the pads. */
-    fun whole(forwarding: Boolean): Boolean {
-        waitMs = if (forwarding) PUMP_MS else WHOLE_MS
+    /** Whether the turn that starts now is a whole one; [forwarding]: a stream takes the pads; [idle]: there is neither a stream nor a pad. */
+    fun whole(forwarding: Boolean, idle: Boolean): Boolean {
+        waitMs = if (forwarding) PUMP_MS else if (idle) IDLE_MS else WHOLE_MS
         if (forwarding && pumps < PUMPS) {
             pumps++
             return false
@@ -25,6 +26,7 @@ internal class PadSchedule {
     }
 
     companion object {
+        const val IDLE_MS = 50L
         const val WHOLE_MS = 4L
         const val PUMP_MS = 1L
         private const val PUMPS = (WHOLE_MS / PUMP_MS).toInt() - 1

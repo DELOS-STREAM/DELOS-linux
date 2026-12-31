@@ -11,11 +11,11 @@ class PadScheduleTest {
     private val schedule = PadSchedule()
 
     /** The turns' starts in ms with whether each is a whole one, for [ms], while [forwarding] says a stream takes the pads. */
-    private fun turns(ms: Long, forwarding: (Long) -> Boolean): List<Pair<Long, Boolean>> {
+    private fun turns(ms: Long, idle: (Long) -> Boolean = { false }, forwarding: (Long) -> Boolean): List<Pair<Long, Boolean>> {
         val turns = ArrayList<Pair<Long, Boolean>>()
         var now = 0L
         while (now < ms) {
-            turns += now to schedule.whole(forwarding(now))
+            turns += now to schedule.whole(forwarding(now), idle(now))
             now += schedule.waitMs
         }
         return turns
@@ -31,6 +31,11 @@ class PadScheduleTest {
     @Test fun aStreamsEndGoesBackToTheWholeTurnAtOnce() {
         val turns = turns(24) { it in 8 until 10 }
         assertEquals(listOf(0L to true, 4L to true, 8L to false, 9L to false, 10L to true, 14L to true, 18L to true, 22L to true), turns)
+    }
+
+    @Test fun withoutAControllerAndAStreamTheLoopRestsUntilOneIsThere() {
+        assertEquals(listOf(0L, 50L, 100L, 150L, 154L, 158L).map { it to true }, turns(162, idle = { it < 150 }) { false })
+        assertEquals("a stream's pads never wait", (0L until 8L).toList(), turns(8, idle = { true }) { true }.map { it.first })
     }
 
     @Test fun theLogGivesMeanP95AndMaxOfASecondsChanges() {
