@@ -438,26 +438,45 @@ void keepPlayerOne(bool played) {
     if (numbered < attachedCount()) initialControllers |= 1;
 }
 
-// The players whose controller on the PC is a PlayStation one, a bit each: the PC asked them for motion, as a host does for the DualShock 4
-// and the DualSense it made. It does so for a Switch Pro pad too, which has no touchpad: that is what a player announced as a Nintendo one
-// gets ([nintendoPlayers]). Both stand until the player leaves and the PC takes his controller away, whoever plays him meanwhile.
-uint16_t playStationHosts = 0;
+// What the PC has for each player, a bit each (ControllerHandler's knownPlayers, nintendoPads, playStationPads). It makes a player's pad once,
+// with his first packet or arrival, and keeps it until he leaves, whoever plays him meanwhile: [knownPlayers] have one, [nintendoPlayers] one
+// made for a Nintendo pad. [playStationHosts] have a PlayStation one: the PC asked for their motion, as a host does for the DualShock 4 and the
+// DualSense it made; it does so for a Switch Pro pad too, which has no touchpad, so Nintendo players are left out.
+uint16_t knownPlayers = 0;
 uint16_t nintendoPlayers = 0;
+uint16_t playStationHosts = 0;
+
+// The motion the host wants of each player. It asks once, as it makes his pad, so whichever pad takes his number gets it (gyroPlayers, accelPlayers)
+int gyroRates[MAX_GAMEPADS] = {};
+int accelRates[MAX_GAMEPADS] = {};
+
+// The tests' sink stands for a PC, not for a console
+bool sinkIsPc = false;
+bool playsPc() { return padSink == nullptr || sinkIsPc; }
 
 bool playStationHost(short number) { return (playStationHosts & (1 << number)) != 0; }
 
-/** The PC heard of player [number] as a pad of LI_CTYPE_* [type]. */
+/** The PC heard of player [number]'s pad of LI_CTYPE_* [type]; for a player it knows it keeps the pad it has. */
 void playerAnnounced(short number, uint8_t type) {
-    if (type == LI_CTYPE_NINTENDO) nintendoPlayers |= static_cast<uint16_t>(1 << number);
+    const uint16_t bit = static_cast<uint16_t>(1 << number);
+    if ((knownPlayers & bit) != 0) return;
+    knownPlayers |= bit;
+    if (type != LI_CTYPE_NINTENDO) return;
+    // A resumed session's PC may have asked for the motion of the pad it kept before this
+    nintendoPlayers |= bit;
+    playStationHosts &= static_cast<uint16_t>(~bit);
 }
 
 /** The PC wants player [number]'s motion. */
 void motionAsked(short number) { playStationHosts |= static_cast<uint16_t>((1 << number) & ~nintendoPlayers); }
 
-/** Only the players of [activeMask] are still there for the PC. */
-void keepPlayers(uint16_t activeMask) {
-    playStationHosts &= activeMask;
+/** A packet of player [number] tells the PC that only the players of [activeMask] are there. A console's motion requests outlive the absence. */
+void keepPlayers(short number, uint16_t activeMask) {
+    knownPlayers = static_cast<uint16_t>((knownPlayers | (1 << number)) & activeMask);
     nintendoPlayers &= activeMask;
+    playStationHosts &= activeMask;
+    if (!playsPc()) return;
+    for (int i = 0; i < MAX_GAMEPADS; ++i) if ((activeMask & (1 << i)) == 0) gyroRates[i] = accelRates[i] = 0;
 }
 
 /**
@@ -533,7 +552,9 @@ void resetNumbering(bool multi, int attached) {
     multiController = multi;
     currentControllers = 0;
     initialControllers = attachedControllerMask(attached);
-    keepPlayers(0);
+    keepPlayers(0, 0);
+    std::fill_n(gyroRates, MAX_GAMEPADS, 0);
+    std::fill_n(accelRates, MAX_GAMEPADS, 0);
     for (Pad& pad : pads) {
         pad.assigned = pad.reserved = pad.announced = pad.previousValid = false;
         pad.number = 0;
@@ -1409,7 +1430,7 @@ void releaseEmulatedMouse(Pad& pad) {
 int sendControllerState(short number, const ControllerState& own) {
     const ControllerState state = withOnScreenControls(number, own);
     const uint16_t activeMask = activeControllerMask();
-    keepPlayers(activeMask);
+    keepPlayers(number, activeMask);
     ++forwardedControllerEvents;
     lastInputReturnCode = padInput(number, activeMask, state.buttons,
         state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
@@ -1480,13 +1501,18 @@ void announce(Pad& pad) {
     const uint16_t activeMask = activeControllerMask();
     ++controllerArrivalAttempts;
     const uint8_t type = arrival.type;
-    playerAnnounced(pad.number, type);
     pad.lastArrivalResult = lastArrivalReturnCode = padArrival(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
     pad.motionAnnounced = arrival.motion;
     if (pad.lastArrivalResult == 0) {
         ++controllerArrivalAccepted;
         pad.announced = true;
         pad.previousValid = false;
+        playerAnnounced(pad.number, type);
+        // A player the PC kept: it does not ask for his motion again
+        pad.gyroRateHz = gyroRates[pad.number];
+        pad.accelRateHz = accelRates[pad.number];
+        applyMotion(pad, LI_MOTION_TYPE_GYRO);
+        applyMotion(pad, LI_MOTION_TYPE_ACCEL);
     }
     std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=%d detected=%s type=%s activeMask=0x%04x supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
@@ -2018,16 +2044,31 @@ Java_com_limelight_desktop_input_SdlController_nativeInputTimings(JNIEnv* env, j
 SDL_Joystick* virtualPad = nullptr;
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeAttachVirtualPad(JNIEnv*, jobject) {
-#if SDL_VERSION_ATLEAST(2, 0, 14)
+Java_com_limelight_desktop_input_SdlController_nativeAttachVirtualPad(JNIEnv*, jobject, jint vendor, jint product) {
+#if SDL_VERSION_ATLEAST(2, 24, 0)
     std::lock_guard<std::mutex> guard(sdlMutex);
-    const int index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+    SDL_VirtualJoystickDesc made{};
+    made.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+    made.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+    made.naxes = SDL_CONTROLLER_AXIS_MAX;
+    made.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+    made.vendor_id = static_cast<Uint16>(vendor);
+    made.product_id = static_cast<Uint16>(product);
+    const int index = SDL_JoystickAttachVirtualEx(&made);
     if (index < 0) return -1;
     virtualPad = SDL_JoystickOpen(index);
     return virtualPad != nullptr ? static_cast<jint>(SDL_JoystickInstanceID(virtualPad)) : -1;
 #else
     return -1;
 #endif
+}
+
+// The gyroscope's rate the pad [instance] sends at, for the tests; -1: no such pad
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeGyroRate(JNIEnv*, jobject, jint instance) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (const Pad& pad : pads) if (pad.instance == static_cast<SDL_JoystickID>(instance)) return pad.gyroRateHz;
+    return -1;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -2365,10 +2406,11 @@ Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobjec
 
 // A PlayStation stream's pads ([sink]: SdlController.PadSink) instead of moonlight-common-c's, or the PC's again (null).
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetPadSink(JNIEnv* env, jobject, jobject sink) {
+Java_com_limelight_desktop_input_SdlController_nativeSetPadSink(JNIEnv* env, jobject, jobject sink, jboolean pc) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     if (padSink != nullptr) env->DeleteGlobalRef(padSink);
     padSink = nullptr;
+    sinkIsPc = pc == JNI_TRUE;
     if (sink == nullptr) return JNI_TRUE;
     if (env->GetJavaVM(&padSinkVm) != JNI_OK) return JNI_FALSE;
     jclass type = env->GetObjectClass(sink);
@@ -2457,17 +2499,17 @@ Java_com_limelight_desktop_input_SdlController_nativeGlassGravity(JNIEnv* env, j
 }
 
 // The host wants controller [number]'s LI_MOTION_TYPE_* [type] at [rateHz] (0: off), capped at 200 Hz as on Android
-// (handleSetMotionEventState). Every pad with that number keeps the rate, also before it has the sensor on.
+// (handleSetMotionEventState). The player keeps the rate for the next pad that takes his number.
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*, jobject, jint number, jint type, jint rateHz) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     const int rate = std::clamp(rateHz, 0, 200);
-    if (rate > 0 && padSink == nullptr && number >= 0 && number < MAX_GAMEPADS) motionAsked(static_cast<short>(number));
+    if (number < 0 || number >= MAX_GAMEPADS || (type != LI_MOTION_TYPE_GYRO && type != LI_MOTION_TYPE_ACCEL)) return;
+    (type == LI_MOTION_TYPE_GYRO ? gyroRates : accelRates)[number] = rate;
+    if (rate > 0 && padSink == nullptr) motionAsked(static_cast<short>(number));
     for (Pad& pad : pads) {
         if (!pad.assigned || pad.number != number) continue;
-        if (type == LI_MOTION_TYPE_GYRO) pad.gyroRateHz = rate;
-        else if (type == LI_MOTION_TYPE_ACCEL) pad.accelRateHz = rate;
-        else continue;
+        (type == LI_MOTION_TYPE_GYRO ? pad.gyroRateHz : pad.accelRateHz) = rate;
         applyMotion(pad, type);
     }
 }
@@ -2711,10 +2753,11 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     // back; L1 still down after Select: nothing; L1 anew: L1; L1 first, then Select with X: the touchpad beside them. On another controller
     // it stays Select, a press that began there also once the PC asks for motion, and the next one is the touchpad; a PlayStation pad's own
     // Create stays Create. A Nintendo pad whose PC asks for motion keeps Select, and so do the touch controls that take him over; once he has
-    // left, the next player there has the touchpad
+    // left, the next player there has the touchpad, also when a Nintendo pad then takes over the pad the PC made for him
     {
         const uint16_t savedHosts = playStationHosts;
         const uint16_t savedNintendo = nintendoPlayers;
+        const uint16_t savedKnown = knownPlayers;
         playStationHosts = 1;
         Pad plain;
         for (const int buttons : {BACK_FLAG, 0, BACK_FLAG | LB_FLAG, BACK_FLAG, LB_FLAG | BACK_FLAG, int(LB_FLAG), 0, int(LB_FLAG), LB_FLAG | X_FLAG | BACK_FLAG}) {
@@ -2730,19 +2773,27 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
         Pad own;
         own.playStation = true;
         values.push_back(forwardedState(state, own).buttons);
-        keepPlayers(0);
+        keepPlayers(0, 0);
         playerAnnounced(0, LI_CTYPE_NINTENDO);
         motionAsked(0);
         Pad nintendo, next;
         values.push_back(forwardedState(state, nintendo).buttons);
         SelectKey touch;
         values.push_back(selectToHost(touch, BACK_FLAG, playStationHost(0)));
-        keepPlayers(0);
+        keepPlayers(0, 0);
         playerAnnounced(0, LI_CTYPE_UNKNOWN);
+        playerAnnounced(0, LI_CTYPE_NINTENDO);
         motionAsked(0);
         values.push_back(forwardedState(state, next).buttons);
+        // Resumed: the PC asks for the pad it kept before it hears of the Nintendo one
+        keepPlayers(0, 0);
+        motionAsked(0);
+        playerAnnounced(0, LI_CTYPE_NINTENDO);
+        Pad resumed;
+        values.push_back(forwardedState(state, resumed).buttons);
         playStationHosts = savedHosts;
         nintendoPlayers = savedNintendo;
+        knownPlayers = savedKnown;
     }
     // Home on a PC: with A held before nothing; then B: Guide with A first, then with both, until its release; a trigger and a stick
     // chord too; one that DELOS decided, and one while the menu has the pads, does not

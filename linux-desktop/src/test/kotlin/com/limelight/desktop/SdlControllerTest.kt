@@ -70,8 +70,9 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030, 0, 4000, 0, 0x04, 0x21, 1, 10, 0,
             // SelectIsTouchpadTest: Select alone, up, with L1 (Create, L1 kept), L1 up, down again, Select up, L1 up, L1, L1 + X + Select;
             // the PC runs no PlayStation controller: Select, also after it asked for motion, up, Select anew; a DualSense's own Create;
-            // a Nintendo pad whose PC asks for motion, the touch controls that take him over, the next player after he left
-            0x100000, 0, 0x20, 0x20, 0x20, 0, 0, 0x100, 0x104100, 0x20, 0x20, 0, 0x100000, 0x20, 0x20, 0x20, 0x100000,
+            // a Nintendo pad whose PC asks for motion, the touch controls that take him over, the next player after he left,
+            // a Nintendo pad of a resumed session, whose PC asked before
+            0x100000, 0, 0x20, 0x20, 0x20, 0, 0, 0x100, 0x104100, 0x20, 0x20, 0, 0x100000, 0x20, 0x20, 0x20, 0x100000, 0x20,
             // HomeOnAPcTest, for each look the packet before (-1: none) and the state: A, Home, B (a chord), both up, Home up, Home with a
             // trigger and a stick not yet past the middle, the trigger past it (0 in the packet before), up, Home, a stick, up, Home decided, A
             -1, 0x1000, -1, 0x1000, 0x1400, 0x3400, -1, 0x400, -1, 0, -1, 0, 0x400, 0x400, 0, -1, 0, -1, 0, 0x400, 0x400, -1, 0, -1, 0, -1, 0x1000,
@@ -284,12 +285,12 @@ class SdlControllerTest {
     }
 
     /** A stream that takes the pads, and what it sent; SDL's own made-up controller comes and goes in it. */
-    private fun withStream(before: () -> Unit = {}, run: (Packets) -> Unit) {
+    private fun withStream(before: () -> Unit = {}, pc: Boolean = false, run: (Packets) -> Unit) {
         assumeTrue("The SDL controller bridge is not built here", SdlController.initialize())
         val packets = Packets()
         try {
             before()
-            SdlController.setPadSink(packets)
+            SdlController.setPadSink(packets, pc)
             SdlController.setStreamingForwarding(true, "test")
             run(packets)
         } finally {
@@ -300,7 +301,7 @@ class SdlControllerTest {
         }
     }
 
-    private fun attachPad(): Int = SdlController.attachVirtualPad().also {
+    private fun attachPad(vendor: Int = 0, product: Int = 0): Int = SdlController.attachVirtualPad(vendor, product).also {
         assumeTrue("This SDL has no virtual controllers", it >= 0)
         SdlController.poll()
     }
@@ -364,6 +365,29 @@ class SdlControllerTest {
         SdlController.setTouchControls(on = false, onlyWithout = true)
         controls(false)
         assertEquals(0, packets.masks.last())
+    }
+
+    private fun pressA() {
+        for (down in listOf(true, false)) {
+            SdlController.setVirtualButton(ShellKeyMap.SDL_A, down)
+            SdlController.poll()
+        }
+    }
+
+    /** The PC asks for motion once, as it makes a player's pad: a pad that drops and comes back while he is kept has its gyroscope again. */
+    @Test fun aPadThatComesBackKeepsThePlayersMotion() {
+        for (kept in listOf(true, false)) withStream(pc = true) {
+            SdlController.setTouchControls(on = kept, onlyWithout = true)
+            val first = attachPad(0x054c, 0x0ce6)
+            pressA()
+            SdlController.setMotionEventState(0, com.limelight.nvstream.jni.MoonBridge.LI_MOTION_TYPE_GYRO.toInt(), 100)
+            assertEquals(100, SdlController.gyroRate(first))
+            SdlController.detachVirtualPad()
+            SdlController.poll()
+            val again = attachPad(0x054c, 0x0ce6)
+            pressA()
+            assertEquals("the PC ${if (kept) "kept" else "took away"} his pad", if (kept) 100 else 0, SdlController.gyroRate(again))
+        }
     }
 
     @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {

@@ -121,7 +121,8 @@ object SdlController {
     fun inputTimings(): IntArray = if (initialized) runCatching { nativeInputTimings() }.getOrDefault(IntArray(0)) else IntArray(0)
 
     /** A made-up controller for the tests: its SDL instance, -1 where SDL has none. */
-    internal fun attachVirtualPad(): Int = if (initialized) nativeAttachVirtualPad() else -1
+    internal fun attachVirtualPad(vendor: Int = 0, product: Int = 0): Int = if (initialized) nativeAttachVirtualPad(vendor, product) else -1
+    internal fun gyroRate(instance: Int): Int = nativeGyroRate(instance)
     internal fun setVirtualButton(button: Int, down: Boolean) = nativeSetVirtualButton(button, down)
     internal fun detachVirtualPad() = nativeDetachVirtualPad()
 
@@ -269,8 +270,8 @@ object SdlController {
         fun controllerMotion(number: Int, type: Int, x: Float, y: Float, z: Float)
     }
 
-    /** The forwarded pads go to [sink] (a PlayStation stream) from now on, or to the PC again (null). Whether it took. */
-    fun setPadSink(sink: PadSink?): Boolean = initialized && runCatching { nativeSetPadSink(sink) }.getOrDefault(false)
+    /** The forwarded pads go to [sink] (a PlayStation stream; in the tests also a [pc]) from now on, or to the PC again (null). Whether it took. */
+    fun setPadSink(sink: PadSink?, pc: Boolean = false): Boolean = initialized && runCatching { nativeSetPadSink(sink, pc) }.getOrDefault(false)
 
     /**
      * The stream's on-screen controls (ControllerHandler.reportOscState): player 1's buttons, triggers (0–255) and sticks while they
@@ -477,7 +478,8 @@ object SdlController {
     private external fun nativePump(): Boolean
     private external fun nativeSetInputTiming(on: Boolean)
     private external fun nativeInputTimings(): IntArray
-    private external fun nativeAttachVirtualPad(): Int
+    private external fun nativeAttachVirtualPad(vendor: Int, product: Int): Int
+    private external fun nativeGyroRate(instance: Int): Int
     private external fun nativeSetVirtualButton(button: Int, down: Boolean)
     private external fun nativeDetachVirtualPad()
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
@@ -507,7 +509,7 @@ object SdlController {
     private external fun nativeHomeChorded(instance: Int): Boolean
     private external fun nativeTakeInputUsed(): Int
     private external fun nativeSetStreamInput(held: Boolean, controlsHeld: Boolean, guide: Boolean, guideInstance: Int)
-    private external fun nativeSetPadSink(sink: PadSink?): Boolean
+    private external fun nativeSetPadSink(sink: PadSink?, pc: Boolean): Boolean
     private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,
                                            rightY: Int)
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
