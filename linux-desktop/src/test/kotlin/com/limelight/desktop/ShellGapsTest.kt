@@ -48,6 +48,12 @@ class ShellGapsTest {
         assertEquals("delos-_0.sock", SingleInstance.socketPath(mapOf("XDG_RUNTIME_DIR" to "/run/user/1000", "DISPLAY" to ":0")).fileName.toString())
     }
 
+    @Test fun aSecondStartOfTheFlatpakFindsTheFirst() {
+        // /run/user/1000 is each start's own inside the sandbox, app/<id> in it is every start's
+        val env = mapOf("XDG_RUNTIME_DIR" to "/run/user/1000", "FLATPAK_ID" to "io.github.delos_stream.Delos", "WAYLAND_DISPLAY" to "wayland-0")
+        assertEquals("/run/user/1000/app/io.github.delos_stream.Delos/delos-wayland-0.sock", SingleInstance.socketPath(env).toString())
+    }
+
     @Test fun aStaleSocketOfACrashedDelosIsReplaced() {
         val dir = Files.createTempDirectory("delos-sock")
         val socket = dir.resolve("delos.sock")

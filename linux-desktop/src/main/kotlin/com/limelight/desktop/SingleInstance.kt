@@ -44,11 +44,13 @@ internal class SingleInstance private constructor(private val server: ServerSock
          * `$XDG_RUNTIME_DIR/delos-<display>.sock` (the user's private runtime folder), else in DELOS's cache folder: one per display
          * session ([sessionKey]). A DELOS left running in another session (the Steam Deck's desktop, after a switch to Game Mode) has
          * no window there to bring to the front, so a start in this one never hands itself over to it (owner, 2026-12-20: DELOS did
-         * not start on the Steam Deck).
+         * not start on the Steam Deck). In the Flatpak the runtime folder is each start's own, but for the app's folder in it.
          */
-        fun socketPath(env: Map<String, String> = System.getenv()): Path =
-            (env["XDG_RUNTIME_DIR"]?.takeIf { it.isNotBlank() && Path.of(it).isAbsolute }?.let(::File) ?: LinuxDataDirs.cache(env))
-                .toPath().resolve("delos-${sessionKey(env)}.sock")
+        fun socketPath(env: Map<String, String> = System.getenv()): Path {
+            val runtime = env["XDG_RUNTIME_DIR"]?.takeIf { it.isNotBlank() && Path.of(it).isAbsolute }?.let(::File)
+            val shared = env["FLATPAK_ID"]?.let { runtime?.resolve("app/$it") } ?: runtime ?: LinuxDataDirs.cache(env)
+            return shared.toPath().resolve("delos-${sessionKey(env)}.sock")
+        }
 
         /** The display session a DELOS shows in: its Wayland display, else its X display, as a file-name-safe key. */
         fun sessionKey(env: Map<String, String>): String =
