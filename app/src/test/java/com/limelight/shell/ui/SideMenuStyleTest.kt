@@ -51,4 +51,14 @@ class SideMenuStyleTest {
         assertEquals(s.stageHeight - 120f - SideMenuStyle.INSET, frame.bottom, 1e-3f)
         assertEquals(SideMenuStyle.INSET, frame.top, 0f)
     }
+
+    /** A half transparent layer cuts off what lies outside it: the box stood 48 px too narrow until its fade ended, then its edge jumped. */
+    @Test fun theLayerTheBoxFadesInHoldsTheWholeBoxAndItsBlur() {
+        for (s in listOf(stage(1920f, 1080f), stage(932f, 430f, StageInsets(left = 140f, bottom = 21f)), stage(960f, 540f, StageInsets(96f, 54f, 96f, 54f)))) {
+            val frame = SideMenuStyle.frame(s, need = 700f)
+            val layer = SideMenuStyle.layer(frame)
+            assertTrue(layer.left <= frame.left - SideMenuStyle.BLUR && layer.top <= frame.top - SideMenuStyle.BLUR)
+            assertTrue(layer.right >= frame.right + SideMenuStyle.BLUR && layer.bottom >= frame.bottom + SideMenuStyle.BLUR)
+        }
+    }
 }

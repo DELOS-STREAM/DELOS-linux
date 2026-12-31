@@ -685,16 +685,18 @@ fun SideMenuLayer(
     val stage = LocalStage.current
     // A small window's hints start left of the box's right edge: the box ends above the hint bar there, so nothing lies under the hints
     val frame = SideMenuStyle.frame(stage, need, if (stage.compact && !SideMenuStyle.largeWindow(stage)) ScreenInsets.footer(ScreenFooter.HINT_BAR, stage.safe.bottom) else 0f)
-    // The box scales around its left middle: the layer it animates is the frame's size at the stage's top left, the box offset in it
-    val origin = androidx.compose.ui.graphics.TransformOrigin(0f, (frame.top + frame.height / 2) / frame.height)
+    // The box scales around its left middle, in the layer that holds it
+    val layer = SideMenuStyle.layer(frame)
+    val origin = androidx.compose.ui.graphics.TransformOrigin(0f, (frame.top + frame.height / 2) / layer.height)
+    val slide = SIDE_BOX_SLIDE * frame.width / layer.width
     AnimatedVisibility(
         visible,
-        enter = if (drag != null) EnterTransition.None else sideBoxEnter(reduced, tv, origin),
-        exit = if (drag != null) ExitTransition.None else sideBoxExit(reduced, tv, origin),
+        enter = if (drag != null) EnterTransition.None else sideBoxEnter(reduced, tv, origin, slide),
+        exit = if (drag != null) ExitTransition.None else sideBoxExit(reduced, tv, origin, slide),
     ) {
         val first = remember { FocusRequester() }
         InitialFocus(first)
-        SideMenuBox(visible, haze, frame, drag, blur = !reduced && !tv, first, header, content)
+        Box(Modifier.size(layer.width.px, layer.height.px)) { SideMenuBox(visible, haze, frame, drag, blur = !reduced && !tv, first, header, content) }
     }
 }
 

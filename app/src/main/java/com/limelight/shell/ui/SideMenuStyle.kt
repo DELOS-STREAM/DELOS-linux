@@ -23,6 +23,9 @@ internal fun sideMenuWidth(need: Float, stageWidth: Float): Float {
     return wanted.coerceIn(SIDE_MENU_WIDTH, maxOf(SIDE_MENU_WIDTH, stageWidth * SIDE_MENU_MAX_SHARE))
 }
 
+/** How far the box slides as it comes and goes, a share of its own width. */
+internal const val SIDE_BOX_SLIDE = .1f
+
 /** The side menu panel's place on the stage, stage pixels from the stage's top left. */
 data class SideMenuFrame(val left: Float, val top: Float, val width: Float, val height: Float) {
     val right: Float get() = left + width
@@ -45,6 +48,12 @@ object SideMenuStyle {
 
     /** How blurred the box is when it begins to materialise and when it has dissolved, stage pixels (`TopNav.swift · materialBlur`). */
     const val BLUR = 24f
+
+    /**
+     * The layer the box fades in, stage pixels from the stage's top left: a layer that is not fully opaque cuts off what lies outside it, so it
+     * holds the whole box where [frame] puts it and the blur round it.
+     */
+    fun layer(frame: SideMenuFrame): SideMenuFrame = SideMenuFrame(0f, 0f, frame.right + INSET, frame.bottom + INSET)
 
     /** Under this height the header leaves the rows less than two and a half places, so it scrolls with them. */
     const val HEADER_STANDS = 600f

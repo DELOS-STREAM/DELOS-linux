@@ -907,21 +907,22 @@ fun dialogExit(reduced: Boolean): ExitTransition =
 
 /**
  * The side menu's box ([SideMenuStyle]) materialises from the left edge (`TopNav.swift · SideMenu.transition`, box): it grows
- * from [SideMenuStyle.FROM_SCALE] towards the edge around [origin] (the box's left middle) and comes a tenth of its width, on the
+ * from [SideMenuStyle.FROM_SCALE] towards the edge around [origin] (the box's left middle) and comes a tenth of its width ([slide], as a share
+ * of the layer it fades in, [SideMenuStyle.layer]), on the
  * geometry spring, with the fade (its sharpening from a blur is `SideMenuBox`'s); it leaves the same way back over [Motion.EXIT] (`In`).
  * Reduced motion and a TV (the reduced look: no slides) only fade.
  */
-fun sideBoxEnter(reduced: Boolean, tv: Boolean, origin: TransformOrigin): EnterTransition =
+fun sideBoxEnter(reduced: Boolean, tv: Boolean, origin: TransformOrigin, slide: Float): EnterTransition =
     if (reduced || tv) fadeIn(tween(Motion.FADE, easing = Motion.Ease))
     else fadeIn(tween(Motion.FADE, easing = Motion.Ease)) +
         scaleIn(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS), SideMenuStyle.FROM_SCALE, origin) +
-        slideInHorizontally(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS)) { -it / 10 }
+        slideInHorizontally(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS)) { -(it * slide).toInt() }
 
-fun sideBoxExit(reduced: Boolean, tv: Boolean, origin: TransformOrigin): ExitTransition =
+fun sideBoxExit(reduced: Boolean, tv: Boolean, origin: TransformOrigin, slide: Float): ExitTransition =
     if (reduced || tv) fadeOut(tween(Motion.EXIT, easing = Motion.Ease))
     else fadeOut(tween(Motion.EXIT, easing = Motion.Ease)) +
         scaleOut(tween(Motion.EXIT, easing = Motion.In), SideMenuStyle.FROM_SCALE, origin) +
-        slideOutHorizontally(tween(Motion.EXIT, easing = Motion.In)) { -it / 10 }
+        slideOutHorizontally(tween(Motion.EXIT, easing = Motion.In)) { -(it * slide).toInt() }
 
 /**
  * One screen replaced by another (`.screen`): the new one fades in while it settles from a slight zoom, the old one
