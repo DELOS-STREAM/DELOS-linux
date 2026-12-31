@@ -485,17 +485,20 @@ class GeranosControls(
 enum class GeranosFinger { DOWN, MOVE, UP }
 
 /**
- * Every finger on this layer is [controls]' while they show, before anything below sees it: put it around the picture, whose handlers skip
- * a consumed touch. The mouse goes past. [first] sees each step before them (the stream menu's swipe: the number of fingers down and the
- * place) and takes the finger when it returns true.
+ * Every finger that goes down on this layer while [controls] show is theirs, before anything below sees it: put it around the picture, whose
+ * handlers skip a consumed touch. A finger stays with the one that saw its press until it lifts, however the controls come and go meanwhile:
+ * else the picture's would never go up on the PC. The mouse goes past. [first] sees each step before them (the stream menu's swipe: the number
+ * of fingers down and the place) and takes the finger when it returns true.
  */
 fun Modifier.fingers(controls: GeranosControls, first: (GeranosFinger, Int, Offset) -> Boolean = { _, _, _ -> false }): Modifier = pointerInput(controls) {
+    val ours = HashSet<Long>()
     val taken = HashSet<Long>()
     val held = HashSet<Long>()
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (!controls.isShown) { taken.clear(); held.clear(); continue }
+            val shown = controls.isShown
+            if (!shown) { taken.clear(); held.clear() }
             val down = event.changes.count { it.type == PointerType.Touch && it.pressed }
             for (change in event.changes) {
                 if (change.type != PointerType.Touch) continue
@@ -505,8 +508,11 @@ fun Modifier.fingers(controls: GeranosControls, first: (GeranosFinger, Int, Offs
                     !change.pressed && change.previousPressed -> GeranosFinger.UP
                     else -> GeranosFinger.MOVE
                 }
+                if (step == GeranosFinger.DOWN && shown) ours += id
+                if (id !in ours) continue
+                if (step == GeranosFinger.UP) ours -= id
                 val at = change.position
-                if (step != GeranosFinger.MOVE || at != change.previousPosition) {
+                if (shown && (step != GeranosFinger.MOVE || at != change.previousPosition)) {
                     if (first(step, down, at) && taken.add(id) && held.remove(id)) controls.up(id.toInt(), canceled = true)
                     if (id !in taken) when (step) {
                         GeranosFinger.DOWN -> { held += id; controls.down(id.toInt(), at.x, at.y) }

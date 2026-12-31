@@ -248,25 +248,28 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                     val current = if (stream.isInputOnly) IntSize(stream.prefConfig.width, stream.prefConfig.height)
                         else if (hdr) stream.hdrStreamWindow?.pictureSize() else renderer.frame.value?.let { IntSize(it.width, it.height) }
                     val awt = event.nativeEvent as? MouseEvent
-                    // A finger the touch controls took
-                    if (change.type == PointerType.Touch && change.isConsumed) continue
                     if (change.type == PointerType.Touch) {
-                        if (event.type == PointerEventType.Press) input.pressSeen(touch = true)
+                        // Without the fingers the touch controls took
+                        val touches = event.changes.filter { !it.isConsumed }
+                        if (touches.isEmpty()) continue
                         // The finger that went down or up: with two fingers down, the second one's release is not the first one's
-                        val finger = event.changes.firstOrNull { it.pressed != it.previousPressed } ?: change
+                        val finger = touches.firstOrNull { it.pressed != it.previousPressed } ?: touches.first()
                         // The swipe up that opens the menu sees a finger first (DelosStreamActivity.dispatchTouchEvent); what it takes stays here
                         val swipeKind = when (event.type) {
-                            PointerEventType.Press -> StreamTouchSwipe.Kind.PRESS
-                            PointerEventType.Move -> StreamTouchSwipe.Kind.MOVE
-                            PointerEventType.Release -> StreamTouchSwipe.Kind.RELEASE
+                            PointerEventType.Press, PointerEventType.Move, PointerEventType.Release -> when {
+                                finger.pressed == finger.previousPressed -> StreamTouchSwipe.Kind.MOVE
+                                finger.pressed -> StreamTouchSwipe.Kind.PRESS
+                                else -> StreamTouchSwipe.Kind.RELEASE
+                            }
                             else -> null
                         }
+                        if (swipeKind == StreamTouchSwipe.Kind.PRESS) input.pressSeen(touch = true)
                         val swiped = swipeKind != null &&
-                            input.touch(swipeKind, event.changes.count { it.pressed }, finger.position.x, finger.position.y, size.height, density)
+                            input.touch(swipeKind, touches.count { it.pressed }, finger.position.x, finger.position.y, size.height, density)
                         val area = current?.let { VideoPointerMapper.area(size.width.toFloat(), size.height.toFloat(), it.width, it.height, mode, alignTop) }
                         // In the pan and zoom mode the fingers move the picture (panZoomFingers), nothing reaches the PC
                         if (!swiped && area != null && !stream.zoomOn) {
-                            val contacts = event.changes.map {
+                            val contacts = touches.map {
                                 StreamTouch.Contact((it.id.value and 0xFFFF_FFFFL).toInt(), it.position.x, it.position.y, it.pressed,
                                     it.previousPressed, it.pressure)
                             }
@@ -274,7 +277,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                                 input.finger(touch.action, touch.fingers, touch.index, finger.uptimeMillis, area)
                             }
                         }
-                        event.changes.forEach { it.consume() }
+                        touches.forEach { it.consume() }
                         continue
                     }
                     when (event.type) {

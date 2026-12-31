@@ -198,6 +198,32 @@ val now = places.minOf { it.top }
     /** Where the test's finger goes down. */
     private var at = Offset.Zero
 
+    /** The controls come and go with a controller while a finger is down: it stays with the one that saw its press, which hears of its lift. */
+    @Test fun aFingerStaysWhereItWentDownWhenTheControlsComeOrGo() {
+        val window = window(DECK, GeranosSettings(), PlatformSide.PC)
+        try {
+            val stick = Offset(20 * MM, DECK.height - 20 * MM)
+            onUi { controls!!.hide() }
+            sent.clear()
+            window.finger(PointerEventType.Press, stick, true)
+            onUi { controls!!.show() }
+            window.finger(PointerEventType.Move, stick + Offset(9 * MM, 0f), true)
+            window.finger(PointerEventType.Release, stick + Offset(9 * MM, 0f), false)
+            assertEquals("the picture's finger went up there", 3, below.size)
+            assertTrue("and moved no stick: $sent", sent.all { state -> state.all { it == 0 } })
+            below.clear()
+            window.finger(PointerEventType.Press, stick, true)
+            onUi { controls!!.hide() }
+            window.finger(PointerEventType.Move, stick + Offset(9 * MM, 0f), true)
+            window.finger(PointerEventType.Release, stick + Offset(9 * MM, 0f), false)
+            assertEquals("the controls' finger is none of the picture's", emptyList<PointerType>(), below)
+            window.finger(PointerEventType.Press, stick, true)
+            assertEquals("the next one is", 1, below.size)
+        } finally {
+            window.close()
+        }
+    }
+
     @Test fun hiddenOnesTakeNothing() {
         val window = window(DECK, GeranosSettings(), PlatformSide.PC)
         try {
