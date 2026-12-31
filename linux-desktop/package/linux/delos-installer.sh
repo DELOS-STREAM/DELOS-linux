@@ -349,7 +349,9 @@ release_assets() {
 }
 release_tag=
 
-# obtain GLOB: downloads (or takes from --from) the release file matching GLOB with its .sha256 and checks it; prints its path
+obtained=
+# obtain GLOB: downloads (or takes from --from) the release file matching GLOB with its .sha256 and checks it; its path is then in
+# obtained (not printed: in a $(…) a failure's error event for the window would be caught there and lost)
 obtain() {
     local pattern=$1 file url name
     if [[ -n $from ]]; then
@@ -368,12 +370,13 @@ obtain() {
         fetch "$url.sha256" "$work/$name.sha256" || fail "Downloading the checksum of $name failed."
     fi
     (cd "$work" && sha256sum -c "$name.sha256" >>"$log_file" 2>&1) || fail "$name is damaged (its SHA-256 does not match). Try again."
-    printf '%s\n' "$work/$name"
+    obtained=$work/$name
 }
 
 install_portable() {
     local archive root
-    archive=$(obtain 'delos-linux-*-x86_64.tar.gz')
+    obtain 'delos-linux-*-x86_64.tar.gz'
+    archive=$obtained
     progress 50 "Installing DELOS"
     mkdir "$work/portable"
     run tar -xzf "$archive" -C "$work/portable"
@@ -390,7 +393,8 @@ install_portable() {
 
 install_pacman() {
     local package
-    package=$(obtain 'delos-linux-*.pkg.tar.zst')
+    obtain 'delos-linux-*.pkg.tar.zst'
+    package=$obtained
     progress 50 "Installing the Arch package (your password may be asked)"
     run_root pacman -U --noconfirm "$package" || fail "pacman could not install the DELOS package."
     launcher=/usr/bin/delos-linux
@@ -404,7 +408,8 @@ install_pacman() {
 
 install_flatpak() {
     local bundle location
-    bundle=$(obtain 'delos-linux-*-x86_64.flatpak')
+    obtain 'delos-linux-*-x86_64.flatpak'
+    bundle=$obtained
     progress 50 "Installing the Flatpak (the Freedesktop runtime may be downloaded too)"
     # --reinstall: releases keep the Flatpak branch, and Flatpak refuses a bundle of an installed ref; the data stays
     run flatpak install --user -y --reinstall --bundle "$bundle" || fail "Flatpak could not install DELOS."
@@ -839,7 +844,8 @@ installer_window() {
     progress 5 "Reading the newest DELOS release"
     release_assets
     progress 15 "Downloading DELOS (it then installs from this download)"
-    archive=$(obtain 'delos-linux-*-x86_64.tar.gz')
+    obtain 'delos-linux-*-x86_64.tar.gz'
+    archive=$obtained
     progress 85 "Opening the installer"
     mkdir "$work/window"
     run tar -xzf "$archive" -C "$work/window" || { progress_end; return 0; }

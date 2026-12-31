@@ -65,6 +65,14 @@ expect "machine progress line" "progress 15 Downloading DELOS" "$(installer_shel
 expect "machine error line, one line, exit 1" $'error Two lines\n 1' \
     "$(installer_shell "backend=machine; log_file=; fail \$'Two\nlines'"; printf ' %s' "$?")"
 
+# A download that fails inside an install step tells the window why
+mkdir -p "$fixtures/damaged" "$fixtures/damaged-work"
+printf 'half a package' > "$fixtures/damaged/delos-linux-1.0.0-x86_64.tar.gz"
+printf '%064d  delos-linux-1.0.0-x86_64.tar.gz\n' 0 > "$fixtures/damaged/delos-linux-1.0.0-x86_64.tar.gz.sha256"
+expect "machine error line of a damaged package" \
+    "error delos-linux-1.0.0-x86_64.tar.gz is damaged (its SHA-256 does not match). Try again." \
+    "$(installer_shell "backend=machine; log_file=/dev/null; from='$fixtures/damaged'; work='$fixtures/damaged-work'; install_portable")"
+
 # --- Always the newest release: GitHub's latest, unless --release names one ------------------------------------------
 release_api() { installer_shell "fetch() { printf '%s' \"\$1\"; exit 0; }; work=/tmp; $1 release_assets"; }
 expect "the newest published release" "https://api.github.com/repos/DELOS-STREAM/DELOS-linux/releases/latest" "$(release_api '')"
