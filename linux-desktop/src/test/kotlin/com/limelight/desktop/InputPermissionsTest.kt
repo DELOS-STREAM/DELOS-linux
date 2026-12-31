@@ -42,10 +42,11 @@ class InputPermissionsTest {
         connection.sendKey(0x41, true, 0)
         connection.sendUtf8Text("a")
         connection.sendMouseMove(1, 0)
+        connection.sendMouseMoveAsMousePosition(1, 0, 1280, 720)
         connection.sendMouseButton(1, true)
         connection.sendMouseScroll(120)
         connection.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_DOWN, 1, .5f, .5f, 1f)
         connection.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_UP, 1, .5f, .5f, 0f)
-        assertEquals(listOf(HostInput.KEYBOARD, HostInput.KEYBOARD, HostInput.MOUSE, HostInput.MOUSE, HostInput.MOUSE, HostInput.TOUCH), used)
+        assertEquals(List(2) { HostInput.KEYBOARD } + List(4) { HostInput.MOUSE } + HostInput.TOUCH, used)
     }
 }

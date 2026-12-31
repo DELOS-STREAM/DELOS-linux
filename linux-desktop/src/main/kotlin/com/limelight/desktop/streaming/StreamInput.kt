@@ -116,7 +116,7 @@ internal class StreamInput(
             if (mouseToHost) stream.liveConnection?.sendMousePosition(x.toInt(), y.toInt(), referenceWidth.toInt(), referenceHeight.toInt())
         }
         override fun sendMouseMoveAsMousePosition(deltaX: Short, deltaY: Short, referenceWidth: Short, referenceHeight: Short) {
-            if (mouseToHost && stream.liveConnection != null) MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
+            if (mouseToHost) stream.liveConnection?.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
         }
         override fun sendMouseButtonDown(mouseButton: Byte) = button(mouseButton.toInt(), true)
         override fun sendMouseButtonUp(mouseButton: Byte) = button(mouseButton.toInt(), false)

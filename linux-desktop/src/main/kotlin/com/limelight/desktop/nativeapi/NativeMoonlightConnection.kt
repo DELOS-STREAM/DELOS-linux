@@ -206,6 +206,12 @@ class NativeMoonlightConnection(
         nativeSendMouseMove(dx, dy)
     }
 
+    /** The same motion as a position the PC keeps ("Absolute mouse mode"), over a picture of [referenceWidth] × [referenceHeight]. */
+    fun sendMouseMoveAsMousePosition(dx: Short, dy: Short, referenceWidth: Short, referenceHeight: Short) {
+        inputUsed?.invoke(HostInput.MOUSE)
+        MoonBridge.sendMouseMoveAsMousePosition(dx, dy, referenceWidth, referenceHeight)
+    }
+
     /** A finger at its share of the picture; LI_ERR_UNSUPPORTED where the PC takes none. */
     fun sendTouchEvent(type: Byte, id: Int, x: Float, y: Float, pressure: Float): Int {
         if (type == MoonBridge.LI_TOUCH_EVENT_DOWN) inputUsed?.invoke(HostInput.TOUCH)
