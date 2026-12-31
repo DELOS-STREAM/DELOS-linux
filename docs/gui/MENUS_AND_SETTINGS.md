@@ -501,7 +501,7 @@ and XBOX's colours stay their own. The consoles' own rows are made in `shell/ps/
 |---|---|
 | Badge | Behind the name (and BETA), a line lower only where the name leaves no room: the platform's mark and name, or a globe and "Global"; on a page's entry one or both, in the search results too |
 | Help | Under the name, with the mark: whose value it is and who has a value of their own |
-| Holding A, holding the row, Options | The row's list, then "Use … also for" with one line per other place: what it holds now (A gives it the value, with Undo in the toast), the check where it is the same, dimmed where the value is not offered; "Use everywhere" first when two or more would change. For a slider the list has Adjust instead of values |
+| Options | The list of a choice, the popup of a slider; a switch has none |
 
 Frame pacing offers four choices on every console: Lowest latency, Balanced, Smoothest video and Fast V-Sync. The search finds a
 console's row only by the choices that row offers (`PsSettingsLogic.searchTerms`). An XBOX's keys that a PlayStation has too keep their `ps_` name.

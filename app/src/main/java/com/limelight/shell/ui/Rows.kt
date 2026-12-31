@@ -4,7 +4,6 @@ import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import androidx.annotation.StringRes
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import com.limelight.shell.side.PlatformSide
 import com.limelight.R
 import androidx.compose.animation.AnimatedVisibility
@@ -71,7 +70,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -232,8 +230,6 @@ fun SettingRow(
     custom: String? = null,
     /** Whose value it is (a subpage's entry: whose values it holds): a badge behind the name. */
     scopes: List<ValueScope> = emptyList(),
-    /** What the row's popup adds to its values, asked when it opens; with it a switch has a popup too, and holding the row opens it. */
-    more: (() -> RowMore?)? = null,
 ) {
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
@@ -273,23 +269,10 @@ fun SettingRow(
         is RowValue.Text -> value.onClick
         is RowValue.Info -> ({})
     }
-    val res = textResources()
     val resetAction = popupReset?.let { RowAction(Symbols.RESET, stringResource(R.string.settings_game_reset_menu), it) }
-    // The popup of the row: a tap on a slider ([touch]) opens its value at once, its Options what it offers besides
-    fun popup(touch: Boolean): RowPopup? {
-        val more = if (touch && value is RowValue.Slider) null else more?.invoke()
-        val actions = listOfNotNull(resetAction)
-        return when {
-            value is RowValue.Toggle && more != null -> RowPopup.Options(label, listOf(res.getString(R.string.common_on), res.getString(R.string.common_off)), if (value.on) 0 else 1,
-                { value.onChange(it == 0) }, actions, more)
-            value is RowValue.Slider && more != null -> RowPopup.Options(label, emptyList(), -1, {},
-                listOf(RowAction(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(RowPopup.Value(label, value)) }) + actions, more)
-            else -> rowPopupFor(label, value, actions, more)
-        }
-    }
+    val popup = rowPopupFor(label, value, listOfNotNull(resetAction))
     // Touch (issue #92): a first tap focuses and shows the help; the focused row's tap changes it, or opens its options list / its slider popup
     val touchTap: (Boolean) -> Boolean = { wasFocused ->
-        val popup = popup(touch = true)
         when (rowTouch(value, wasFocused, enabled, picker != null && popup != null)) {
             RowTouch.ACTIVATE -> true
             RowTouch.PICK, RowTouch.ADJUST -> {
@@ -303,7 +286,7 @@ fun SettingRow(
     }
     // Options (the right menu button): the popup a tap opens, so a controller sees every value at once
     val options: (() -> Unit)? = if (picker == null || !enabled || (value is RowValue.Slider && popupReset != null)) null
-        else if (more == null && rowPopupFor(label, value) == null) null else ({ popup(touch = false)?.let { feedback.play(Cue.MENU_OPEN); picker(it) } })
+        else popup?.let { { feedback.play(Cue.MENU_OPEN); picker(it) } }
     // A tap on a part of the value that changes it directly (a choice's arrows, the switch): focus the row too, for its help
     val partTap: (() -> Unit) -> Unit = { change ->
         requester.requestFocus()
@@ -313,8 +296,6 @@ fun SettingRow(
         if (value is RowValue.Choice) feedback.play(Cue.MOVE)
         adjust(direction * if (value is RowValue.Slider) sliderAcceleration(value, repeatCount) else 1)
     }
-    // A finger on the slider's track is the slider's, however long it rests there before it drags
-    val sliding = remember { booleanArrayOf(false) }
     val shape = RoundedCornerShape(ROW_CORNER.px)
     // A TV's hosted row has nothing that reaches its corners but the tint below, drawn in its shape: no clip to mask its texts (docs/gui/PERFORMANCE.md)
     val clipped = glide == null || !TvLook.on
@@ -336,10 +317,6 @@ fun SettingRow(
                 }
                 true
             }
-            .then(if (more == null || options == null) Modifier else Modifier.onHold({ !sliding[0] }) {
-                requester.requestFocus()
-                options()
-            })
             .rowGlideTarget(focused, press, if (danger) StatusColors.danger else null)
             .focusEffects(
                 onClick = { if (enabled) activate() else feedback.play(Cue.ERROR) },
@@ -467,7 +444,7 @@ fun SettingRow(
                 if (status != null) ToneDot(status)
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box(greyed) { RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart, onSlide = { sliding[0] = it }) }
+                Box(greyed) { RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart) }
             }
         }
         // Stacked: the value's line across the whole width, a choice or a slider in its selector pill (a status dot and a touch reset before it)
@@ -475,7 +452,7 @@ fun SettingRow(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
                 if (status != null) ToneDot(status)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box(greyed.weight(1f)) { RowValueView(value, focused, choice, calm, natural = true, pill = true, onPart = onPart, onSlide = { sliding[0] = it }) }
+                Box(greyed.weight(1f)) { RowValueView(value, focused, choice, calm, natural = true, pill = true, onPart = onPart) }
             }
         }
         // Controller: the reset pill, with its word and without it (ResetSlots), drawn over the free space left of the value (stacked: at the end of
@@ -696,26 +673,6 @@ internal fun ScopeBadge(scope: ValueScope, modifier: Modifier = Modifier) {
 }
 
 /**
- * Touch: a finger that stays on the element runs [hold] where it [may]; nothing it rests on (a switch, an arrow, the element itself) takes its
- * release as a tap after that.
- */
-@Composable
-private fun Modifier.onHold(may: () -> Boolean, hold: () -> Unit): Modifier {
-    val now by rememberUpdatedState(hold)
-    return pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            if (awaitLongPressOrCancellation(down.id) == null || !may()) return@awaitEachGesture
-            now()
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                event.changes.forEach { it.consume() }
-            } while (event.changes.any { it.pressed })
-        }
-    }
-}
-
-/**
  * The marker of a per-game setting that differs from the profile: [SettingRow] tints the row, shows a CUSTOM badge and [profileLine]
  * (what the profile has) instead of its description, and offers a reset to the profile value. [touch]: the reset is a round button
  * on every such row; otherwise a pill with the X glyph that fades in on the focused row (the controller's X resets it too).
@@ -868,7 +825,7 @@ private fun SelectorPill(focused: Boolean, calm: Boolean, content: @Composable R
 /** A value of a [SettingRow]: beside or under its name, or ([pill]) a choice or a slider in the stacked row's [SelectorPill]. */
 @Composable
 private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, natural: Boolean = false, pill: Boolean = false,
-    onPart: (direction: Int) -> Unit = {}, onSlide: (Boolean) -> Unit = {}) {
+    onPart: (direction: Int) -> Unit = {}) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val tight = LocalStage.current.shape == StageShape.COMPACT
@@ -909,7 +866,6 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             // Stacked: the track fills the pill (inset so the focused knob's halo stays inside it), the number at the pill's end
             val slider: @Composable RowScope.() -> Unit = {
                 val onChange by rememberUpdatedState(value.onChange)
-                val slides by rememberUpdatedState(onSlide)
                 var dragging by remember { mutableStateOf<Int?>(null) }
                 val number = dragging ?: value.value
                 val fraction by animateFloatAsState(
@@ -941,14 +897,12 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                         }
                         val down = awaitFirstDown()
                         down.consume()
-                        slides(true)
                         try {
                             setAt(down.position.x)
                             drag(down.id) { change -> change.consume(); setAt(change.position.x) }
                             dragging?.let(onChange)
                         } finally {
                             dragging = null
-                            slides(false)
                         }
                     }
                 }, contentAlignment = Alignment.Center) {

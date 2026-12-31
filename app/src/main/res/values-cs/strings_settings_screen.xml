@@ -281,12 +281,5 @@
     <string name="settings_scope_only_in">Je jen v nastavení %1$s.</string>
     <string name="settings_scope_has_own">%1$s má svoji hodnotu.</string>
     <string name="settings_scope_have_own">%1$s mají svoji hodnotu.</string>
-    <string name="settings_scope_hold">Podržením {A} ji použiješ i tam.</string>
-    <string name="settings_scope_hold_touch">Podržením řádku ji použiješ i tam.</string>
     <string name="settings_scope_mixed">Něco platí jen pro %1$s, něco pro všechny.</string>
-    <string name="settings_scope_use_for">Použít %1$s i pro</string>
-    <string name="settings_scope_everywhere">Použít všude</string>
-    <string name="settings_scope_now">teď %1$s</string>
-    <string name="settings_scope_refuses">%1$s nenabízí %2$s</string>
-    <string name="settings_scope_copied">%1$s: %2$s i pro %3$s</string>
 </resources>

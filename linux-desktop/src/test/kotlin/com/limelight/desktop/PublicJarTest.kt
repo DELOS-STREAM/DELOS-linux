@@ -88,7 +88,6 @@ class PublicJarTest : ShellSceneTest() {
             // The stream has the cloud's hours
             "StreamMenuBarKt.StreamMenuDock -> XboxHours", "StreamMenuLayoutKt.dockHeadTop -> StreamHoursLayout", "StreamMenuRootKt.StreamMenuRoot -> XboxHours",
             // The sides a copy offers are PlatformSide.shown's
-            "ScopeCopy\$Companion.of -> XboxPrefs", "ScopeCopy\$Companion.of -> XboxSettingsRowsKt",
             // xboxSideMenu asks XBOX_SUPPORTED
             "ShellKt.Shell -> XboxSideRow",
             "SideMenuHeaderKt.AsideReading -> XboxAccountCircleKt",

@@ -265,12 +265,5 @@
     <string name="settings_scope_only_in">Só nas configurações do %1$s.</string>
     <string name="settings_scope_has_own">%1$s tem o próprio valor.</string>
     <string name="settings_scope_have_own">%1$s têm os próprios valores.</string>
-    <string name="settings_scope_hold">Segure {A} para usar lá também.</string>
-    <string name="settings_scope_hold_touch">Segure a linha para usar lá também.</string>
     <string name="settings_scope_mixed">Uma parte vale só para %1$s e outra para todas as plataformas.</string>
-    <string name="settings_scope_use_for">Usar %1$s também para</string>
-    <string name="settings_scope_everywhere">Usar em todas</string>
-    <string name="settings_scope_now">agora %1$s</string>
-    <string name="settings_scope_refuses">%1$s não oferece %2$s</string>
-    <string name="settings_scope_copied">%1$s: %2$s também para %3$s</string>
 </resources>

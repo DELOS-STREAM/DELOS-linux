@@ -58,6 +58,22 @@ class SettingsCapabilitiesChoicesTest {
         assertTrue(AspectRatios.ALL.let { all -> phone.resolutionValues(mapOf(AspectRatios.KEY to all)).containsAll(listOf("1920x1080", "2400x1080")) })
     }
 
+    @Test fun theScreensOwnAspectRatioIsListedOnce() {
+        val native = res.getString(com.limelight.R.string.settings_aspect_native, "16:9")
+        val wide = SettingsCapabilities(listOf(NativeResolution(1920, 1080)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 1920, nativeHeight = 1080)
+        assertEquals(listOf(native, "16:10", "21:9", "32:9", "4:3", "3:2"), wide.choices(res, spec(AspectRatios.KEY), emptyMap<String, Any>()).map { it.label })
+        assertEquals("native", values(wide, AspectRatios.KEY).first())
+        // A profile that saved 16:9 itself keeps it, shown as the one Device native
+        val saved = wide.choices(res, spec(AspectRatios.KEY), mapOf(AspectRatios.KEY to "16:9"))
+        assertEquals(native, saved.single { it.value == "16:9" }.label)
+        assertEquals(6, saved.size)
+        // A screen of no preset ratio offers them all
+        val phone = SettingsCapabilities(listOf(NativeResolution(2400, 1080)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 2400, nativeHeight = 1080)
+        assertEquals(7, values(phone, AspectRatios.KEY).size)
+    }
+
     @Test fun aNewAspectRatioPicksTheResolutionOfNearestHeightAndLoadingKeepsASavedOne() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("aspect_test", Context.MODE_PRIVATE)

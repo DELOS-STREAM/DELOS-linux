@@ -366,16 +366,6 @@ class LinuxShell(
         // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them
         if (keys.capture != null && !keys.captureMapped) return if (keys.dispatch(event)) null else event
         if (shell.textEntry.isOpen) return typeInField(event)
-        // Holding A on a settings row is its Options, which the row's help names (RemoteHold: the release then does nothing more)
-        if (event.keyCode == ShellKeys.KEYCODE_BUTTON_A || event.keyCode == ShellKeys.KEYCODE_ENTER) when (
-            if (!shell.holdsRow && !rowHold.on) com.limelight.shell.RemoteHold.Step.PASS else rowHold.step(event.action, event.repeatCount)) {
-            com.limelight.shell.RemoteHold.Step.FIRE -> {
-                keys.dispatch(KeyEvent(event.downTime, event.eventTime, KeyEvent.ACTION_UP, ShellKeys.KEYCODE_BUTTON_START, 0, deviceId = event.deviceId, source = event.source))
-                return null
-            }
-            com.limelight.shell.RemoteHold.Step.CONSUME -> return null
-            com.limelight.shell.RemoteHold.Step.PASS -> Unit
-        }
         return keyPath.forward(event, typing) {
             when {
                 InputKinds.fromPad(it.source) -> it.also(::logUnknownPadKey)
@@ -385,7 +375,6 @@ class LinuxShell(
         }
     }
 
-    private val rowHold = com.limelight.shell.RemoteHold()
 
     /**
      * ShellActivity.typeInField: the DELOS keyboard is open over a text field, so a pad's keys are its keys. A hardware keyboard types into

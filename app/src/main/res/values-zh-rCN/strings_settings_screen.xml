@@ -260,12 +260,5 @@
     <string name="settings_scope_only_in">仅在 %1$s 设置中。</string>
     <string name="settings_scope_has_own">%1$s 有自己的值。</string>
     <string name="settings_scope_have_own">%1$s 各有自己的值。</string>
-    <string name="settings_scope_hold">按住 {A} 可在那里也使用。</string>
-    <string name="settings_scope_hold_touch">按住此行可在那里也使用。</string>
     <string name="settings_scope_mixed">部分仅适用于 %1$s，部分适用于所有平台。</string>
-    <string name="settings_scope_use_for">%1$s 也用于</string>
-    <string name="settings_scope_everywhere">全部使用</string>
-    <string name="settings_scope_now">当前 %1$s</string>
-    <string name="settings_scope_refuses">%1$s 不提供 %2$s</string>
-    <string name="settings_scope_copied">%1$s：%2$s，也用于 %3$s</string>
 </resources>

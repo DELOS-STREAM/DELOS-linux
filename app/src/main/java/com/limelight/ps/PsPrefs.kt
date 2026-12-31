@@ -199,10 +199,6 @@ object PsPrefs {
         consoleId?.let { id -> com.limelight.shell.ps.PsConsoleStore.get(context).consoles.value.firstOrNull { it.id == id } }
             ?.console?.target?.ps5 ?: true
 
-    /** Whether a PS5's ([ps5]) or a PS4's settings were ever opened, by a stream or by the player; asking makes no file. */
-    fun used(context: Context, ps5: Boolean): Boolean =
-        context.applicationContext.getSharedPreferences(if (ps5) FILE else FILE_PS4, Context.MODE_PRIVATE).contains(RESOLUTION)
-
     /**
      * The settings file of a PS5 ([ps5]) or a PS4, with the PlayStation defaults written the first time: 1080p, 60 fps, HEVC and the
      * bitrate DELOS recommends for them (the classic keys' own defaults are a PC's). A PS4's starts as a copy of the PS5's, so

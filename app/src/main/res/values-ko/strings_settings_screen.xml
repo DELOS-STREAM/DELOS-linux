@@ -260,12 +260,5 @@
     <string name="settings_scope_only_in">%1$s 설정에만 있어요.</string>
     <string name="settings_scope_has_own">%1$s에는 자체 값이 있어요.</string>
     <string name="settings_scope_have_own">%1$s에는 각각 자체 값이 있어요.</string>
-    <string name="settings_scope_hold">{A}를 길게 누르면 거기에도 적용돼요.</string>
-    <string name="settings_scope_hold_touch">행을 길게 누르면 거기에도 적용돼요.</string>
     <string name="settings_scope_mixed">일부는 %1$s에만, 일부는 모든 플랫폼에 적용돼요.</string>
-    <string name="settings_scope_use_for">%1$s 함께 적용할 곳</string>
-    <string name="settings_scope_everywhere">모두에 적용</string>
-    <string name="settings_scope_now">현재 %1$s</string>
-    <string name="settings_scope_refuses">%1$s에서는 %2$s 선택 불가</string>
-    <string name="settings_scope_copied">%1$s: %2$s, %3$s에도 적용</string>
 </resources>

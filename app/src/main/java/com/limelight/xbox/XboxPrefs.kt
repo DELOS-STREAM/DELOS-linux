@@ -30,6 +30,9 @@ internal object XboxPrefs {
     const val AUTO = "auto"
     val SIZES = listOf(AUTO, "720", "1080", "1440")
 
+    /** The sizes as a PC and a PlayStation name them, by both sides. */
+    val PIXELS = mapOf("720" to "1280x720", "1080" to "1920x1080", "1440" to "2560x1440")
+
     const val MIN_BITRATE_KBPS = PsPrefs.MIN_BITRATE_KBPS
     /** Nobody has seen an XBOX send more, at any size (parts/bitrate.md). A higher value of an older file is read as this. */
     const val MAX_BITRATE_KBPS = 30_000

@@ -79,8 +79,8 @@ class RowTouchTest {
 
     @Test fun aCustomChoiceListEndsWithItsReset() {
         var reset = false
-        val popup = rowPopupFor("Frame rate", listed, listOf(RowAction("", "Reset") { reset = true }), RowMore("Use it also for", null, listOf(RowPlace("PC", null, true, null)))) as RowPopup.Options
-        assertEquals("the options, the reset, the heading and the place", 6, popup.count)
+        val popup = rowPopupFor("Frame rate", listed, listOf(RowAction("", "Reset") { reset = true })) as RowPopup.Options
+        assertEquals("the options and the reset", 4, popup.count)
         popup.actions.single().run()
         assertTrue(reset)
         assertEquals(3, (rowPopupFor("Frame rate", listed) as RowPopup.Options).count)

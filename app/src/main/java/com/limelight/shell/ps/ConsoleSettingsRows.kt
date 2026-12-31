@@ -120,16 +120,6 @@ internal class ConsoleSettingsKind(
         PsPrefs.GYRO_AIM to linkedMapOf("off" to R.string.ps_settings_gyro_aim_off, "aim" to gyroAimHeld, "always" to R.string.ps_settings_gyro_aim_always),
     )
 
-    /**
-     * Whether a stream of this console takes [value] for [key], which its row or that row's slider then shows; [prefs]: its settings. With the
-     * automatic bitrate on it takes no other, and its row is off.
-     */
-    fun offers(key: String, value: Any, prefs: SharedPreferences): Boolean = when (key) {
-        BITRATE_KEY -> !PsPrefs.autoBitrate(prefs) && value is Int && value in PsPrefs.MIN_BITRATE_KBPS..bitrate.most(prefs.getBoolean(PsPrefs.UNLOCK_BITRATE, false))
-        PsPrefs.METERED_BITRATE -> value is Int && value in PsPrefs.MIN_BITRATE_KBPS..bitrate.most(false)
-        else -> allowed[key]?.let { value in it } ?: true
-    }
-
     companion object {
         fun playStation(ps5: Boolean) = ConsoleSettingsKind(PlatformSide.PLAYSTATION, R.string.ps_settings_note, if (ps5) emptySet() else PsPrefs.PS5_ONLY, PsSettingsLogic.codecs(ps5), PsSettingsLogic.allowed, PsSettingsLogic.help,
             bitrate = ConsoleBitrate(PsSettingsLogic::maxBitrate, PsPrefs::idealBitrateKbps, PsPrefs::autoCeilingKbps),

@@ -263,7 +263,7 @@ fun SettingsScreen(
     val all = (native + content.rows).filter { com.limelight.shell.settings.SettingScopes.on(it.key, side) }
         .sortedBy { com.limelight.shell.settings.SettingsLayout.order(it.key) }
     val profile by profiles.profiles.collectAsStateWithLifecycle()
-    val scopes = rememberSettingsScopes(side, all, values, profiles, profile.currentId, (screen as? Screen.PsSettings)?.ps5)
+    val scopes = rememberSettingsScopes(side, all)
     val place = at.place
     // Hold focus while a tab's eager list is replaced, then assign its intended row silently.
     val focusTransfer = rememberFocusTransfer()
@@ -390,7 +390,7 @@ fun SettingsScreen(
                         SettingsRows(paged, { it.key }, { row -> heading(row.key) },
                             place.advanced, laidOut, { focusedKey.value }) { row, at ->
                             SettingsItemRow(row, at.focusedListRow(navigation, row.key),
-                                hint = content.hints[row.key], scopes = scopes.badges(row.key), more = scopes.more(row)) { focusedKey.value = row.key }
+                                hint = content.hints[row.key], scopes = scopes.badges(row.key)) { focusedKey.value = row.key }
                         }
                     }
                 }
@@ -467,22 +467,13 @@ private fun FocusedRow(rows: List<SettingsItem>, focusedKey: State<String?>, con
 }
 
 @Composable
-private fun SettingsItemRow(item: SettingsItem, modifier: Modifier = Modifier, hint: String? = null, scopes: List<com.limelight.shell.ui.ValueScope> = emptyList(), more: (() -> com.limelight.shell.ui.RowMore?)? = null, focused: () -> Unit = {}) {
+private fun SettingsItemRow(item: SettingsItem, modifier: Modifier = Modifier, hint: String? = null, scopes: List<com.limelight.shell.ui.ValueScope> = emptyList(), focused: () -> Unit = {}) {
     if (item.attached) return AttachedRow(item, modifier, scopes, focused)
-    SettingRow(item.icon, item.label, item.value, if (more == null) modifier else modifier.holdsOptions(item.key),
+    SettingRow(item.icon, item.label, item.value, modifier,
         description = hint, enabled = item.enabled, onFocused = focused, impact = item.impact,
         beta = com.limelight.shell.settings.isBetaSetting(item.key),
         subtitle = item.line ?: com.limelight.shell.settings.settingSubtitle(textResources(), item.key), status = item.gpuFit?.takeIf { com.limelight.shell.settings.SettingsHelp.showsGpuFitDot(item.key) }?.state?.tone(),
-        danger = item.key == com.limelight.shell.settings.IGNORE_LIMITS_KEY, scopes = scopes, more = more)
-}
-
-/** While the row [key] has the focus, holding A opens its Options ([ShellState.heldRow]). */
-@Composable
-private fun Modifier.holdsOptions(key: String): Modifier {
-    val shell = LocalShell.current
-    fun leave() { if (shell.heldRow == key) shell.heldRow = null }
-    DisposableEffect(shell, key) { onDispose { leave() } }
-    return onFocusChanged { if (it.hasFocus) shell.heldRow = key else leave() }
+        danger = item.key == com.limelight.shell.settings.IGNORE_LIMITS_KEY, scopes = scopes)
 }
 
 /**

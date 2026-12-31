@@ -31,7 +31,6 @@ import com.limelight.shell.screens.SettingsContent
 import com.limelight.shell.screens.SettingsItem
 import com.limelight.shell.screens.rememberCapabilities
 import com.limelight.shell.screens.settingsItem
-import com.limelight.shell.settings.ScopeCopy
 import com.limelight.shell.settings.SettingChoice
 import com.limelight.shell.settings.SettingsCapabilities
 import com.limelight.shell.settings.XBOX_FORMAT
@@ -122,7 +121,7 @@ private fun streamRows(values: Map<String, *>, prefs: SharedPreferences, best: X
 
 /** The sizes an XBOX is asked for; the one that is this screen's own says so, as in the PC's list. */
 internal fun sizeNames(res: ShellText, caps: SettingsCapabilities?, values: Map<String, *>): List<String> = XboxPrefs.SIZES.map { size ->
-    val plain = SettingChoice("${size}p", ScopeCopy.translate(XboxPrefs.SIZE, "list_resolution", size) as? String ?: "") // l10n-ignore
+    val plain = SettingChoice("${size}p", XboxPrefs.PIXELS[size] ?: "") // l10n-ignore
     if (size == XboxPrefs.AUTO) res.getString(R.string.xbox_settings_resolution_auto) else (caps?.named(res, listOf(plain), values)?.single() ?: plain).label
 }
 

@@ -260,12 +260,5 @@
     <string name="settings_scope_only_in">%1$s の設定だけにあります。</string>
     <string name="settings_scope_has_own">%1$s には別の値があります。</string>
     <string name="settings_scope_have_own">%1$s にはそれぞれ別の値があります。</string>
-    <string name="settings_scope_hold">{A} を長押しすると、そこでも使えます。</string>
-    <string name="settings_scope_hold_touch">行を長押しすると、そこでも使えます。</string>
     <string name="settings_scope_mixed">%1$s だけの設定と、すべてのプラットフォーム共通の設定があります。</string>
-    <string name="settings_scope_use_for">%1$s をほかでも使う</string>
-    <string name="settings_scope_everywhere">すべてで使う</string>
-    <string name="settings_scope_now">現在 %1$s</string>
-    <string name="settings_scope_refuses">%1$s では %2$s を選べません</string>
-    <string name="settings_scope_copied">%1$s: %2$s を %3$s でも使います</string>
 </resources>

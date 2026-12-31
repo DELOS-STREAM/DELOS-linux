@@ -3,7 +3,7 @@ package com.limelight.shell
 import com.limelight.shell.platform.KeyEvent
 
 /**
- * Holding the OK key (D-pad Center) of a TV remote: the press of X, for remotes without a Menu key; holding A on a settings row: its Options. The activity feeds it every
+ * Holding the OK key (D-pad Center) of a TV remote: the press of X, for remotes without a Menu key. The activity feeds it every
  * event of that key before anything else sees it ([step]).
  *
  * The hold is the key's first repeat (Android repeats a held key after its long-press time). The first press passes on, so a
@@ -14,9 +14,6 @@ internal class RemoteHold {
     enum class Step { PASS, FIRE, CONSUME }
 
     private var held = false
-
-    /** The key is held past its long press. */
-    val on: Boolean get() = held
 
     fun step(action: Int, repeatCount: Int): Step = when {
         action == KeyEvent.ACTION_DOWN && repeatCount == 0 -> { held = false; Step.PASS }

@@ -268,12 +268,5 @@
     <string name="settings_scope_only_in">Лише в налаштуваннях %1$s.</string>
     <string name="settings_scope_has_own">%1$s має власне значення.</string>
     <string name="settings_scope_have_own">%1$s мають власні значення.</string>
-    <string name="settings_scope_hold">Утримуй {A}, щоб застосувати його й там.</string>
-    <string name="settings_scope_hold_touch">Утримуй рядок, щоб застосувати його й там.</string>
     <string name="settings_scope_mixed">Дещо діє лише для %1$s, дещо для всіх платформ.</string>
-    <string name="settings_scope_use_for">Застосувати %1$s і для</string>
-    <string name="settings_scope_everywhere">Застосувати всюди</string>
-    <string name="settings_scope_now">зараз %1$s</string>
-    <string name="settings_scope_refuses">%1$s не пропонує %2$s</string>
-    <string name="settings_scope_copied">%1$s: %2$s і для %3$s</string>
 </resources>

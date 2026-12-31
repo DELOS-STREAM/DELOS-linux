@@ -498,12 +498,6 @@ class ShellState(initial: Screen) {
     /** The entry of a subpage that has the focus (its key): the hint bar's A opens it. */
     var pageEntry by mutableStateOf<String?>(null)
 
-    /** The settings row that has the focus and offers more than its values (its key): holding A opens its Options. */
-    internal var heldRow: String? = null
-
-    /** Whether holding A now is the focused settings row's Options. */
-    internal val holdsRow: Boolean get() = heldRow != null && picker == null && layer == null && launch == null
-
     /** B on an open subpage of a settings screen: back to its tab's entries. */
     var onPageBack: (() -> Unit)? = null
     var onSettingsSearch: (() -> Unit)? = null

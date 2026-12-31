@@ -133,8 +133,12 @@ data class SettingsCapabilities(
             (listed + native.map { SettingChoice(it.label(res), it.value) } +
                 listOfNotNull(custom?.let { SettingChoice(res.getString(R.string.settings_resolution_custom, AspectRatios.name(it)), it) })).distinctBy { it.value }
         }
-        AspectRatios.KEY -> spec.choices.map {
-            if (it.value == AspectRatios.NATIVE) it.copy(label = res.getString(R.string.settings_aspect_native, nativeSize(values).let { (w, h) -> AspectRatios.label(w, h) })) else it
+        AspectRatios.KEY -> {
+            // The screen's own ratio is listed once, as Device native; a saved preset of that ratio keeps its value under the same name
+            val own = nativeSize(values).let { (w, h) -> AspectRatios.label(w, h) }
+            val twin = if (values[spec.key] == own) AspectRatios.NATIVE else own
+            val label = res.getString(R.string.settings_aspect_native, own)
+            spec.choices.filter { it.value != twin }.map { if (it.value == AspectRatios.NATIVE || it.value == own) it.copy(label = label) else it }
         }
         "list_fps" -> {
             val filtered = spec.choices.filter { values["checkbox_unlock_fps"] == true || (it.value.toFloatOrNull() ?: 0f) <= max(60f, maxFps + 2f) }
