@@ -122,6 +122,13 @@ fun runLinuxShell(args: Array<String>) {
     val socket = SingleInstance.socketPath()
     val single = options.abStream == null && !options.smokeWindow
     if (single && SingleInstance.forward(socket, options.link)) return
+    // Heard from here on, seconds before the window: two starts one after the other were two DELOS. Lines from later starts, kept until
+    // the shell exists (on the window's thread)
+    var linkTarget: LinuxShell? = null
+    val waitingLinks = ArrayList<String>()
+    val instance = if (!single) null else SingleInstance.listen(socket) { line ->
+        java.awt.EventQueue.invokeLater { linkTarget?.openLink(line) ?: waitingLinks.add(line) }
+    }
     // Beside the rest of the start, so the first frame has the Auto theme's mode mostly without waiting for it (settleTheme)
     val systemTheme = LinuxSystemTheme.start()
     GamescopeLimiter.leave()
@@ -178,12 +185,6 @@ fun runLinuxShell(args: Array<String>) {
         com.limelight.desktop.nativeapi.VideoPaths.gpuFramesRefusal(System.getenv("SKIKO_RENDER_API") ?: System.getProperty("skiko.renderApi")) == null
     // DELOS Tide runs after it, with its own motion (Android's TideMotion; no desktop GL estimates motion), on the same streams
     com.limelight.shell.settings.DesktopDecoders.frameGeneration = com.limelight.shell.settings.DesktopDecoders.delosOutput
-    // Lines from later starts, kept until the shell exists (on the window's thread)
-    var linkTarget: LinuxShell? = null
-    val waitingLinks = ArrayList<String>()
-    val instance = if (!single) null else SingleInstance.listen(socket) { line ->
-        java.awt.EventQueue.invokeLater { linkTarget?.openLink(line) ?: waitingLinks.add(line) }
-    }
     // An update installed from the app (docs/UPDATES.md, "DELOS for Linux") starts the new DELOS and ends this one: the single instance
     // closes first so the new start does not hand itself over to this one. In Big Picture and Game Mode it only ends: Steam starts it again
     com.limelight.update.Updates.restart = { command ->
@@ -216,9 +217,10 @@ fun runLinuxShell(args: Array<String>) {
         val (width, height) = remember { options.size ?: WindowChrome.initialSize() }
         val state = rememberWindowState(width = width.dp, height = height.dp)
         fun exit() {
+            // A start from here on is a DELOS of its own: handed to this one, which may still end its stream for seconds, it opened nothing
+            instance?.close()
             // A running stream ends first, as Android's onStop ends it: the PC lets go of every held key and button
             LinuxStreams.endForExit()
-            instance?.close()
             fullscreenRow.close()
             shell.close()
             com.limelight.desktop.nativeapi.SystemVolume.stop()
