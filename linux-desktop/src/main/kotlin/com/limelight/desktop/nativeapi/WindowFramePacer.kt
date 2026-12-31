@@ -6,6 +6,7 @@ import org.jetbrains.skiko.SkiaLayer
 import org.jetbrains.skiko.SkiaLayerProperties
 import org.jetbrains.skiko.SkikoRenderDelegate
 import java.awt.Window
+import javax.swing.SwingUtilities
 
 /**
  * The stream's frame pacing in the DELOS window. Lowest latency follows Moonlight Qt's Pacer: draw a decoded frame
@@ -53,14 +54,14 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
     fun attach() {
         if (tried) return
         tried = true
-        val refresh = WindowPacingMode.displayRefreshHz()
+        val layers = Window.getWindows().filter { it.isShowing }.flatMap { SkikoGlContext.layers(it).toList() }
+        val refresh = WindowPacingMode.displayRefreshHz(layers.firstOrNull()?.let(SwingUtilities::getWindowAncestor))
         draws.clock(refresh)
         // DELOS_VIDEO_PACING=skiko keeps Skiko's own vsync swap and frame limiter, for comparison
         if ((System.getenv("DELOS_VIDEO_PACING") ?: System.getProperty("delos.video.pacing")) == "skiko") {
             log("Frame pacing: Skiko's vsync swap and frame limiter (DELOS_VIDEO_PACING=skiko)")
             return
         }
-        val layers = Window.getWindows().filter { it.isShowing }.flatMap { SkikoGlContext.layers(it).toList() }
         attachments = layers.mapNotNull { layer ->
             val delegate = layer.renderDelegate ?: return@mapNotNull null
             val glRenderer = SkikoGlContext.openGlRenderers(layer).firstOrNull { it.javaClass.name == LINUX_GL_RENDERER }

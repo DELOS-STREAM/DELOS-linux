@@ -497,7 +497,7 @@ internal class NativeStream(
         if (!hdr && (System.getenv("DELOS_VIDEO_PRESENTATION")?.let { it != PRESENTATION } == true ||
             (System.getenv("DELOS_VIDEO_PACING") ?: System.getProperty("delos.video.pacing")) == "skiko")) return
         val window = hdrWindow
-        val refresh = window?.refreshHz(0f)?.roundToInt()?.takeIf { it > 0 } ?: com.limelight.desktop.nativeapi.WindowPacingMode.displayRefreshHz()
+        val refresh = window?.refreshHz(0f)?.roundToInt()?.takeIf { it > 0 } ?: WindowPacingMode.displayRefreshHz(host?.window)
         val preference = com.limelight.desktop.nativeapi.WindowPacingMode.forCodec(prefConfig.framePacing, pyroWave)
         val (mode, fps) = com.limelight.desktop.nativeapi.WindowPacingMode.select(preference, prefConfig.fps, refresh)
         // Android caps the PC request, but the PlayStation request still uses its discrete 30/60 FPS setting.
@@ -1496,7 +1496,7 @@ internal class NativeStream(
             video.lostFrames + (delivered - drawn))
         // The window's estimated presents (LinuxPresentTimes): the DELOS window's, or in an HDR stream its HDR window's (feedStats)
         val presents = renderer.presents.take()
-        val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
+        val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz(host?.window).toFloat()
         // The DELOS output's line and GPU time (DelosOutput.getScaleDescription, gpuTimeMs: the Upscaling row), SDR and HDR streams
         val output = renderer.delosOutput?.takeIf { it.active }
         // DELOS Tide's game and shown rates (MediaCodecDecoderRenderer.java:3261), null while it does not run
