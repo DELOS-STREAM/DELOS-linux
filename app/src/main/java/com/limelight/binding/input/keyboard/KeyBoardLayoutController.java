@@ -120,6 +120,11 @@ public class KeyBoardLayoutController implements FullKeyboardHost {
         state.menuTookKey();
     }
 
+    /** The stream lets go of what is down on the PC: so does the keyboard, its latched modifiers too. */
+    public void letGo() {
+        state.letGo();
+    }
+
     /** A joystick event while the keyboard is up: the hat (D-pad) and the left stick move the focus. Always consumed. */
     public boolean onControllerMotion(MotionEvent event) {
         return state.onControllerMotion(event);

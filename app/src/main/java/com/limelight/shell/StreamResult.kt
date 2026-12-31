@@ -72,13 +72,16 @@ data class StreamResult(
          */
         private val origin: String = java.util.UUID.randomUUID().toString()
 
+        /** Whether [intent] carries a result of this process. */
+        fun isIn(intent: Intent): Boolean = intent.getStringExtra(ORIGIN) == origin
+
         /**
          * The result [intent] carries, taken out of it: shown once, so a recreated or resumed activity
          * (which still holds the intent) never shows it again.
          */
         fun take(intent: Intent?): StreamResult? {
             intent ?: return null
-            if (intent.getStringExtra(ORIGIN) != origin) return null
+            if (!isIn(intent)) return null
             val kind = intent.getStringExtra(KIND)?.let { name -> StreamResultKind.entries.firstOrNull { it.name == name } } ?: return null
             val result = StreamResult(
                 kind,

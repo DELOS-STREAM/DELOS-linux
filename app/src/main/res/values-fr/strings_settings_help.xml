@@ -221,5 +221,4 @@
     <string name="stream_help_format_command">Exécute %1$s sur le PC. Défini dans Vibepollo ou Apollo.</string>
     <string name="help_checkbox_dualsense_usb">Confie le DualSense USB à DELOS pour utiliser les gâchettes adaptatives et la barre lumineuse des jeux compatibles. Android demande une fois l’accès USB. Désactivé, Android gère les vibrations simples. Pas d’haptique audio sur PC.</string>
     <string name="help_checkbox_sound_on_device">Avec un DualSense USB, dirige le son du stream vers les haut-parleurs ou le casque de ton appareil plutôt que vers la manette. Utile pour garder ta sortie audio habituelle ; les touches de volume règlent alors le stream.</string>
-    <string name="stream_help_take_screenshot">Vidéo seule dans Pictures/DELOS.</string>
 </resources>

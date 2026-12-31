@@ -1657,7 +1657,8 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                     require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"Screenshot read");
                     picture = new com.limelight.utils.StreamScreenshot.StagePicture(pixels,width,height);
                 }
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // A 4K frame is 133 MB here, more than a small heap has left: no screenshot, and the stream goes on
                 LimeLog.warning("DELOS output screenshot read failed: " + e);
             }
             final com.limelight.utils.StreamScreenshot.StagePicture read = picture;

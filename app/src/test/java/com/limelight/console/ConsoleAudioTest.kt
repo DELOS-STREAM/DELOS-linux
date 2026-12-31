@@ -108,6 +108,15 @@ class ConsoleAudioTest {
         assertEquals(listOf(5, 6, 7), List(3) { after() })
     }
 
+    @Test fun aBurstBeforePlaybackDropsItsOldestToo() {
+        // Not started yet: a playing thread that has not woken when a stall's units come all at once
+        val audio = ConsoleAudio(renderer, 2, 48_000, 960, 2 to 4, false, {}, decoder(2)).also { audio = it }
+        audio.offer(60, 61, 62, 63, 64, 65, 66, 67)
+        audio.start()
+        assertEquals(64, next()?.first)
+        assertEquals(listOf(65, 66, 67), List(3) { after() })
+    }
+
     @Test fun afterARealGapTheBufferFillsAnew() {
         val audio = audio(2 to 6)
         audio.offer(1, 2)

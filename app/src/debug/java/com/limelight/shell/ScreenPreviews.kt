@@ -707,7 +707,8 @@ internal object ScreenPreviews {
             }
         }
         val log = { what: String -> { Log.i("CompanionPreview", what); Unit } }
-        CompositionLocalProvider(LocalShell provides shell) {
+        val context = com.limelight.shell.platform.LocalContext.current
+        CompositionLocalProvider(LocalShell provides shell, LocalArtwork provides remember(context) { com.limelight.shell.data.ArtworkStore(context) }) {
             PublishCompanionOverlays(
                 launchParameters, log("cancel launch"), log("cancel portal"), log("try again"), log("back to library"), log("report"), log("dismiss"),
             )

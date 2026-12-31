@@ -71,6 +71,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -312,6 +313,8 @@ fun SettingRow(
         if (value is RowValue.Choice) feedback.play(Cue.MOVE)
         adjust(direction * if (value is RowValue.Slider) sliderAcceleration(value, repeatCount) else 1)
     }
+    // A finger on the slider's track is the slider's, however long it rests there before it drags
+    val sliding = remember { booleanArrayOf(false) }
     val shape = RoundedCornerShape(ROW_CORNER.px)
     // A TV's hosted row has nothing that reaches its corners but the tint below, drawn in its shape: no clip to mask its texts (docs/gui/PERFORMANCE.md)
     val clipped = glide == null || !TvLook.on
@@ -333,7 +336,7 @@ fun SettingRow(
                 }
                 true
             }
-            .then(if (more == null || options == null) Modifier else Modifier.onHold {
+            .then(if (more == null || options == null) Modifier else Modifier.onHold({ !sliding[0] }) {
                 requester.requestFocus()
                 options()
             })
@@ -464,7 +467,7 @@ fun SettingRow(
                 if (status != null) ToneDot(status)
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box(greyed) { RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart) }
+                Box(greyed) { RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart, onSlide = { sliding[0] = it }) }
             }
         }
         // Stacked: the value's line across the whole width, a choice or a slider in its selector pill (a status dot and a touch reset before it)
@@ -472,7 +475,7 @@ fun SettingRow(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
                 if (status != null) ToneDot(status)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box(greyed.weight(1f)) { RowValueView(value, focused, choice, calm, natural = true, pill = true, onPart = onPart) }
+                Box(greyed.weight(1f)) { RowValueView(value, focused, choice, calm, natural = true, pill = true, onPart = onPart, onSlide = { sliding[0] = it }) }
             }
         }
         // Controller: the reset pill, with its word and without it (ResetSlots), drawn over the free space left of the value (stacked: at the end of
@@ -692,14 +695,22 @@ internal fun ScopeBadge(scope: ValueScope, modifier: Modifier = Modifier) {
     }
 }
 
-/** Touch: a finger that stays on the element runs [hold]; the tap's own handling is not reached after it. */
+/**
+ * Touch: a finger that stays on the element runs [hold] where it [may]; nothing it rests on (a switch, an arrow, the element itself) takes its
+ * release as a tap after that.
+ */
 @Composable
-private fun Modifier.onHold(hold: () -> Unit): Modifier {
+private fun Modifier.onHold(may: () -> Boolean, hold: () -> Unit): Modifier {
     val now by rememberUpdatedState(hold)
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (awaitLongPressOrCancellation(down.id) != null) now()
+            if (awaitLongPressOrCancellation(down.id) == null || !may()) return@awaitEachGesture
+            now()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
         }
     }
 }
@@ -857,7 +868,7 @@ private fun SelectorPill(focused: Boolean, calm: Boolean, content: @Composable R
 /** A value of a [SettingRow]: beside or under its name, or ([pill]) a choice or a slider in the stacked row's [SelectorPill]. */
 @Composable
 private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, natural: Boolean = false, pill: Boolean = false,
-    onPart: (direction: Int) -> Unit = {}) {
+    onPart: (direction: Int) -> Unit = {}, onSlide: (Boolean) -> Unit = {}) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val tight = LocalStage.current.shape == StageShape.COMPACT
@@ -898,6 +909,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             // Stacked: the track fills the pill (inset so the focused knob's halo stays inside it), the number at the pill's end
             val slider: @Composable RowScope.() -> Unit = {
                 val onChange by rememberUpdatedState(value.onChange)
+                val slides by rememberUpdatedState(onSlide)
                 var dragging by remember { mutableStateOf<Int?>(null) }
                 val number = dragging ?: value.value
                 val fraction by animateFloatAsState(
@@ -929,11 +941,15 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                         }
                         val down = awaitFirstDown()
                         down.consume()
+                        slides(true)
                         try {
                             setAt(down.position.x)
                             drag(down.id) { change -> change.consume(); setAt(change.position.x) }
                             dragging?.let(onChange)
-                        } finally { dragging = null }
+                        } finally {
+                            dragging = null
+                            slides(false)
+                        }
                     }
                 }, contentAlignment = Alignment.Center) {
                     if (value.zones.isEmpty()) {

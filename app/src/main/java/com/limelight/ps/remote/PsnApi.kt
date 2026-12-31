@@ -64,13 +64,19 @@ class PsnApi(val token: () -> String, private val client: OkHttpClient = account
     /** The push server's host name (9.4 step 1). */
     fun pushServer(url: String = PUSH_SERVER_URL): String {
         val o = call(Request.Builder().url(url), "PSN push server")
-        return (o as? JsonObject)?.get("fqdn")?.asString ?: throw PsException("PSN push server: no fqdn")
+        val host = (o as? JsonObject)?.get("fqdn")?.asString ?: throw PsException("PSN push server: no fqdn")
+        if (!isPushHost(host)) throw PsException("PSN push server: not Sony's")
+        return host
     }
 
     companion object {
         const val BASE = "https://web.np.playstation.com"
         const val PUSH_SERVER_URL = "https://mobile-pushcl.np.communication.playstation.net/np/serveraddr?version=2.1&fields=keepAliveStatus&keepAliveStatusType=3"
         private val JSON = "application/json; charset=utf-8".toMediaType()
+        private val PUSH_HOST = Regex("([A-Za-z0-9-]+\\.)+playstation\\.net", RegexOption.IGNORE_CASE)
+
+        /** Whether the access token may go to [host]: a plain name under Sony's domain (`44-234-166-159-pushcl.np.communication.playstation.net`). */
+        fun isPushHost(host: String): Boolean = PUSH_HOST.matches(host)
 
         fun parseConsoles(o: JsonElement?): List<PsnConsole> {
             val clients = (o as? JsonObject)?.get("clients")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()

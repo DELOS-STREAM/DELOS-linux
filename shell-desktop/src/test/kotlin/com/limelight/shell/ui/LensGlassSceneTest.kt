@@ -3,6 +3,7 @@ package com.limelight.shell.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,9 +23,13 @@ import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.skia.Bitmap
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Glass partly outside the window ([LensGlass]) shows what the same glass shows inside it: half out of a row, a menu dragged in, an element scaled in. */
+/**
+ * What the glass draws ([LensGlass]): the tones, the lens and the edge light measured on the owner's iPad, and partly outside the window what it
+ * shows inside it (half out of a row, a menu dragged in, an element scaled in).
+ */
 class LensGlassSceneTest {
     private class Glass(val name: String, val width: Int, val height: Int, val large: Boolean, val corner: Float, val edges: Boolean = true)
 
@@ -106,6 +111,68 @@ class LensGlassSceneTest {
             if (mean > .3f) wrong += "$name: $mean"
         }
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
+    }
+
+    /** Untinted glass [side] × 1.4 [side] points (one pixel each) in the middle of a ground of [left], and [right] from [step] pixels inside its left edge on. */
+    private fun shown(side: Int, large: Boolean, dark: Boolean, left: Color, right: Color = left, step: Float = 0f): Bitmap {
+        val tall = side * 7 / 5
+        val style = LensStyle(large, dark, Color.Transparent, RoundedCornerShape(side / 5f), 1f, StaticGlassLight)
+        val scene = ImageComposeScene(side + 200, tall + 200, Density(1f)) {
+            val haze = rememberHazeState()
+            Box(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize().hazeSource(haze)) {
+                    drawRect(left)
+                    drawRect(right, Offset(100f + step, 0f), size)
+                }
+                Box(Modifier.offset(100.dp, 100.dp).requiredSize(side.dp, tall.dp).clip(style.shape).lensGlass(style, HazeInput.Sources(haze)))
+            }
+        }
+        try {
+            repeat(3) { scene.render(it * 16_000_000L).close() }
+            val image = scene.render(64_000_000L)
+            return Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this, 0, 0) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun Bitmap.level(x: Int, y: Int) = getColor(x, y) shr 8 and 255
+    private fun grey(level: Int) = Color(level, level, level)
+
+    /** The levels of [LensGlassTest], here as drawn. */
+    @Test
+    fun `the glass has the iPad's tones`() {
+        fun check(side: Int, large: Boolean, dark: Boolean, vararg levels: Pair<Int, Int>) {
+            for ((ground, tone) in levels) {
+                val drawn = shown(side, large, dark, grey(ground)).let { it.level(it.width / 2, it.height / 2) }
+                assertTrue(abs(drawn - tone) <= 3, "side $side, large $large, dark $dark, over $ground: $drawn, the iPad $tone")
+            }
+        }
+        for (dark in listOf(true, false)) check(60, large = false, dark, 0 to 32, 30 to 61, 128 to 154, 220 to 242)
+        check(290, large = true, dark = true, 30 to 55, 128 to 122, 255 to 146)
+        check(60, large = true, dark = true, 30 to 60, 128 to 134, 255 to 185)
+        check(290, large = true, dark = false, 30 to 124, 128 to 188, 242 to 249)
+    }
+
+    @Test
+    fun `the glass bends the picture at its edge as far as the iPad's`() {
+        // Clear glass 44 points wide shows 4.25 points from its edge what lies 9.1 points further in
+        for ((step, bright) in listOf(11f to true, 16f to false)) {
+            val shot = shown(44, large = false, dark = true, Color.Black, Color.White, step)
+            assertEquals(bright, shot.level(104, shot.height / 2) > 128, "an edge $step points inside: ${shot.level(104, shot.height / 2)}")
+        }
+        val shot = shown(44, large = false, dark = true, Color.Black, Color.White, step = 22f)
+        assertTrue(shot.level(118, shot.height / 2) < 60 && shot.level(126, shot.height / 2) > 200, "the middle is flat")
+    }
+
+    @Test
+    fun `the light lies on the top and the bottom edge, not on the sides`() {
+        val shot = shown(60, large = false, dark = true, grey(30))
+        val middle = shot.level(130, shot.height / 2)
+        val top = shot.level(130, 100)
+        assertTrue(top > middle + 60, "top $top, middle $middle")
+        assertTrue(abs(shot.level(130, shot.height - 101) - top) <= 2, "the bottom as the top")
+        assertTrue(abs(shot.level(100, shot.height / 2) - middle) <= 3, "side ${shot.level(100, shot.height / 2)}, middle $middle")
     }
 
     private companion object {

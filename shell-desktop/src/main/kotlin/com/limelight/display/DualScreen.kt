@@ -10,6 +10,9 @@ import com.limelight.shell.platform.PreferenceManager
  * panels; every answer is the single-screen one (no plan, the default display), as on a single-screen Android device.
  */
 object DualScreen {
+    /** Whether a second screen of the device can have a role of its own here at all. */
+    const val SUPPORTED = false
+
     fun choiceOf(context: Context): MainScreenChoice =
         MainScreenChoice.read(PreferenceManager.getDefaultSharedPreferences(context.applicationContext))
 

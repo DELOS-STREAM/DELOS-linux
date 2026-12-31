@@ -129,4 +129,18 @@ public class XboxUsbLifecycleTest {
         assertEquals(0x10, sent.get(0)[4]);
         pad.stop();
     }
+
+    /** The motors take 0 to 0x7f, as Linux' xpad sends them. */
+    @Test public void anXboxOnesMotorsFollowTheStrongHalfToo() {
+        UsbEndpoint in = endpoint(UsbConstants.USB_DIR_IN), out = endpoint(UsbConstants.USB_DIR_OUT);
+        XboxOneController pad = new XboxOneController(device(0x045e, 0x0b12, 71, 208, in, out), connection(out, false), 1, listener);
+        assertTrue(pad.start());
+        pad.rumble((short) 0x8000, (short) 0xffff);
+        assertEquals(0x40, sent.get(sent.size() - 1)[8]);
+        assertEquals(0x7f, sent.get(sent.size() - 1)[9]);
+        pad.rumbleTriggers((short) 0xffff, (short) 0x8000);
+        assertEquals(0x7f, sent.get(sent.size() - 1)[6]);
+        assertEquals(0x40, sent.get(sent.size() - 1)[7]);
+        pad.stop();
+    }
 }

@@ -19,8 +19,8 @@ internal val ShellState.covered: Boolean
     get() = layer != null || picker != null || launch != null || portal != null || result != null || buttonCapture != null || offerShown || textEntry.isOpen
 
 /**
- * Gives the screen its focus back after what stood over it. The launch and the portal hold the focus in an element of their own, which goes with
- * them; nothing else asks for it then, and a D-pad press reaches no screen that handles it from inside.
+ * Gives the screen its focus back after what stood over it. The launch, the portal, a stream's result and the cards hold the focus in an element of
+ * their own, which goes with them; nothing else asks for it then, and a D-pad press reaches no screen that handles it from inside.
  */
 internal class ScreenFocus(private val shell: ShellState, private val tracker: FocusTracker, private val feedback: Feedback) {
     /** Whether any element of the shell has the focus. */
@@ -52,12 +52,15 @@ internal fun rememberScreenFocus(shell: ShellState, tracker: FocusTracker): Scre
     return remember(shell, tracker, feedback) { ScreenFocus(shell, tracker, feedback) }
 }
 
-/** The shell's root: the focus comes back when a launch or a portal has gone, whatever ended it, and with a D-pad press while nothing has it. */
+/**
+ * The shell's root: the focus comes back to what had it when a launch, a portal, a result or a card ([card]: the update's) has gone, whatever ended it,
+ * and with a D-pad press while nothing has it.
+ */
 @Composable
-internal fun Modifier.keepScreenFocus(focus: ScreenFocus, shell: ShellState, tracker: FocusTracker, keys: GlobalKeys): Modifier {
+internal fun Modifier.keepScreenFocus(focus: ScreenFocus, shell: ShellState, tracker: FocusTracker, keys: GlobalKeys, card: Boolean = false): Modifier {
     val window = LocalWindowInfo.current
     val had = remember { arrayOfNulls<Pair<Screen, FocusRequester?>>(1) }
-    val over = shell.launch != null || shell.portal != null
+    val over = shell.launch != null || shell.portal != null || shell.result != null || shell.offerShown || card
     LaunchedEffect(over) {
         if (over) {
             had[0] = shell.screen to tracker.requester

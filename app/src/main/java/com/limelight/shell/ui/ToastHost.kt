@@ -285,7 +285,7 @@ private fun ToastCard(
                     val a = (ToastTiming.GLOW_PEAK * ToastTiming.haloFalloff(i / glowSteps.toFloat()) * glow).coerceIn(0f, 1f)
                     if (a < .004f) continue
                     val o = i * GLOW_RING - GLOW_RING / 2f
-                    drawRoundRect(look.fill.copy(alpha = a), Offset(-o, -o), Size(size.width + 2f * o, size.height + 2f * o), CornerRadius(cardRadius + o), style = Stroke(GLOW_RING * 1.1f))
+                    drawRoundRect(look.fill.copy(alpha = a), Offset(-o, -o), Size(size.width + 2f * o, size.height + 2f * o), CornerRadius(cardRadius + o), style = GlowRing)
                 }
                 drawRoundRect(look.fill.copy(alpha = .35f * glow), Offset(-m.pxPerStage, -m.pxPerStage), Size(size.width + 2f * m.pxPerStage, size.height + 2f * m.pxPerStage), CornerRadius(CARD_RADIUS * m.pxPerStage + m.pxPerStage), style = Stroke(m.pxPerStage))
             }
@@ -450,6 +450,7 @@ private fun DrawScope.drawHalo(h: Halo, left: Float, top: Float, width: Float, h
 }
 
 private const val GLOW_RING = 2f // px per glow ring: 2 px steps change the opacity by far less than one 8-bit level each, and halve the draw calls
+private val GlowRing = Stroke(GLOW_RING * 1.1f)
 private const val STOPS = 14
 private const val TIMER_HEIGHT = 4f
 private const val SWEEP_STOPS = 10

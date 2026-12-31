@@ -14,4 +14,6 @@
     <exclude domain="file" path="diagnostics"/>
     <!-- The cloud library of an XBOX account and its pictures, which come again from the service -->
     <exclude domain="file" path="xbox-cloud"/>
+    <!-- What web pages keep: cookies and storage of the PlayStation sign-in -->
+    <exclude domain="root" path="app_webview"/>
 </full-backup-content>

@@ -97,6 +97,9 @@ internal fun rememberPsSignIn(internet: Boolean = false, result: (PsSignInOutcom
     }
 }
 
+/** Nothing to forget: the sign-in window deletes its cookies and storage when it closes, and a browser's are the player's own. */
+internal fun forgetPsSignInPage() {}
+
 /** Sony's [code] as the sign-in's outcome: the account id (and for internet play the kept tokens), or why it failed. */
 private suspend fun psSignIn(context: Context, code: String, duid: String?): PsSignInOutcome =
     withContext(Dispatchers.IO) { runCatching { PsnTokenStore.get(context).signIn(code, duid) } }

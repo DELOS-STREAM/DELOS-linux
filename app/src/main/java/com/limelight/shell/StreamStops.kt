@@ -6,9 +6,10 @@ import kotlin.concurrent.withLock
 
 /**
  * The stops of ended streams that still run on their own thread: the connection's stop and Quit game's retries, which keep asking
- * the PC for up to about 20 s after the stream left the screen. A new stream connects only once they are over, so a late Quit game
- * of the old stream cannot quit the game just launched and the old connection has let go of the native core. The rule (admission
- * stays held until the old stream is fully stopped) comes from Lee's (@waspsoton) DELOS for Linux backend.
+ * the PC for up to about 20 s after the stream left the screen (a PC that does not answer: about a minute). A new stream connects
+ * only once they are over, so a late Quit game of the old stream cannot quit the game just launched and the old connection has let
+ * go of the native core. The rule (admission stays held until the old stream is fully stopped) comes from Lee's (@waspsoton)
+ * DELOS for Linux backend.
  */
 object StreamStops {
     /** How often a waiting stream asks whether it should still wait (the player can cancel its loader meanwhile). */

@@ -58,7 +58,7 @@ internal class ConsoleAudio(
             queue.putIfAbsent(index, packet)
             // Too deep (the console's clock runs ahead): the oldest units go
             while (queue.size > maxFrames) {
-                val oldest = if (next >= 0) queue.keys.minByOrNull(::distance)!! else queue.keys.first()
+                val oldest = if (next >= 0) queue.keys.minByOrNull(::distance)!! else ConsoleAudioOrder.oldest(queue.keys)
                 queue.remove(oldest)
                 if (next >= 0 && oldest == next) next = (next + 1) and 0xFFFF
             }

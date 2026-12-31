@@ -178,4 +178,52 @@ public class InputPermissionTest {
             return result == boolean.class ? (Object) false : result == int.class ? (Object) 0 : null;
         }));
     }
+
+    /** Every sender on its own: after the first one of a kind the others would prove nothing. */
+    @Test
+    public void everySenderCountsAlone() throws Exception {
+        start(NEW_DEVICE);
+        long end = System.nanoTime() + 20_000_000_000L;
+        while (notices.isEmpty() && System.nanoTime() < end) {
+            connection.sendMouseMove((short) 1, (short) 0);
+            Thread.sleep(10);
+        }
+        java.lang.reflect.Field field = NvConnection.class.getDeclaredField("inputPermission");
+        field.setAccessible(true);
+        InputPermissionWatch ofStream = (InputPermissionWatch) field.get(connection);
+        java.util.Map<String, Runnable> mouse = new java.util.LinkedHashMap<>();
+        mouse.put("move", () -> connection.sendMouseMove((short) 1, (short) 0));
+        mouse.put("position", () -> connection.sendMousePosition((short) 1, (short) 1, (short) 9, (short) 9));
+        mouse.put("move as position", () -> connection.sendMouseMoveAsMousePosition((short) 1, (short) 1, (short) 9, (short) 9));
+        mouse.put("button", () -> connection.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT));
+        mouse.put("scroll", () -> connection.sendMouseScroll((byte) 1));
+        mouse.put("horizontal scroll", () -> connection.sendMouseHScroll((byte) 1));
+        mouse.put("fine scroll", () -> connection.sendMouseHighResScroll((short) 1));
+        mouse.put("fine horizontal scroll", () -> connection.sendMouseHighResHScroll((short) 1));
+        java.util.Map<String, Runnable> keyboard = new java.util.LinkedHashMap<>();
+        keyboard.put("key", () -> connection.sendKeyboardInput((short) 0x41, KeyboardPacket.KEY_DOWN, (byte) 0, (byte) 0));
+        keyboard.put("text", () -> connection.sendUtf8Text("a"));
+        java.util.Map<String, Runnable> pad = new java.util.LinkedHashMap<>();
+        pad.put("button", () -> controller(1, 0, 0));
+        pad.put("trigger", () -> controller(0, 1, 0));
+        pad.put("stick", () -> controller(0, 0, 1));
+        java.util.Map<HostInput, java.util.Map<String, Runnable>> senders = new java.util.LinkedHashMap<>();
+        senders.put(HostInput.MOUSE, mouse);
+        senders.put(HostInput.KEYBOARD, keyboard);
+        senders.put(HostInput.CONTROLLER, pad);
+        senders.forEach((input, all) -> all.forEach((name, send) -> {
+            ofStream.streamStarted(NEW_DEVICE);
+            notices.clear();
+            send.run();
+            assertEquals(input + " " + name, texts(input), notices);
+        }));
+        ofStream.streamStarted(NEW_DEVICE);
+        notices.clear();
+        controller(0, 0, 0);
+        assertTrue("a pad that is only plugged in", notices.isEmpty());
+    }
+
+    private void controller(int buttons, int trigger, int stick) {
+        connection.sendControllerInput((short) 0, (short) 1, buttons, (byte) trigger, (byte) 0, (short) stick, (short) 0, (short) 0, (short) 0);
+    }
 }

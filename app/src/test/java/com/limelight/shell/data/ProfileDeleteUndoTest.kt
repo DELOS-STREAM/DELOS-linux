@@ -74,6 +74,20 @@ class ProfileDeleteUndoTest {
         assertEquals("B", shortcutsOf(b.id).getString("marker", null))
     }
 
+    @Test fun aSecondDeletionHasItsOwnGracePeriod() {
+        profileWithData("A")
+        val b = profileWithData("B")
+        store.delete(b.id)
+        store.undoDelete(b.id)
+        store.delete(b.id)
+
+        // The first deletion's time is up, the second one's is not
+        scheduled.first().second()
+
+        assertTrue(store.undoDelete(b.id))
+        assertEquals("B", settingsOf(b.id).getString("marker", null))
+    }
+
     @Test fun nothingIsRestorableOnceTheGracePeriodEnded() {
         profileWithData("A")
         val b = profileWithData("B")

@@ -308,6 +308,7 @@ com/limelight/nvstream/http/ComputerDetails.java
 com/limelight/nvstream/ConnectionContext.java
 com/limelight/nvstream/InputPermissionWatch.java
 com/limelight/nvstream/http/NvHTTP.java
+com/limelight/nvstream/http/QuitTimeoutException.java
 com/limelight/computers/ComputerManagerListener.java
 com/limelight/computers/ShortcutPcPlan.java
 com/limelight/nvstream/wol/WakeOnLanSender.java

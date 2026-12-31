@@ -1,6 +1,7 @@
 package com.limelight.xbox
 
 import com.limelight.shell.data.PlaytimeStore
+import com.limelight.xbox.XboxCloud.Companion.definite
 import com.limelight.xbox.XboxHours.Companion.knowsNoMoreThan
 import java.io.File
 import java.io.IOException
@@ -351,9 +352,6 @@ internal class XboxLiveLibrary(
             throw e
         }
     }
-
-    /** The account may not use this offer; any other refusal may be gone at the next try. */
-    private fun definite(refusal: XboxException) = refusal.code == "OfferingAccessDenied" || refusal.status == 404
 
     private fun grants(logins: List<XboxCloudLogin>) = logins.filter { it.grant != null }.map { it.offering }
 
@@ -836,17 +834,22 @@ internal class NewestFirst(private var free: Int) {
     fun giveBack() { waiting.removeLastOrNull()?.complete(Unit) ?: free++ }
 }
 
-/** The catalogue's pictures: which address may be asked, in which size, and whether a file is one. */
+/** The catalogue's pictures and trailers: which address may be asked, a picture's size, and whether a file is one. */
 internal object XboxCatalogPictures {
     private val HOSTS = listOf(".s-microsoft.com", ".xboxservices.com")
+    /** Of 3,933 trailers in the catalogue of December 2026, 12 lie at Steam's. */
+    private val TRAILER_HOSTS = HOSTS + ".steamstatic.com"
 
-    /** [address] over HTTPS, [width] wide, as a JPEG; null when it is not at one of Microsoft's picture hosts. */
-    fun url(address: String, width: Int): String? {
-        val uri = runCatching { java.net.URI(address) }.getOrNull() ?: return null
-        val host = uri.host?.lowercase() ?: return null
-        if (uri.scheme != "https" || uri.userInfo != null || uri.port != -1 || HOSTS.none(host::endsWith)) return null
-        return "https://$host${uri.rawPath.orEmpty()}?w=$width&format=jpg"
+    /** [address], when it is over HTTPS and at one of [hosts]; else null. */
+    private fun at(hosts: List<String>, address: String): java.net.URI? = runCatching { java.net.URI(address) }.getOrNull()?.takeIf { uri ->
+        uri.scheme == "https" && uri.userInfo == null && uri.port == -1 && uri.host?.lowercase()?.let { host -> hosts.any(host::endsWith) } == true
     }
+
+    /** Whether a trailer may be asked for at [address]. */
+    fun trailer(address: String): Boolean = at(TRAILER_HOSTS, address) != null
+
+    /** The picture at [address], [width] wide, as a JPEG; null when it is not at one of Microsoft's hosts for them. */
+    fun url(address: String, width: Int): String? = at(HOSTS, address)?.let { "https://${it.host.lowercase()}${it.rawPath.orEmpty()}?w=$width&format=jpg" }
 
     fun isPicture(bytes: ByteArray): Boolean {
         fun starts(vararg with: Int) = bytes.size > 100 && with.indices.all { bytes[it].toInt() and 0xFF == with[it] }

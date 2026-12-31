@@ -220,6 +220,33 @@ class XboxAccountTest {
         assertTrue(kept.consoles.value.isEmpty())
     }
 
+    /** The app opens before its Wi-Fi is there, or comes back hours later: a console must not stay unknown or off until the player asks for a new list himself. */
+    @Test fun aListThatDidNotComeOrIsOldIsAskedForWhenTheSideShows() {
+        store.refreshToken = Secrets.REFRESH
+        service.override = { _, _ -> throw IOException("offline") }
+        val account = account()
+        account.open()
+        assertEquals(XboxFailure.NO_NETWORK to null, status(account).run { failure to listed })
+        service.override = { _, _ -> null }
+        account.sideShown()
+        assertEquals(null to "On", status(account).run { failure to listed?.single()?.power })
+        // Asked for a moment ago
+        val asked = service.count("console list")
+        service.power = "Off"
+        account.sideShown()
+        clock.sleep(4 * 60_000L)
+        account.sideShown()
+        assertEquals(asked, service.count("console list"))
+        clock.sleep(60_000L)
+        account.sideShown()
+        assertEquals("Off" to asked + 1, status(account).listed?.single()?.power to service.count("console list"))
+        // Not beside a sign-in, which it would end
+        clock.sleep(5 * 60_000L)
+        service.override = { r, _ -> if (r.step == "sign-in code") account.sideShown(); null }
+        account.signIn()
+        assertEquals(XboxSignInState.Idle to true, status(account).run { signIn to signedIn })
+    }
+
     /** Microsoft ends the sign-in in the cloud library or a stream, with the same tokens: the start side must not go on as signed in. */
     @Test fun aSignInThatEndedElsewhereEndsHereWhenTheSideShows() {
         store.refreshToken = Secrets.REFRESH

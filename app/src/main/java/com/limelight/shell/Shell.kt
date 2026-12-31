@@ -190,6 +190,18 @@ import com.limelight.shell.screens.filterHintLabel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
+/** [now] while a menu is [open] and, from then on, what it was last until the menu has faded out: what leaves is what was there. */
+@Composable
+internal fun <T> asOpened(open: Boolean, now: T): T {
+    var shown by remember { mutableStateOf(now) }
+    if (open) shown = now
+    else LaunchedEffect(now) {
+        delay(Motion.EXIT.toLong())
+        shown = now
+    }
+    return shown
+}
+
 /**
  * The new UI (Phase 6, step 6.3): background, screens with transitions, status bar, hint bar, the
  * side menu (left menu button), context menus (right menu button / Start / X) and toasts.
@@ -304,7 +316,6 @@ fun Shell(
     LaunchedEffect(link, profiles.all.isEmpty()) {
         val l = link ?: return@LaunchedEffect
         if (profiles.all.isEmpty()) return@LaunchedEffect
-        links.value = null
         when (l) {
             is ShellLink.Pair -> {
                 feedback.play(Cue.OPEN)
@@ -342,6 +353,8 @@ fun Shell(
             }
             is ShellLink.OpenPc -> repo.awaitPc(l.uuid, 4_000) { it.paired }?.let { devices.connect(it) }
         }
+        // Not before: the change restarts this effect, and a shortcut that starts the app waits for its PC
+        links.value = null
     }
 
     // A stream that ended on its own (it never started, the connection broke, the PC closed it): Home of
@@ -415,10 +428,6 @@ fun Shell(
         val p = shell.problem ?: return
         shell.problem = null
         ProblemMonitor.resolve(p)
-        scope.launch {
-            delay(400)
-            screenFocus.giveSoon()
-        }
     }
     // Report: upload the cleaned log to the report service and open the prefilled GitHub issue with its link; when the upload is
     // off, fails or the user chose Downloads, save the log there and let the user attach it (docs/DIAGNOSTICS.md)
@@ -455,7 +464,7 @@ fun Shell(
     }
     val updateRequested by updates.requested.collectAsStateWithLifecycle()
     // A background offer waits for the start or home screen; an offer from Check now shows over Settings at once
-    val updateScreen = shell.screen == Screen.Home || shell.screen == Screen.Start || (updateRequested && (shell.screen == Screen.Settings || shell.screen == Screen.SettingsSearch))
+    val updateScreen = shell.screen == Screen.Home || shell.screen == Screen.Start || (updateRequested && shell.screen.settingsSide != null)
     val updateShown = updateState !is UpdateState.Idle && shell.problem == null && updateScreen &&
         shell.layer == null && shell.portal == null && shell.launch == null && shell.result == null
     LaunchedEffect(updateShown) { updateGlass = updateShown }
@@ -466,21 +475,8 @@ fun Shell(
     fun updateBack() {
         feedback.play(Cue.BACK)
         if (updateState is UpdateState.Downloading) updates.cancel() else updates.later()
-        scope.launch {
-            delay(400)
-            screenFocus.giveSoon()
-        }
     }
-    fun dismissResult() {
-        shell.result = null
-        scope.launch {
-            delay(400)
-            // A failed stream is followed by the report card, which took the focus when it appeared: the library must not take it back,
-            // or the card cannot be reached with a controller (found on the 1.0.0 release candidate)
-            if (shell.offerShown) return@launch
-            screenFocus.giveSoon()
-        }
-    }
+    fun dismissResult() { shell.result = null }
     // Try again: the same game on the same PC, started the way Home starts it (the per-game settings are read again);
     // a console's stream starts the same console again
     fun retryStream() {
@@ -658,7 +654,7 @@ fun Shell(
     val sideDrag = remember { SideMenuDrag() }
     // The side menu widens for its header's texts (the streaming time never shrinks or gets cut)
     val sidePlaytime = rememberProfilePlaytime(profileStore)
-    val xboxSide = com.limelight.shell.xbox.xboxSideMenu(shell)
+    val xboxSide = asOpened(shell.layer == Layer.Side, com.limelight.shell.xbox.xboxSideMenu(shell))
     val sideStats = if (xboxSide) com.limelight.shell.xbox.xboxSideStats() else playtimeStats(sidePlaytime)
     // A reading that comes while the menu is open lets the panel grow, never jump; under the least width nothing changes
     val sideNeed by androidx.compose.animation.core.animateFloatAsState(maxOf(sideMenuHeaderNeed(sideStats), SIDE_MENU_WIDTH - 2 * SIDE_MENU_PADDING),
@@ -770,10 +766,10 @@ fun Shell(
     DisposableEffect(keys) {
         keys.canUndo = { shell.toast?.action != null && shell.portal == null && shell.launch == null && shell.result == null }
         keys.onUndo = { shell.runToastAction() }
-        // Y: settings search, or the artwork page's filter sheet
+        // Y: the search of a platform's settings, the cloud library's filter, or the artwork page's filter sheet
         keys.canSearch = {
             shell.layer == null && shell.picker == null && shell.portal == null && shell.launch == null &&
-                (shell.screen == Screen.Settings || (shell.screen is Screen.Artwork && shell.onArtworkFilter != null) || (shell.screen == Screen.XboxCloud && shell.onSettingsSearch != null)) ||
+                (if (shell.screen is Screen.Artwork) shell.onArtworkFilter != null else (shell.screen.settingsSide != null || shell.screen == Screen.XboxCloud) && shell.onSettingsSearch != null) ||
                 shell.layer == Layer.XboxCloud(com.limelight.shell.xbox.XboxCloudSheet.Filter)
         }
         keys.onSearch = { if (shell.layer is Layer.XboxCloud) { feedback.play(Cue.BACK); shell.closeLayer() } else if (shell.screen is Screen.Artwork) shell.onArtworkFilter?.invoke() else shell.onSettingsSearch?.invoke() }
@@ -914,7 +910,7 @@ fun Shell(
         LocalFocusWaves provides pageWaves, com.limelight.shell.ui.LocalHintLifts provides hintLifts, com.limelight.shell.keyboard.LocalTextEntry provides shell.textEntry,
         com.limelight.shell.ui.LocalShownHero provides {
             if (shell.screen != Screen.Home || !appearance.heroBackground || appearance.heroOpacity <= 0) null
-            else shell.hero?.let { com.limelight.shell.ui.ShownHero(it.id, appearance.heroOpacity / 100f) }
+            else shell.hero?.let { com.limelight.shell.ui.ShownHero(it.id, appearance.heroOpacity / 100f, picture = it.image != null) }
         },
         LocalBackdropHaze provides backdropHaze.takeUnless { tv }, LocalBackdropMirror provides backdropMirror, LocalLibrary provides library, LocalImeAvoidance provides imeAvoidance,
         com.limelight.shell.screens.LocalLinkTests provides linkTests, com.limelight.shell.ui.LocalStatusBarEdges provides statusEdges,
@@ -935,7 +931,7 @@ fun Shell(
         Box(
             Modifier
                 .fillMaxSize()
-                .keepScreenFocus(screenFocus, shell, tracker, keys)
+                .keepScreenFocus(screenFocus, shell, tracker, keys, card = updateShown)
                 .keepDirectionalFocus()
                 .then(if (sideSwipeOpens()) Modifier.excludeSystemGestures { coordinates ->
                     val band = SideMenuSwipe.exclusion(coordinates.size.height.toFloat(), sideEdge, sideExclusionMax)
@@ -1038,7 +1034,7 @@ fun Shell(
                         is Screen.DeviceDetails -> com.limelight.shell.screens.DeviceDetailsScreen()
                         Screen.PhoneKey -> com.limelight.shell.screens.PhoneKeyScreen { shell.back() }
                         is Screen.ReportCode -> com.limelight.shell.screens.ReportCodeScreen(screen.code) { shell.back() }
-                        is Screen.OscPreview -> OscPreviewScreen()
+                        is Screen.OscPreview -> OscPreviewScreen(screen)
                         is Screen.Pin -> PinScreen(
                             screen, repo, setup,
                             onFailed = { message ->

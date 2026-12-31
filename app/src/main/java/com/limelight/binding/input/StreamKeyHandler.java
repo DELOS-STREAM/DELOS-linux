@@ -92,6 +92,8 @@ public final class StreamKeyHandler {
      * state is cleared. Without this a held Ctrl or Alt stays pressed on the host.
      */
     public void releaseHeldKeys() {
+        KeyBoardLayoutController fullKeyboard = host.visibleFullKeyboard();
+        if (fullKeyboard != null) fullKeyboard.letGo();
         short[] keys;
         byte[] flags;
         synchronized (heldKeys) {

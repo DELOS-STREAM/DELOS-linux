@@ -1,6 +1,8 @@
 package com.limelight;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.ProfilesManagerReset;
@@ -68,6 +70,29 @@ public class SimpleStartupTest {
         assertEquals("Couch", manager.getProfiles().get(0).getName());
         assertEquals(stored.getUuid(), manager.getActive().getUuid());
         assertEquals("120", manager.getActive().getOptions().get("list_fps"));
+    }
+
+    @Test
+    public void applicationStartCarriesOverWhatAnOlderVersionStored() {
+        String[] old = {"checkbox_vibrate_fallback", "checkbox_show_onscreen_controls", "keyboard_axi_list"};
+        SettingsProfile stored = profile("Couch");
+        stored.getOptions().put(old[0], true);
+        stored.getOptions().put(old[1], true);
+        stored.getOptions().put(old[2], "OSC_Keyboard_2");
+        ProfilesManager writer = ProfilesManager.getInstance();
+        writer.load(context);
+        writer.add(stored);
+        ProfilesManagerReset.reset();
+        SharedPreferences settings = PreferenceManager.getDefaultSharedPreferences(context);
+        settings.edit().putBoolean(old[0], true).putBoolean(old[1], true).putString(old[2], "OSC_Keyboard_2").commit();
+
+        ((DelosApplication) ApplicationProvider.getApplicationContext()).onCreate();
+
+        for (Map<String, ?> held : java.util.List.of(settings.getAll(), ProfilesManager.getInstance().getProfiles().get(0).getOptions())) {
+            assertEquals("fallback", held.get("list_device_vibration"));
+            assertEquals(true, held.get("checkbox_geranos"));
+            for (String key : old) assertFalse(key, held.containsKey(key));
+        }
     }
 
     @Test

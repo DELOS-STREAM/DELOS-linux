@@ -17,8 +17,8 @@
     <instrumentation android:name="com.limelight.shell.ui.TunnelTextInstrumentation"
         android:targetPackage="${applicationId}" android:label="DELOS launch text contrast checks" />
     <application>
-        <!-- PlayStation Remote Play bench (issue #25), debug builds only -->
-        <activity android:name="com.limelight.ps.PsDebugActivity" android:exported="true"
+        <!-- PlayStation Remote Play bench (issue #25), debug builds only. The permission lets the adb shell start it and no app -->
+        <activity android:name="com.limelight.ps.PsDebugActivity" android:exported="true" android:permission="android.permission.DUMP"
             android:label="PS Remote Play (debug)" android:screenOrientation="sensorLandscape" />
         <!-- First contact with an Xbox console, debug builds only. The permission lets the adb shell start it and no app -->
         <activity android:name="com.limelight.xbox.XboxFirstLightActivity" android:exported="true"

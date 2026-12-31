@@ -232,5 +232,4 @@
     <string name="stream_help_format_command">立即在 PC 上运行电脑端定义的命令 %1$s。在 Vibepollo 或 Apollo 中设置。</string>
     <string name="help_checkbox_dualsense_usb">通过USB连接DualSense时，使用游戏提供的自适应扳机和灯条效果，需要授予Android一次USB访问权限。关闭后由Android处理普通震动；不支持电脑音频触觉反馈。</string>
     <string name="help_checkbox_sound_on_device">连接USB DualSense时，让串流声音从本机扬声器或耳机播放，而不是从手柄播放。适合希望继续使用设备音响时开启，此时音量键可调节串流音量。</string>
-    <string name="stream_help_take_screenshot">仅将视频画面保存到 Pictures/DELOS。</string>
 </resources>

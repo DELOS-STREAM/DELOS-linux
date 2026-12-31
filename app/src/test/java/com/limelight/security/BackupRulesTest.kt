@@ -23,7 +23,7 @@ class BackupRulesTest {
     }
 
     private val required = setOf(
-        "file:client.key", "file:client.crt", "file:uniqueid", "database:.", "file:diagnostics", "file:xbox-cloud", "sharedpref:.",
+        "file:client.key", "file:client.crt", "file:uniqueid", "database:.", "file:diagnostics", "file:xbox-cloud", "sharedpref:.", "root:app_webview",
     )
 
     @Test

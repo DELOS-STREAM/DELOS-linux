@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.view.PixelCopy
 import android.view.SurfaceView
+import com.limelight.LimeLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,7 +42,7 @@ object StreamScreenshot {
             scope.launch {
                 val saved = try {
                     val sdr = picture?.let {
-                        withContext(Dispatchers.IO) { Bitmap.createBitmap(stageArgb(it.pixels, it.width, it.height, pq), it.width, it.height, Bitmap.Config.ARGB_8888) }
+                        converted { Bitmap.createBitmap(stageArgb(it.pixels, it.width, it.height, pq), it.width, it.height, Bitmap.Config.ARGB_8888) }
                     }
                     deliver(context, sdr, onPicture)
                 } finally {
@@ -49,6 +50,16 @@ object StreamScreenshot {
                 }
                 onResult.accept(saved)
             }
+        }
+    }
+
+    /** The 8-bit picture [convert] makes; null when the memory for it is not there (a 4K picture on a small heap): the stream goes on. */
+    private suspend fun converted(convert: () -> Bitmap): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            convert()
+        } catch (e: OutOfMemoryError) {
+            LimeLog.warning("Screenshot: $e")
+            null
         }
     }
 
@@ -84,7 +95,7 @@ object StreamScreenshot {
             PixelCopy.request(surface, bitmap, { result ->
                 scope.launch {
                     val saved = try {
-                        val sdr = if (result == PixelCopy.SUCCESS) withContext(Dispatchers.IO) { toSdr(bitmap, pq) } else null
+                        val sdr = if (result == PixelCopy.SUCCESS) converted { toSdr(bitmap, pq) } else null
                         deliver(context, sdr, onPicture)
                     } finally {
                         bitmap.recycle()

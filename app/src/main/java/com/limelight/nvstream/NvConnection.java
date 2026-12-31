@@ -41,6 +41,7 @@ import com.limelight.nvstream.http.LimelightCryptoProvider;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
+import com.limelight.nvstream.http.QuitTimeoutException;
 import com.limelight.nvstream.input.HostInput;
 import com.limelight.nvstream.input.KeyboardPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
@@ -436,21 +437,25 @@ public class NvConnection implements StreamConnection {
 
     protected boolean quitAndLaunch(NvHTTP h, ConnectionContext context) throws IOException,
             XmlPullParserException {
+        boolean quit;
         try {
-            if (!h.quitApp()) {
-                context.connListener.displayMessage(appContext.getString(R.string.conn_quit_failed));
-                return false;
-            } 
-        } catch (HostHttpResponseException e) {
-            if (e.getErrorCode() == 599) {
-                context.connListener.displayMessage(appContext.getString(R.string.conn_quit_foreign, e.getErrorCode()));
+            quit = h.quitApp();
+        } catch (IOException e) {
+            if (gate.isStopRequested()) return false;
+            if (e instanceof HostHttpResponseException && ((HostHttpResponseException) e).getErrorCode() == 599) {
+                context.connListener.displayMessage(appContext.getString(R.string.conn_quit_foreign, 599));
                 return false;
             }
-            else {
-                throw e;
-            }
+            // Any other time-out is a PC that is busy or away for a moment: the start tries again
+            if (!(e instanceof QuitTimeoutException)) throw e;
+            quit = false;
         }
-
+        // The PC may take minutes to quit: a start the player left meanwhile launches nothing
+        if (gate.isStopRequested()) return false;
+        if (!quit) {
+            context.connListener.displayMessage(appContext.getString(R.string.conn_quit_failed));
+            return false;
+        }
         return launchNotRunningApp(h, context);
     }
     

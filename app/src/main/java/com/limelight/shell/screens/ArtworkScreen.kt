@@ -193,6 +193,7 @@ import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.rowNavGrid
 import com.limelight.shell.ui.rowNavScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
@@ -325,7 +326,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     LaunchedEffect(store.enabled) {
         if (store.enabled && store.eligible(app) && !store.searched(pc, app)) {
             busy = true
-            runCatching { SgdbRetry.run { store.fetch(pc, app) } }.onFailure { shell.showToast(sgdbErrorText(res, it, R.string.artwork_unreachable), Symbols.ERROR) }
+            outcome { SgdbRetry.run { store.fetch(pc, app) } }.onFailure { shell.showToast(sgdbErrorText(res, it, R.string.artwork_unreachable), Symbols.ERROR) }
             busy = false
         }
     }
@@ -353,7 +354,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                 if (previous == null || previous.tab != tab || previous.gameId != gameId) choices = Choices.Loading
                 refreshing = true
                 try {
-                    choices = runCatching { SgdbRetry.run { store.choices(pc, app, tab.kind, filters.copy(sort = ArtSort.SCORE)) } }
+                    choices = outcome { SgdbRetry.run { store.choices(pc, app, tab.kind, filters.copy(sort = ArtSort.SCORE)) } }
                         .map { list -> loadedLists[key] = list; ready(list) }
                         .getOrElse { Choices.Failed(it) }
                 } finally {
@@ -1366,11 +1367,14 @@ private fun GridMessage(icon: String, title: String, text: String?) {
     }
 }
 
+/** What came of a request to SteamGridDB; one that ended with the page or with a newer choice did not fail, it only stops. */
+private inline fun <T> outcome(block: () -> T): Result<T> = runCatching(block).onFailure { if (it is CancellationException) throw it }
+
 private fun apply(res: ShellText, scope: CoroutineScope, shell: ShellState, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, tab: ArtTab, image: SgdbImage?) {
     feedback.play(Cue.SELECT)
     scope.launch {
         if (image != null) shell.showToast(res.getString(tab.downloading), Symbols.DOWNLOAD)
-        runCatching { store.apply(pc, app, tab.kind, image) }
+        outcome { store.apply(pc, app, tab.kind, image) }
             .onSuccess { shell.showToast(res.getString(tab.updated), Symbols.CHECK_CIRCLE) }
             .onFailure {
                 feedback.play(Cue.ERROR)
@@ -1403,7 +1407,7 @@ private fun searchDialog(res: ShellText, scope: CoroutineScope, shell: ShellStat
 private fun changeGame(res: ShellText, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, term: String) {
     scope.launch {
         shell.showToast(res.getString(R.string.artwork_searching_toast, term), Symbols.SEARCH)
-        val found = runCatching { store.search(term) }.getOrElse {
+        val found = outcome { store.search(term) }.getOrElse {
             feedback.play(Cue.ERROR)
             shell.showToast(sgdbErrorText(res, it, R.string.artwork_unreachable), Symbols.ERROR)
             return@launch
@@ -1412,7 +1416,7 @@ private fun changeGame(res: ShellText, scope: CoroutineScope, shell: ShellState,
             MenuItem(Symbols.SPORTS_ESPORTS, game.year?.let { res.getString(R.string.artwork_game_with_year, game.name, it) } ?: game.name) {
                 scope.launch {
                     shell.showToast(res.getString(R.string.artwork_downloading_game_toast, game.name), Symbols.DOWNLOAD)
-                    runCatching { store.setGame(pc, app, game) }
+                    outcome { store.setGame(pc, app, game) }
                         .onSuccess { shell.showToast(res.getString(R.string.artwork_matched_toast, game.name), Symbols.CHECK_CIRCLE) }
                         .onFailure { shell.showToast(sgdbErrorText(res, it, R.string.artwork_download_failed), Symbols.ERROR) }
                 }

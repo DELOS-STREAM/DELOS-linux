@@ -244,5 +244,4 @@
     <string name="stream_help_format_command">Führt %1$s sofort am PC aus; in Vibepollo oder Apollo eingerichtet.</string>
     <string name="help_checkbox_dualsense_usb">Steuert einen per USB verbundenen DualSense direkt für adaptive Trigger und die Lichtleiste des Spiels. Android fragt einmal nach USB-Zugriff. Aus übernimmt Android einfache Vibrationen. Audio-Haptik am PC wird nicht unterstützt.</string>
     <string name="help_checkbox_sound_on_device">Leitet bei einem USB-DualSense den Stream-Ton an Lautsprecher oder Kopfhörer dieses Geräts statt an den Controller. So hörst du am Handheld; die Lautstärketasten regeln die Stream-Lautstärke.</string>
-    <string name="stream_help_take_screenshot">Nur Video in Pictures/DELOS speichern.</string>
 </resources>

@@ -283,7 +283,9 @@ a plain keyboard source.
 3. Keys the keyboard itself holds are released when it is hidden.
 4. Every latched modifier (Shift, Ctrl, Alt, Win) is released when the keyboard is hidden: each gets its key up and
    the latch is cleared (`ModifierLatch.releaseAll`).
-5. Items 3 and 4 apply whichever way the keyboard closes (Start, Back, Hide, the menu toggle, PiP), so nothing stays down on the
+5. Where the stream lets go of every key while the keyboard stays up (the stream menu over it, a lost focus), so does the keyboard, latched modifiers included:
+   it never shows a Shift that the PC no longer has (`FullKeyboardState.letGo`). A D-pad or stick held then stops moving the focus.
+6. Items 3 and 4 apply whichever way the keyboard closes (Start, Back, Hide, the menu toggle, PiP), so nothing stays down on the
    PC.
 
 ### Interception

@@ -85,7 +85,17 @@ class ScopeCopyTest {
         assertEquals("a pacing the consoles do not have", setOf(REFUSES), answers("frame_pacing", PC, "warp").values.toSet())
     }
 
+    @Test fun aBitrateIsNotForAConsoleThatPicksItItself() {
+        assertEquals("both start with the automatic one", setOf(REFUSES), answers("seekbar_bitrate_kbps", PC, 21_000).values.toSet())
+        val before = ps().getInt("seekbar_bitrate_kbps", 0)
+        give("seekbar_bitrate_kbps", PC, 21_000)
+        assertEquals(before, ps().getInt("seekbar_bitrate_kbps", 0))
+        xbox.edit().putBoolean(PsPrefs.AUTO_BITRATE, false).commit()
+        assertEquals(mapOf("PlayStation" to REFUSES, "XBOX" to TAKES), answers("seekbar_bitrate_kbps", PC, 21_000))
+    }
+
     @Test fun aSliderStaysInTheOthersRange() {
+        for (prefs in listOf(ps(), xbox)) prefs.edit().putBoolean(PsPrefs.AUTO_BITRATE, false).commit()
         assertEquals("an XBOX ends at 30 Mbps, a PlayStation at 50", mapOf("PlayStation" to TAKES, "XBOX" to REFUSES), answers("seekbar_bitrate_kbps", PC, 45_000))
         assertEquals(REFUSES, answers("seekbar_bitrate_kbps", PC, 90_000)["PlayStation"])
         ps().edit().putBoolean(PsPrefs.UNLOCK_BITRATE, true).commit()
@@ -102,6 +112,14 @@ class ScopeCopyTest {
         give("checkbox_sound_on_device", PC, false)
         assertEquals(false, ps(false).getBoolean(PsPrefs.SOUND_ON_DEVICE, true))
         assertEquals("a PS4 has no HDR row", setOf("PC"), answers("checkbox_enable_hdr", PLAYSTATION, true).keys)
+    }
+
+    @Test fun anXboxSendsOneFormatAndTakesNoOther() {
+        assertEquals("H.264 is what it sends", SAME, answers("video_format", PC, "neverh265")["XBOX"])
+        for (codec in listOf("forceh265", "forceav1", "auto")) assertEquals(codec, REFUSES, answers("video_format", PC, codec)["XBOX"])
+        val before = HashMap(xbox.all)
+        give("video_format", PLAYSTATION, "forceh265")
+        assertEquals(before, HashMap(xbox.all))
     }
 
     @Test fun aCopyToThePcIsPutBackWhole() {
@@ -142,6 +160,16 @@ class ScopeCopyTest {
         assertEquals("The same for PC, PlayStation and XBOX.", scopes.line(version)!!.text)
         assertEquals("an app with one platform says nothing", emptyList<Any>(), scopes(PC, rumble, shown = listOf(PC)).badges(rumble.key))
         assertNull(scopes.line(null))
+    }
+
+    @Test fun aRowThisDeviceHidesElsewhereIsNamedNowhere() {
+        val usb = toggle(PsPrefs.DUALSENSE_USB)
+        assertEquals("Applies only to PlayStation. PC has its own value.", scopes(PLAYSTATION, usb).line(usb)!!.text)
+        // The desktop shows no USB rows on the PC's side
+        val narrow = ScopeCopy.of(context, profiles, res, SettingsCapabilities(emptyList(), 0, 60f, false, false, false, false, setOf("checkbox_dualsense_usb")), all)
+        val line = SettingsScopes(res, ShellState(Screen.Start), PLAYSTATION, listOf(usb), emptyMap<String, Any>(), profiles, narrow, all).line(usb)!!
+        assertTrue(line.text, res.getString(R.string.settings_scope_nowhere_else) in line.text)
+        narrow.close()
     }
 
     @Test fun holdingARowOffersItsValueToTheOthersWithUndo() {

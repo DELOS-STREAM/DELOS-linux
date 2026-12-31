@@ -2,6 +2,8 @@ package com.limelight.shell.ps
 
 import android.app.ActivityOptions
 import android.content.ContextWrapper
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
 import com.limelight.DelosStreamActivity
@@ -30,6 +32,18 @@ internal fun rememberPsSignIn(internet: Boolean = false, result: (PsSignInOutcom
         })
     }
     return { launcher.launch(internet) }
+}
+
+/**
+ * Deletes what Sony's sign-in page keeps on this device (cookies and web storage). Its cookies are a sign-in to the PlayStation account of
+ * their own, so they go before the page opens, when it closes, and at Sign out of PSN (older versions left them).
+ */
+internal fun forgetPsSignInPage() {
+    // A device without a WebView has no page to forget, and says so with an exception
+    runCatching {
+        CookieManager.getInstance().apply { removeAllCookies(null); flush() }
+        WebStorage.getInstance().deleteAllData()
+    }
 }
 
 /** Whether a Kishi V3 Pro XL is plugged in: it plays a console's DualSense haptics as Sensa HD frames ([PsSettingsLogic.shows]). */

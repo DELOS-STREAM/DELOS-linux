@@ -24,7 +24,8 @@ import javax.net.ssl.X509TrustManager;
 /**
  * Test helper: a minimal HTTPS host on the loopback interface that presents one self-signed
  * certificate, asks for (but does not require) a client certificate like a GameStream host, and
- * answers every request with the same body. Records each request that got through the handshake.
+ * answers every request with the same body (null: takes the request and never answers). Records
+ * each request that got through the handshake.
  */
 public final class FakeTlsHost implements Closeable {
     static final class Request {
@@ -45,7 +46,7 @@ public final class FakeTlsHost implements Closeable {
     private final byte[] body;
 
     public FakeTlsHost(TestIdentity identity, String body) throws Exception {
-        this.body = body.getBytes(StandardCharsets.UTF_8);
+        this.body = body == null ? null : body.getBytes(StandardCharsets.UTF_8);
 
         KeyStore keyStore = KeyStore.getInstance("PKCS12");
         keyStore.load(null, null);
@@ -96,6 +97,11 @@ public final class FakeTlsHost implements Closeable {
                     clientCertificates = null;
                 }
                 requests.add(new Request(requestLine.split(" ")[1], clientCertificates));
+                if (body == null) {
+                    // Until the client gives up, or this host's own time-out
+                    reader.read();
+                    continue;
+                }
                 OutputStream out = connection.getOutputStream();
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: "
                         + body.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));

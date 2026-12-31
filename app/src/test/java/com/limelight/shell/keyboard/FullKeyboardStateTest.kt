@@ -112,4 +112,35 @@ class FullKeyboardStateTest {
         up(KeyEvent.KEYCODE_BUTTON_START)
         assertTrue(state.open)
     }
+
+    private fun hat(action: Int, x: Float) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val place = android.view.MotionEvent.PointerCoords().also { it.setAxisValue(android.view.MotionEvent.AXIS_HAT_X, x) }
+        val event = android.view.MotionEvent.obtain(now, now, action, 1, arrayOf(android.view.MotionEvent.PointerProperties()), arrayOf(place),
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_JOYSTICK, 0)
+        assertTrue(state.onControllerMotion(event))
+        event.recycle()
+    }
+
+    @Test
+    fun aDpadHeldAsTheFocusGoesStopsMoving() {
+        state.settled()
+        hat(android.view.MotionEvent.ACTION_MOVE, 1f)
+        val at = state.focus
+        // Android's cancel repeats where the hat was
+        hat(android.view.MotionEvent.ACTION_CANCEL, 1f)
+        idle(PAD_REPEAT_DELAY_MS + 5 * PAD_REPEAT_INTERVAL_MS)
+        assertEquals(at, state.focus)
+    }
+
+    /** On an external display the stream menu opens over it without any focus going. */
+    @Test
+    fun aDpadHeldAsTheStreamMenuOpensStopsMoving() {
+        state.settled()
+        hat(android.view.MotionEvent.ACTION_MOVE, 1f)
+        val at = state.focus
+        state.letGo()
+        idle(PAD_REPEAT_DELAY_MS + 5 * PAD_REPEAT_INTERVAL_MS)
+        assertEquals(at, state.focus)
+    }
 }

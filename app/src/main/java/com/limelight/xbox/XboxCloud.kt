@@ -169,6 +169,9 @@ internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTok
         /** The failures of one login that are the other's as well. */
         val FOR_ALL = setOf(XboxFailure.NO_NETWORK, XboxFailure.SIGNED_OUT, XboxFailure.CANCELLED)
 
+        /** The account may not use this offer; any other refusal of a login may be gone at the next try. */
+        fun definite(refusal: XboxException) = refusal.code == "OfferingAccessDenied" || refusal.status == 404
+
         /** What the last cloud stream of this run of the app found out, for the test screen. Numbers and codes only. */
         @Volatile var lastRun: List<String> = emptyList()
 

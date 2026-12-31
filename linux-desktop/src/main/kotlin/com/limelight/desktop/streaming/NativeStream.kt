@@ -31,6 +31,7 @@ import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.desktop.protocol.SelectedApplication
 import com.limelight.diag.DiagLog
 import com.limelight.diag.QuitLog
+import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.nvstream.NvConnectionListener
 import com.limelight.desktop.nativeapi.NativePsMedia
@@ -1056,28 +1057,13 @@ internal class NativeStream(
         }
     }
 
-    /**
-     * Quit game after the stop: the PC keeps tearing the stream down for a while and refuses the quit until then, so it is asked again
-     * (DelosStreamActivity's stop thread: 12 attempts, 1 s then 1.5 s apart); the result is a toast of the app, as there.
-     */
+    /** Quit game after the stop ([QuitTries]); the result is a toast of the app, as DelosStreamActivity's stop thread shows it. */
     private fun quitGame(transport: LinuxGameStreamTransport, appName: String) {
-        var failure: String? = null
-        var quit = false
-        var attempt = 0
         DiagLog.i(QuitLog.TAG, "Quit from the stream menu") // l10n-ignore
-        while (attempt < QUIT_ATTEMPTS && !quit) {
-            Thread.sleep(if (attempt == 0) 1000L else 1500L)
-            try {
-                quit = transport.quitApp()
-                failure = null
-            } catch (e: Exception) {
-                failure = e.message
-            }
-            attempt++
-        }
-        val message = if (quit) getString(R.string.applist_quit_success) + " " + appName
-            else failure?.takeIf { it.isNotEmpty() } ?: getString(R.string.stream_quit_failed, appName)
-        java.awt.EventQueue.invokeLater { DelosToast.show(app, message, DelosToast.LONG, if (quit) ToastKind.SUCCESS else ToastKind.ERROR) }
+        val result = QuitTries.run { transport.quitApp(NvHTTP.QUIT_READ_TIMEOUT_STREAM_END) }
+        val message = if (result.quit) getString(R.string.applist_quit_success) + " " + appName
+            else result.refusal ?: getString(R.string.stream_quit_failed, appName)
+        java.awt.EventQueue.invokeLater { DelosToast.show(app, message, DelosToast.LONG, if (result.quit) ToastKind.SUCCESS else ToastKind.ERROR) }
     }
 
     /**
@@ -1650,8 +1636,6 @@ internal class NativeStream(
         private val RUMBLE_TIMER = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task ->
             Thread(task, "DELOS rumble").apply { isDaemon = true }
         }
-
-        const val QUIT_ATTEMPTS = 12
 
         /** Steam's on-screen keyboard (what Steam+X opens). */
         const val STEAM_KEYBOARD = "steam://open/keyboard"

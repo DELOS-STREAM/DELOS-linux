@@ -101,8 +101,8 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                 new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                     @Override
                     public void run() {
-                        // Continue the state machine
-                        handleUsbDeviceState(device);
+                        // Continue the state machine, unless the stream has ended meanwhile: nobody would give the controller back
+                        if (started) handleUsbDeviceState(device);
                     }
                 }, 1000);
             }

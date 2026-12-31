@@ -19,7 +19,7 @@ import com.limelight.xbox.XboxPrefs
  * "Use 1080p also for": what every other place holds for an own row, and giving it this one's value. A place is one file of settings, so a PS5
  * and a PS4 are two; [places] has them in the order they are shown.
  */
-internal class ScopeCopy(private val places: List<Place>) {
+internal class ScopeCopy(private val places: List<Place>, /** The rows this device shows nowhere. */ val hidden: Set<String> = emptySet()) {
     /** The settings of one kind of device: whether it has the row of a key ([has]) and can hold a value there ([offers]). */
     class Place(
         val side: PlatformSide, val name: String, val prefs: SharedPreferences, val stream: StreamSettingsStore, val kind: ConsoleSettingsKind? = null,
@@ -73,15 +73,20 @@ internal class ScopeCopy(private val places: List<Place>) {
     private fun spec(place: Place, key: String) = place.stream.catalog.all.firstOrNull { it.key == key }
 
     /** What the row of [place] shows: the stored value, else the default. */
-    private fun held(place: Place, key: String): Any? = place.stream.values.value[key] ?: PsPrefs.DEFAULTS[key] ?: spec(place, key)?.default
+    private fun held(place: Place, key: String): Any? =
+        if (key == XBOX_FORMAT) H264 else place.stream.values.value[key] ?: PsPrefs.DEFAULTS[key] ?: spec(place, key)?.default
 
     companion object {
-        /** An XBOX names a size by its lines, a PC and a PlayStation by both sides; null: the other one has no such value. */
+        /** An XBOX names a size by its lines, a PC and a PlayStation by both sides, and it sends one format; null: the other one has no such value. */
         fun translate(from: String, to: String, value: Any): Any? = when {
+            to == XBOX_FORMAT -> value.takeIf { it == H264 }
             (from == XboxPrefs.SIZE) == (to == XboxPrefs.SIZE) -> value
             to == XboxPrefs.SIZE -> SIZES.entries.firstOrNull { it.value == value }?.key
             else -> SIZES[value]
         }
+
+        /** The codec row's value for the only format an XBOX sends (owner, 2026-12-28): its own row says it and stores nothing. */
+        private const val H264 = "neverh265"
 
         private val SIZES = mapOf("720" to "1280x720", "1080" to "1920x1080", "1440" to "2560x1440")
 
@@ -118,7 +123,7 @@ internal class ScopeCopy(private val places: List<Place>) {
                     }
                     PlatformSide.XBOX -> listOf(console(res.getString(side.label), XboxPrefs.prefs(context), xboxKind()))
                 }
-            })
+            }, hidden)
         }
     }
 }

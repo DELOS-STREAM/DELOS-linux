@@ -298,9 +298,11 @@ fun rememberImeAvoidance(): ImeAvoidance {
     }
     // The poll: only while a text field has focus, which is the only time the keyboard can matter
     LaunchedEffect(avoidance) {
-        while (true) {
-            delay(POLL_MS)
-            if (avoidance.hasField) avoidance.poke()
+        snapshotFlow { avoidance.hasField }.collectLatest { field ->
+            while (field) {
+                delay(POLL_MS)
+                avoidance.poke()
+            }
         }
     }
     LaunchedEffect(avoidance, density, margin, topMargin) {

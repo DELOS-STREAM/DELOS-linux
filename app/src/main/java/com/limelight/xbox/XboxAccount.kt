@@ -85,6 +85,9 @@ internal class XboxAccount(
     private var keptProfile: XboxKeptProfile? = null
     private var profileTriedAt: Long? = null
 
+    /** When the consoles were asked for last. */
+    private var listTriedAt = 0L
+
     private fun begin(work: suspend CoroutineScope.() -> Unit) {
         val before = job
         val out = signingOut
@@ -134,7 +137,7 @@ internal class XboxAccount(
                     flow.value = XboxAccountState(signedIn = false, signIn = XboxSignInState.Refused(refused.code))
                 } else {
                     flow.update { it.copy(signIn = XboxSignInState.Idle) }
-                    sideShown()
+                    askProfile()
                 }
             } catch (e: XboxException) {
                 log.line("sign-in ended: ${e.message}")
@@ -162,12 +165,16 @@ internal class XboxAccount(
         }
     }
 
-    /** The XBOX side is on the screen: asks for the profile when the kept one, or the last try, is more than some minutes old. */
+    /**
+     * The XBOX side is on the screen: asks for the consoles when the last list did not come or is more than some minutes old (one may have been turned on
+     * or off since), and for the profile when the kept one, or the last try, is.
+     */
     fun sideShown() {
         // Microsoft ended the sign-in in the cloud library or a stream: the side learns it now, as from its own calls
         if (flow.value.signedIn == true && !tokens.signedIn) return refresh(all = false)
-        if (keptProfile.let { it != null && wall() - it.at in 0 until PROFILE_FRESH_MS }) return
-        if (profileTriedAt?.let { clock.now() - it < PROFILE_FRESH_MS } == true) return
+        if (flow.value.run { !loading && (failure != null || clock.now() - listTriedAt >= FRESH_MS) }) refresh(all = false)
+        if (keptProfile.let { it != null && wall() - it.at in 0 until FRESH_MS }) return
+        if (profileTriedAt?.let { clock.now() - it < FRESH_MS } == true) return
         askProfile()
     }
 
@@ -212,6 +219,7 @@ internal class XboxAccount(
 
     /** Gets the consoles; returns the refusal when the account itself was refused, for the sign-in that led here. */
     private suspend fun load(): XboxException? {
+        listTriedAt = clock.now()
         flow.update { it.copy(loading = true, failure = null) }
         try {
             // Whose consoles these are, before the list that may fail: those of the account before must not stay. What cannot be learned now, the next list tells
@@ -272,7 +280,8 @@ internal class XboxAccount(
     }
 
     private companion object {
-        const val PROFILE_FRESH_MS = 5 * 60_000L
+        /** So long a list of the consoles and a profile are good for when the side shows again. */
+        const val FRESH_MS = 5 * 60_000L
 
         /** The steps in which XBOX looks at the account, not at a console. */
         val ACCOUNT_STEPS = setOf("user token", "streaming token", "streaming login")

@@ -23,6 +23,8 @@ import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -53,6 +55,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     private lateinit var listener: NvConnectionListener
     private var feeder: VideoFeeder? = null
     private var audioSource: ConsoleAudio? = null
+    // The stream's receive thread sets the decoder, the sound and the microphone up (onStreamInfo), [stop] gives them back from
+    // another one: under one lock, or what is set up after [stop] looked would run on for ever
+    private val mediaLock = Any()
     @Volatile private var started = false
     @Volatile private var lastPacketMs = 0L
     private val rttInfo = AtomicLong(0)
@@ -165,15 +170,25 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             if (SystemClock.uptimeMillis() > until) return dropIt("no packet within $RESUME_PACKET_MS ms")
             try { Thread.sleep(50) } catch (_: InterruptedException) { return dropIt("the start was left") }
         }
-        ctrl = taken.ctrl
-        stream = s
-        ps5 = c.console.target.ps5
-        internetSession = taken.internet
-        sessionNetwork = network
+        val l = streamListener(taken.request, taken.internet)
+        // From here on the session is stop()'s: it clears [running] before it takes the lock and looks for the session after it, so
+        // it finds this one whole and parks or closes it
+        val wanted = synchronized(mediaLock) {
+            if (running) {
+                ctrl = taken.ctrl
+                stream = s
+                streamInfo = taken.info
+                sessionRequest = taken.request
+                ps5 = c.console.target.ps5
+                internetSession = taken.internet
+                sessionNetwork = network
+                s.listener = l
+            }
+            running
+        }
+        if (!wanted) return dropIt("the start was left")
         listener.stageComplete(STAGE_WAKE)
         listener.stageStarting(STAGE_STREAM)
-        val l = streamListener(taken.request, taken.internet)
-        s.listener = l
         l.onStreamInfo(taken.info.width, taken.info.height, taken.info.videoHeader, taken.info.audioHeader)
         s.requestKeyframe()
         return true
@@ -293,7 +308,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     /** This device's address when the running session opened (PsRoutes.localAddress), for PsSessionPark. */
     @Volatile private var sessionNetwork: String? = null
 
-    /** What follows the session id on ctrl (protocol 4.5, "After SESSION_ID"). */
+    /** What follows the session id on ctrl (protocol 4.5, "After SESSION_ID"); the microphone is muted until it is connected. */
     private fun sendSessionFeatures(session: PsCtrl) {
         session.send(PsCtrl.MIC_TOGGLE, byteArrayOf(0, 1, 1, 0x59)); session.send(PsCtrl.MIC_TOGGLE, byteArrayOf(0, 1, 1, 0x59)); session.send(PsCtrl.DISPLAY_DEVICES, ByteArray(4))
     }
@@ -305,46 +320,48 @@ class PsConnection(context: Context, private val consoleId: String, private val 
      */
     private fun reconnect(): Boolean {
         val c = console ?: return false
-        // A session that opens but never sends a packet is not tried for ever: three such reconnects in a row end the stream
-        consecutiveReconnects = if (packetSinceReconnect) 1 else consecutiveReconnects + 1
-        if (consecutiveReconnects > MAX_QUIET_RECONNECTS) { PsLog.i(TAG, "no packet after $MAX_QUIET_RECONNECTS reconnects"); return false }
+        // A LAN session stays on the LAN (a Wi-Fi drop must not become a PSN connection over mobile data) unless the player turned on
+        // the handover to internet play (PsPrefs.INTERNET_HANDOVER); a found console still takes the LAN first
+        val handover = !internetSession && psPrefs.getBoolean(PsPrefs.INTERNET_HANDOVER, false)
+        val internet = internetSession || handover
+        if (!reconnects.begin(packetSinceReconnect, if (internet) RECONNECT_INTERNET_MS else RECONNECT_MS)) {
+            PsLog.i(TAG, "no packet after ${PsReconnects.MAX_QUIET} reconnects")
+            return false
+        }
         packetSinceReconnect = false
         PsLog.i(TAG, "no packet for ${SILENCE_MS / 1000} s: reconnecting")
         abandonSession()
         // The path may have changed (another access point): Senkusha measures it again, and don't-fragment follows the new result
         synchronized(NETWORK) { NETWORK.remove(c.id) }
         synchronized(FOUND) { FOUND.remove(c.id) }
-        // A LAN session stays on the LAN (a Wi-Fi drop must not become a PSN connection over mobile data) unless the player turned on
-        // the handover to internet play (PsPrefs.INTERNET_HANDOVER); a found console still takes the LAN first
-        val handover = !internetSession && psPrefs.getBoolean(PsPrefs.INTERNET_HANDOVER, false)
-        val internet = internetSession || handover
-        val until = SystemClock.uptimeMillis() + if (internet) RECONNECT_INTERNET_MS else RECONNECT_MS
-        while (running && SystemClock.uptimeMillis() < until) {
+        while (running && reconnects.goesOn) {
             try {
                 // The resolution is always the player's choice (owner, 2026-12-12): a reconnect never lowers it
                 openSession(c, ctrlTries = 3, internet = internet, handover = handover)
                 if (stream != null) {
-                    lastPacketMs = SystemClock.uptimeMillis()
-                    feeder?.lost()
-                    // The new ctrl session has no microphone until it is told again (8.5 step 1)
-                    microphone?.takeIf { it.available }?.let { mic ->
-                        runCatching { ctrl?.send(PsCtrl.MIC_CONNECT, byteArrayOf(0, 0)) }
-                        setMicrophoneMuted(mic.muted)
-                    }
-                    PsLog.i(TAG, "reconnected")
+                    reconnected()
                     return true
                 }
             } catch (e: Exception) {
                 PsLog.w(TAG, "reconnect: ${e.message}")
                 abandonSession()
+                if (e is PsUndescribed) reconnects.undescribed()
                 Thread.sleep(1000)
             }
         }
         return false
     }
 
-    // Reconnects in a row that brought no packet, and whether one came since the last reconnect
-    private var consecutiveReconnects = 0
+    /** The new session runs. Its stream info gave the feeder the parameter sets and the wait for a keyframe already. */
+    private fun reconnected() {
+        lastPacketMs = SystemClock.uptimeMillis()
+        // The new ctrl session has no microphone until it is told again (8.5 step 1)
+        microphone?.takeIf { it.available }?.let(::connectMicrophone)
+        PsLog.i(TAG, "reconnected")
+    }
+
+    private val reconnects = PsReconnects()
+    // Whether a packet came since the last reconnect
     @Volatile private var packetSinceReconnect = true
 
     /**
@@ -386,7 +403,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     private fun metered(): Boolean = PsRoutes.metered?.invoke(appContext) == true
 
     private fun streamListener(request: PsStreamRequest, internet: Boolean) = object : PsStreamListener {
-        override fun onStreamInfo(width: Int, height: Int, videoHeader: ByteArray, audioHeader: ByteArray?) {
+        override fun onStreamInfo(width: Int, height: Int, videoHeader: ByteArray, audioHeader: ByteArray?): Unit = synchronized(mediaLock) {
+            if (!running) return
             // A new session after a reconnect: the decoder keeps running, the feeder takes the parameter sets and waits for a keyframe
             if (started) { feeder?.profile(width, height, videoHeader); feeder?.lost(); return }
             streamInfo = PsStreamInfo(width, height, videoHeader, audioHeader)
@@ -403,6 +421,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                 if (listener.lowerVideoMode(null)) startAgain()
                 return
             }
+            // The stream was left while the decoder was set up, which takes a while: nothing more starts
+            if (!running) { v.cleanup(); return }
             v.start()
             feeder = VideoFeeder(v, request.codec != PsCodec.H264, videoHeader, PsPrefs.videoQueue(psPrefs, internet)).also { it.start() }
             if (audioHeader != null) {
@@ -437,7 +457,13 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
         override fun onAudioRepeat(opus: ByteArray, frameIndex: Int) { audioSource?.offerRepeat(opus, frameIndex) }
 
-        override fun onRumble(left: Int, right: Int) = listener.rumble(activePad.toShort(), (left * 257).toShort(), (right * 257).toShort())
+        override fun onRumble(left: Int, right: Int) {
+            val pad = activePad
+            listener.rumble(pad.toShort(), (left * 257).toShort(), (right * 257).toShort())
+            // Another pad took over meanwhile, and its end has already been there
+            if (pad != activePad) listener.rumble(pad.toShort(), 0, 0)
+        }
+
         // A DualSense on USB plays the PCM on its voice coils; a Kishi V3 Pro XL as Sensa HD frames (RazerHapticsStream.playWaveform)
         override fun onHaptics(pcm: ByteArray): Boolean =
             dualSenseHaptics()?.also { it.play(pcm) } != null || listener.consoleHaptics(activePad.toShort(), pcm)
@@ -521,12 +547,13 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         connectThread?.interrupt()
         // A start still on its way (internet play: PSN, STUN, holes) ends now, not after its own time-outs
         route?.let { r -> thread(name = "ps-route-close", isDaemon = true) { runCatching { r.close() } } }
-        feeder?.stop(); feeder = null
         // The audio renderer is set up only when the console sent an audio header
-        val hadAudio = audioSource != null
-        audioSource?.close(); audioSource = null
+        val hadAudio = synchronized(mediaLock) {
+            feeder?.stop(); feeder = null
+            microphone?.close(); microphone = null
+            (audioSource != null).also { audioSource?.close(); audioSource = null }
+        }
         synchronized(hapticsLock) { haptics?.close(); haptics = null; hapticsTriedAt = 0L }
-        microphone?.close(); microphone = null
         if (restOnStop) runCatching { ctrl?.send(PsCtrl.GOTO_BED) }.onFailure { PsLog.w(TAG, "rest mode: ${it.message}") }
         val s = stream; val info = streamInfo; val request = sessionRequest
         if (parkOnStop && !restOnStop && s != null && s.alive && info != null && request != null) {
@@ -571,9 +598,21 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     @Volatile private var activePad = 0
     private val padIsPlayStation = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
 
+    /** The pads whose rumble is about to be ended, and the thread that does it; it goes by itself. */
+    private val rumbleEnding = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    private val rumbleEnds = ThreadPoolExecutor(0, 1, 1, TimeUnit.SECONDS, LinkedBlockingQueue()) { task ->
+        Thread(task, "ps-rumble-end").apply { isDaemon = true }
+    }
+
     private fun usePad(number: Int) {
+        val last = activePad
         activePad = number
         firstPadIsPlayStation = padIsPlayStation[number] ?: false
+        // The rumble's end is no longer sent to the pad before it. Not from here: a USB pad's motors answer slowly, and the state and the keys wait
+        if (started && last != number && rumbleEnding.add(last)) rumbleEnds.execute {
+            rumbleEnding.remove(last)
+            if (last != activePad) listener.rumble(last.toShort(), 0, 0)
+        }
         if (started) Handler(Looper.getMainLooper()).post {
             listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_GYRO, GyroAim.RATE_HZ)
             listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_ACCEL, GyroAim.RATE_HZ)
@@ -605,6 +644,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             val used = buttonFlags != 0 || (leftTrigger.toInt() and 0xFF) > TAKE_OVER_TRIGGER || (rightTrigger.toInt() and 0xFF) > TAKE_OVER_TRIGGER ||
                 maxOf(Math.abs(leftStickX.toInt()), Math.abs(leftStickY.toInt()), Math.abs(rightStickX.toInt()), Math.abs(rightStickY.toInt())) > TAKE_OVER_STICK
             if (!used) return
+            // What the other one still holds ends with its turn: its releases are not heard any more
+            selectDownMs = 0L
+            selectExtra = 0
             usePad(controllerNumber.toInt())
         }
         // A pad without Create and a touchpad (a handheld's built-in controls, owner 2026-11-23): Select (the upper left menu
@@ -691,7 +733,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     /** Touchpad pointers (0..1 of the pad) as the console's touch coordinates (8.3). */
     override fun sendControllerTouchEvent(controllerNumber: Byte, eventType: Byte, pointerId: Int, x: Float, y: Float, pressure: Float): Int {
-        if (controllerNumber.toInt() != activePad) return 0
+        // A finger that was down as another pad took over still lifts
+        val begins = eventType == MoonBridge.LI_TOUCH_EVENT_DOWN || eventType == MoonBridge.LI_TOUCH_EVENT_MOVE
+        if (begins && controllerNumber.toInt() != activePad) return 0
         return touchpadContact(eventType, pointerId and 0x7F, x, y)
     }
 
@@ -738,14 +782,18 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     // --- Microphone (8.5, #124) ------------------------------------------------------------------------------------------------
 
     @Volatile private var microphone: PsStreamMicrophone? = null
+    private val micStateLock = Any()
 
     @Volatile private var microphoneInFront = true
 
     /** The console hears the player only while [inFront]. Not [setInFront], which Android tells every console: only DELOS for Linux asks for it. */
     fun setMicrophoneInFront(inFront: Boolean) {
         microphoneInFront = inFront
-        microphone?.inFront = inFront
+        microphone?.let(::followFront)
     }
+
+    /** Two threads may bring it here at once: each reads what holds by then. */
+    private fun followFront(mic: PsStreamMicrophone) = synchronized(mic) { mic.inFront = microphoneInFront }
 
     /** Whether the microphone is on for this stream (the setting and the permission). */
     override val microphoneAvailable: Boolean get() = microphone?.available == true
@@ -758,17 +806,36 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             PsLog.i(TAG, "microphone on in the settings but not permitted")
             return
         }
-        runCatching { ctrl?.send(PsCtrl.MIC_CONNECT, byteArrayOf(0, 0)) }
-        microphone = PsStreamMicrophone(microphoneInFront) { failed -> PsMicrophone(failed = failed) { frame -> stream?.sendMicrophone(frame) } }
-        // What changed meanwhile
-        microphone?.inFront = microphoneInFront
+        // Captures nothing before the console knows of it
+        val mic = PsStreamMicrophone(inFront = false) { failed -> PsMicrophone(failed = failed) { frame -> stream?.sendMicrophone(frame) } }
+        microphone = mic
+        connectMicrophone(mic)
+        followFront(mic)
     }
 
-    /** Mutes or unmutes the microphone: capture stops sending and the console shows the state (MIC_TOGGLE, 4.5). */
+    /** Tells the console of the microphone and whether it is muted: a session taken back may still have the mute of before (#121). */
+    private fun connectMicrophone(mic: PsStreamMicrophone) = synchronized(micStateLock) {
+        runCatching { ctrl?.send(PsCtrl.MIC_CONNECT, byteArrayOf(0, 0)) }.onFailure { PsLog.w(TAG, "microphone: ${it.message}") }
+        sendMicrophoneState(mic)
+    }
+
+    /** MIC_TOGGLE as chiaki-ng sends it: 1 is muted, 0 is not. Under [micStateLock]. */
+    private fun sendMicrophoneState(mic: PsStreamMicrophone) {
+        runCatching { ctrl?.send(PsCtrl.MIC_TOGGLE, byteArrayOf(0, 1, if (mic.muted) 1 else 0, 0x59)) }
+            .onFailure { PsLog.w(TAG, "microphone state: ${it.message}") }
+    }
+
+    /**
+     * Mutes or unmutes the microphone: capture stops sending and the console shows the state (MIC_TOGGLE, 4.5). The caller is the
+     * interface, whose thread Android lets write nothing to a TCP connection: a thread of its own tells the console, one at a time
+     * and always what holds by then, so the last change stands.
+     */
     override fun setMicrophoneMuted(muted: Boolean) {
         val mic = microphone ?: return
         mic.muted = muted
-        runCatching { ctrl?.send(PsCtrl.MIC_TOGGLE, byteArrayOf(0, 1, (if (muted) 0 else 1).toByte(), 0x59)) }
+        thread(name = "ps-mic-state", isDaemon = true) {
+            synchronized(micStateLock) { sendMicrophoneState(mic) }
+        }
     }
 
     override fun describeFailure(res: ShellText, stage: String, errorCode: Int, name: String, decoderFailed: Boolean): ResultText =
@@ -1014,8 +1081,6 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         private const val RECONNECT_INTERNET_MS = 60_000L
         /** Ctrl tries at the stored address when internet play follows (the console was not found by the search). */
         private const val ON_LINK_TRIES = 5
-        /** Reconnects in a row without a packet before the stream ends. */
-        private const val MAX_QUIET_RECONNECTS = 3
         /** A parked session silent for longer than this is closed instead of taken back. */
         private const val PARK_QUIET_MS = 5_000L
         /** A parked session taken back must show it still streams: a packet at most [FRESH_PACKET_MS] old within this long. */
@@ -1133,13 +1198,18 @@ internal object Nal {
     fun split(data: ByteArray): List<ByteArray> {
         val starts = ArrayList<Int>()
         var i = 0
-        while (i + 3 <= data.size) {
-            if (data[i].toInt() == 0 && data[i + 1].toInt() == 0 && data[i + 2].toInt() == 1) {
-                starts += if (i > 0 && data[i - 1].toInt() == 0) i - 1 else i
+        // Looks at the last of three bytes: more than 1 is no part of a start code, so most of a picture passes in steps of three
+        while (i + 3 <= data.size) when (data[i + 2].toInt()) {
+            0 -> i++
+            1 -> {
+                if (data[i].toInt() == 0 && data[i + 1].toInt() == 0) starts += if (i > 0 && data[i - 1].toInt() == 0) i - 1 else i
                 i += 3
-            } else i++
+            }
+            else -> i += 3
         }
         if (starts.isEmpty()) return if (data.isEmpty()) emptyList() else listOf(data)
+        // One unit, as most pictures are: the data itself
+        if (starts.size == 1 && starts[0] == 0) return if (data.size > payloadOffset(data)) listOf(data) else emptyList()
         return starts.mapIndexed { n, from -> data.copyOfRange(from, if (n + 1 < starts.size) starts[n + 1] else data.size) }
             .filter { it.size > payloadOffset(it) }
     }
@@ -1201,6 +1271,42 @@ internal object Nal {
             while (bit() == 0) { zeros++; if (zeros > 31) throw IllegalStateException("bad Exp-Golomb code") }
             return (1 shl zeros) - 1 + bits(zeros)
         }
+    }
+}
+
+/** How long and how often a quiet stream is tried again. */
+internal class PsReconnects(private val now: () -> Long = SystemClock::uptimeMillis) {
+    // Sessions in a row that brought no packet
+    private var quiet = 0
+    private var budgetMs = 0L
+    private var until = 0L
+
+    /**
+     * The stream went quiet: it is tried again for [budgetMs]. False when it is given up: a session that opens but never sends a
+     * packet ([packetSeen]) is not tried for ever, [MAX_QUIET] such ones in a row end the stream.
+     */
+    fun begin(packetSeen: Boolean, budgetMs: Long): Boolean {
+        quiet = if (packetSeen) 1 else quiet + 1
+        this.budgetMs = budgetMs
+        until = now() + budgetMs
+        return quiet <= MAX_QUIET
+    }
+
+    /** Whether another session may be tried. */
+    val goesOn: Boolean get() = now() < until
+
+    /**
+     * The console took the session but did not describe it ([PsUndescribed]), which can use up most of the time: it counts as one
+     * that brought no packet, and while more of those are left the next one has the whole time again.
+     */
+    fun undescribed() {
+        if (quiet >= MAX_QUIET) return
+        quiet++
+        until = now() + budgetMs
+    }
+
+    companion object {
+        const val MAX_QUIET = 3
     }
 }
 

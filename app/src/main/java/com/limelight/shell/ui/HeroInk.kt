@@ -19,8 +19,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 
-/** The game background that is shown right now and at which opacity (0 to 1); null where none is. */
-class ShownHero(val key: String, val opacity: Float)
+/** The game background that is shown right now and at which opacity (0 to 1); null where none is. [picture]: false for the placeholder art of an app without one. */
+class ShownHero(val key: String, val opacity: Float, val picture: Boolean)
 
 /** What the interface over the game background follows ([overHero]); null where there is none. */
 val LocalShownHero = androidx.compose.runtime.staticCompositionLocalOf<() -> ShownHero?> { { null } }
@@ -66,10 +66,10 @@ internal fun DelosColors.overHero(left: Float, top: Float, right: Float, bottom:
     val stage = LocalStage.current
     val hero = LocalShownHero.current()
     val choice = remember(dark) { InkChoice() }
-    val luma = hero?.let { HeroBitmaps.luma(it.key) }
-    if (hero == null) choice.other = false
+    val area = HeroArea.of(stage)
+    val luma = hero?.takeIf { it.picture }?.let { HeroBitmaps.luma(it.key, area) }
+    if (hero?.picture != true) choice.other = false
     else if (luma != null) {
-        val area = HeroArea.of(stage)
         // The hero area is the stage with a margin round it, centred on it
         val dx = (area.width - stage.stageWidth) / 2f
         val dy = (area.height - stage.stageHeight) / 2f
@@ -86,7 +86,7 @@ internal fun DelosColors.overHero(left: Float, top: Float, right: Float, bottom:
 /**
  * The words of a tag that lies on the game background, [content], as far as they have to change to read there ([Legibility.readable]): measured
  * against what the pill shows, the picture under its fades ([HeroShade]; [overview]: Game info's too) through the glass under [surface] and [fill]. Put the modifier on the pill. Outside a game
- * background, on a TV (its tags are plates) and until the picture is measured it is [content] itself.
+ * background, over an app's placeholder art, on a TV (its tags are plates) and until the first picture is measured it is [content] itself.
  */
 @Composable
 internal fun rememberTagInk(content: Color, surface: Color, fill: Color = Color.Transparent, overview: Boolean = false): Pair<Modifier, Color> {
@@ -99,11 +99,11 @@ internal fun rememberTagInk(content: Color, surface: Color, fill: Color = Color.
     var at by remember { mutableStateOf<IntOffset?>(null) }
     var wide by remember { mutableIntStateOf(0) }
     val choice = remember(content, colors.dark) { InkChoice() }
-    val luma = hero?.let { HeroBitmaps.luma(it.key) }
+    val area = HeroArea.of(stage)
+    val luma = hero?.takeIf { it.picture }?.let { HeroBitmaps.luma(it.key, area) }
     val place = at
-    if (hero == null) choice.ink = null
+    if (hero?.picture != true) { choice.ink = null; choice.other = false }
     else if (luma != null && place != null) {
-        val area = HeroArea.of(stage)
         val x = place.x * STEP + (area.width - stage.stageWidth) / 2f
         val y = place.y * STEP + (area.height - stage.stageHeight) / 2f
         val picture = luma.seen(x / area.width, y / area.height, (x + wide * STEP) / area.width, (y + PILL) / area.height, colors.bg, hero.opacity)

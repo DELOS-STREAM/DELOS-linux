@@ -399,4 +399,27 @@ public class StreamKeyHandlerTest {
         verifyNoMoreInteractions(controllers);
         verifyNoMoreInteractions(conn);
     }
+
+    /** The menu opened over the keyboard, or the focus went: the PC has let go of Shift, so the keyboard must not show it latched. */
+    @Test
+    public void aModifierLatchedOnTheFullKeyboardGoesWithTheKeysThePcLetsGo() {
+        Context context = ApplicationProvider.getApplicationContext();
+        host.fullKeyboard = new KeyBoardLayoutController(new FrameLayout(context), context, PlatformSide.PC, prefs);
+        host.fullKeyboard.show();
+        host.fullKeyboard.onControllerKey(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_Y));
+        assertTrue(shifted());
+        handler.releaseHeldKeys();
+        assertFalse(shifted());
+        assertTrue(host.fullKeyboard.isKeyboardVisible());
+    }
+
+    private boolean shifted() {
+        try {
+            java.lang.reflect.Field state = KeyBoardLayoutController.class.getDeclaredField("state");
+            state.setAccessible(true);
+            return ((com.limelight.shell.keyboard.FullKeyboardState) state.get(host.fullKeyboard)).getShifted();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
 }

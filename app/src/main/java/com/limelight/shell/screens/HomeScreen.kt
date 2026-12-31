@@ -412,9 +412,8 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     // If the element that had the focus before a menu opened is gone, the open overview or the focused game takes it back. Keyed on this PC's
     // requesters: a restorer made for an earlier PC would ask that PC's map, whose requesters no cover of this row uses
     val currentFocused by rememberUpdatedState(focused)
-    DisposableEffect(shell, requesters, overview) {
-        shell.restoreScreenFocus = { runCatching { if (overview.app != null && !overview.leaving) overview.takeFocus?.invoke() == true else requester(currentFocused).requestFocus() }.getOrDefault(false) }
-        onDispose { shell.restoreScreenFocus = null }
+    com.limelight.shell.ui.RestoresScreenFocus(requesters, overview) {
+        if (overview.app != null && !overview.leaving) overview.takeFocus?.invoke() == true else requester(currentFocused).requestFocus()
     }
     val actions = LocalGameActions.current
     val tracker = LocalFocusTracker.current
@@ -1342,9 +1341,9 @@ private const val UNMEASURED_HERO = .2f
 @Composable
 private fun heroLuminance(colors: DelosColors, stage: StageMetrics, heroOpacity: Float, left: Float, top: Float, right: Float, bottom: Float): Float? {
     val key = LocalShell.current.hero?.id ?: return null
-    val luma = HeroBitmaps.luma(key) ?: return null
-    if (heroOpacity <= 0f) return null
     val area = com.limelight.shell.ui.HeroArea.of(stage)
+    val luma = HeroBitmaps.luma(key, area) ?: return null
+    if (heroOpacity <= 0f) return null
     // The hero area is the stage with a margin round it, centred on it
     val dx = (area.width - stage.stageWidth) / 2f
     val dy = (area.height - stage.stageHeight) / 2f

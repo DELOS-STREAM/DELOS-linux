@@ -158,6 +158,7 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
 
         fun details(id: String, o: JsonObject) = CloudDetails(id, o.maybe("description"), o.maybe("summary"), o.maybe("publisher"), o.maybe("developer"), keptDay(o.text("released")),
             o.child("rating")?.let { CloudRating(it.text("name")!!, it.maybe("description"), it.long("age")?.toInt(), it.texts("reasons")) }, o.texts("features"), o.maybe("wide"),
-            o.texts("screenshots"), o.children("trailers").map { CloudTrailer(it.maybe("title"), it.text("stream")!!, it.maybe("poster")) }, players(o.text("players")))
+            // Records were kept before a trailer's host was looked at
+            o.texts("screenshots"), o.children("trailers").filter { XboxCatalogPictures.trailer(it.text("stream")!!) }.map { CloudTrailer(it.maybe("title"), it.text("stream")!!, it.maybe("poster")) }, players(o.text("players")))
     }
 }

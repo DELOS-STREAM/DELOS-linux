@@ -104,7 +104,7 @@ public class HomeOnAPcTest extends PadOnAStream {
     public void theMenuOrALostFocusForgetsIt() throws Exception {
         start(NvConnection.class);
         down(KeyEvent.KEYCODE_BUTTON_MODE);
-        handler.releaseGuide();
+        handler.releaseHeld();
         idle(HOLD);
         repeat(KeyEvent.KEYCODE_BUTTON_MODE);
         up(KeyEvent.KEYCODE_BUTTON_MODE);

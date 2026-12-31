@@ -60,6 +60,9 @@ enum class PsLossReport {
     }
 }
 
+/** The console accepted the stream (BANG), but ended it or went quiet before it described it (STREAMINFO). */
+internal class PsUndescribed : PsException("no stream info from the console")
+
 /**
  * The stream connection on UDP 9296 (sections 5 and 6): Takion handshake, BIG/BANG with ECDH, STREAMINFO, then AV packets, heartbeats,
  * congestion reports and input feedback. One instance per session; [start] blocks until BANG, then threads keep it running.
@@ -101,6 +104,8 @@ class PsStream(
     @Volatile private var running = true
     @Volatile private var bang: PsProtoMessage? = null
     @Volatile private var streamInfo: PsProtoMessage? = null
+    /** STREAMINFO came: the listener knows the stream, and hears of its end. */
+    @Volatile private var described = false
     private val reorder = HashMap<Int, PsTakionPackets.Control>()
     private val fragments = HashMap<Int, java.io.ByteArrayOutputStream>()
     private val fragmentType = HashMap<Int, Int>()
@@ -158,6 +163,10 @@ class PsStream(
         timers.scheduleWithFixedDelay({ sendFeedbackState(); if (synchronized(history) { history.isNotEmpty() }) sendHistory() }, 200, 200, TimeUnit.MILLISECONDS)
         timers.scheduleWithFixedDelay(::stopIdleHaptics, 50, 50, TimeUnit.MILLISECONDS)
         timers.scheduleWithFixedDelay(::logVideo, 10, 10, TimeUnit.SECONDS)
+        // Without it there is no picture, and the listener could not tell that it ended: the start fails instead of waiting for ever
+        val describedBy = System.currentTimeMillis() + STREAM_INFO_MS
+        while (!described && running && System.currentTimeMillis() < describedBy) Thread.sleep(10)
+        if (!described) throw PsUndescribed()
     }
 
     // DualSense haptics as rumble: a PS5 that is told the controller is a DualSense sends its effects as PCM for the voice coils
@@ -396,6 +405,7 @@ class PsStream(
     private fun onStreamInfo(info: PsProtoMessage) {
         val res = info.messages(1).firstOrNull() ?: return
         profiles = info.messages(1)
+        described = true
         listener.onStreamInfo(res.uint(1)?.toInt() ?: 0, res.uint(2)?.toInt() ?: 0, res.bytes(3) ?: ByteArray(0), info.bytes(2))
         sendMessage(9, 0, PsMsg.simple(PsMsg.STREAMINFOACK))
         val controller = PsProtoWriter().bool(2, true).uint(3, if (target.ps5) 6 else 2)
@@ -571,6 +581,8 @@ class PsStream(
 
     companion object {
         private const val TAG = "PsStream"
+        /** How long after BANG the console may take to describe the stream (STREAMINFO). */
+        private const val STREAM_INFO_MS = 10_000L
         /** Haptics PCM is quieter than a motor's full range: its mean level times this is the motor strength. */
         private const val HAPTIC_GAIN = 4L
         /** Motion-only controller state goes out at most this often. */

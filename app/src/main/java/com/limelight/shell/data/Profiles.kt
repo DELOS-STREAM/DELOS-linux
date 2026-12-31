@@ -146,11 +146,13 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
         val wasCurrent = state.value.current?.id == id
         val rest = state.value.all - profile
         val successor = rest.firstOrNull()?.id
-        deleted[id] = Deleted(profile, state.value.all.indexOf(profile), wasCurrent, successor)
+        val gone = Deleted(profile, state.value.all.indexOf(profile), wasCurrent, successor)
+        deleted[id] = gone
         save(Profiles(rest, if (wasCurrent) successor else state.value.currentId))
         streamProfiles.delete(id)
         if (wasCurrent) activateCurrent()
-        later(DELETE_GRACE_MS) { purge(id) }
+        // Undone and deleted again, it has a new time
+        later(DELETE_GRACE_MS) { if (deleted[id] === gone) purge(id) }
         return rest.isNotEmpty()
     }
 
@@ -170,7 +172,6 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
 
     /** Removes what a deleted profile kept: its settings, imported key combinations and per-game overrides. */
     private fun purge(id: String) {
-        if (id !in deleted) return
         purgeFiles(id)
         deleted.remove(id)
         prefs.edit().putStringSet(KEY_DELETED, deleted.keys.toSet()).apply()

@@ -342,7 +342,9 @@ private fun HeroStill(art: GameArt, blurPx: Int, reducedMotion: Boolean, active:
         }
         return
     }
-    // A sharp image (blur 0) or the placeholder art: drawn live, the placeholder without blur
+    // A sharp image (blur 0) or the placeholder art: drawn live, the placeholder without blur. Nothing renders a sharp one, so it is measured for
+    // the ink over it here
+    if (image != null) LaunchedEffect(art.id, image, area) { withContext(com.limelight.shell.data.ArtDecode.hero) { HeroBitmaps.measure(art.id, image, area) } }
     val density = LocalDensity.current.density
     val effect = remember(blurPx, stage, density, image != null) { if (image != null) heroEffect(blurPx * stage.dpPerPx * density) else null }
     Box(Modifier.fillMaxSize().heroFade(), contentAlignment = Alignment.Center) {

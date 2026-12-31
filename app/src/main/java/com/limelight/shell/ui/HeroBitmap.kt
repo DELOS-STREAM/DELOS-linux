@@ -1,6 +1,9 @@
 package com.limelight.shell.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.shell.platform.LruCache
@@ -124,10 +127,54 @@ object HeroBitmaps {
      * animated background and the title's gradient.
      */
     private val hues = mutableStateMapOf<String, GameColors?>()
-    private val lumas = mutableStateMapOf<String, HeroLuma>()
 
-    /** How bright [key]'s game background is where (its [HeroLuma]), once it has been rendered; null before. */
-    fun luma(key: String): HeroLuma? = lumas[key]
+    /** The brightness of a picture ([source]: its identity) as it lies in a hero area of this [shape]. */
+    private class Measured(val source: Int, val shape: Float, val luma: HeroLuma)
+
+    /**
+     * By game, one for every shape of area it was shown in: a preview's crop says nothing about the one on the screen, but the status bar's
+     * stage ([ZoomedBar]) is the same crop in fewer stage pixels. Kept for longer than the renders, which are not measured again.
+     */
+    private val lumas = LruCache<String, List<Measured>>(64)
+
+    /** The crops kept of one game: the screen's, the settings' preview's and one of a window that changed its shape. */
+    private const val SHAPES = 3
+
+    /** Areas whose shapes differ by less are one crop: the measurement's own rows are coarser than that. */
+    private const val SAME_SHAPE = .002f
+
+    private fun shape(area: HeroArea): Float = area.width / area.height
+    private fun Measured.isOf(area: HeroArea): Boolean = kotlin.math.abs(shape - shape(area)) < SAME_SHAPE
+
+    /** Counts the measurements, so that whoever asked for one hears of it. */
+    private var measurements by mutableIntStateOf(0)
+
+    private fun find(key: String, area: HeroArea): Measured? = lumas[key]?.firstOrNull { it.isOf(area) }
+
+    private fun measured(key: String, source: ImageBitmap, area: HeroArea): Boolean = find(key, area)?.source == System.identityHashCode(source)
+
+    /** How bright [key]'s game background is where in [area] (its [HeroLuma]), once it has been rendered or [measure]d; null before. */
+    fun luma(key: String, area: HeroArea): HeroLuma? {
+        measurements
+        return find(key, area)?.luma
+    }
+
+    /** Measures a [source] that is drawn sharp, so never rendered here, once; call off the main thread. */
+    fun measure(key: String, source: ImageBitmap, area: HeroArea) {
+        if (!measured(key, source, area)) composed(key, source, area) { pixels -> fadeAndMeasure(key, source, area, pixels) }
+    }
+
+    /** Fades the composition's [pixels] as they are shown and takes their brightness. */
+    private fun fadeAndMeasure(key: String, source: ImageBitmap, area: HeroArea, pixels: IntArray) {
+        val height = height(area)
+        fadeDiagonally(pixels, height)
+        if (measured(key, source, area)) return
+        val now = Measured(System.identityHashCode(source), shape(area), HeroLuma.of(pixels, WIDTH, height))
+        com.limelight.shell.platform.Handler(com.limelight.shell.platform.Looper.getMainLooper()).post {
+            lumas.put(key, (lumas[key].orEmpty().filterNot { it.isOf(area) } + now).takeLast(SHAPES))
+            measurements++
+        }
+    }
 
     /** The image each game's hue was taken from: another one (SteamGridDB) takes it again. */
     private val hueSources = HashMap<String, Int>()
@@ -236,9 +283,7 @@ object HeroBitmaps {
             boxBlur(pixels, WIDTH, height, radius, horizontal = true)
             boxBlur(pixels, WIDTH, height, radius, horizontal = false)
         }
-        fadeDiagonally(pixels, height)
-        val luma = HeroLuma.of(pixels, WIDTH, height)
-        com.limelight.shell.platform.Handler(com.limelight.shell.platform.Looper.getMainLooper()).post { lumas[key] = luma }
+        fadeAndMeasure(key, source, area, pixels)
     }
 
     /**

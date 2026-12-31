@@ -19,7 +19,14 @@ internal class XboxCatalog(private val http: XboxHttp, private val log: XboxLog,
     }.toMap()
 
     /** The full records of [ids], at most [DETAILS_AT_ONCE]. */
-    fun details(ids: List<String>): Map<String, CloudDetails> = products(ids, FULL, "game details").associate { (id, o) -> id to details(id, o) }
+    fun details(ids: List<String>): Map<String, CloudDetails> {
+        val records = products(ids, FULL, DETAILS)
+        // A host of Microsoft's that DELOS does not know yet would take its trailers away without a word
+        val strange = records.flatMap { (_, o) -> o.children("Trailers").mapNotNull(::stream) }.filterNot(XboxCatalogPictures::trailer)
+        if (strange.isNotEmpty()) log.line("$DETAILS: ${strange.size} trailers left out, at " +
+            strange.map { XboxLog.code(runCatching { java.net.URI(it).host }.getOrNull()) ?: "no readable host" }.distinct().joinToString(", "))
+        return records.associate { (id, o) -> id to details(id, o) }
+    }
 
     /** The games of shelf [id] in its order; the first element of the answer describes the shelf. */
     fun shelf(id: String): List<String> {
@@ -48,6 +55,7 @@ internal class XboxCatalog(private val http: XboxHttp, private val log: XboxLog,
         const val AT_ONCE = 50
         const val DETAILS_AT_ONCE = 20
         const val NAMES = "title names"
+        private const val DETAILS = "game details"
         private const val LIMIT_MS = 25_000L
         private const val SHORT = "RemoteLowJade0"
         private const val FULL = "RemoteHighSapphire0"
@@ -61,6 +69,7 @@ internal class XboxCatalog(private val http: XboxHttp, private val log: XboxLog,
             (get(key) as? com.google.gson.JsonArray)?.mapNotNull { e -> e.takeIf { it.isJsonPrimitive }?.asString?.replace('\u00a0', ' ')?.trim()?.ifEmpty { null } }.orEmpty()
 
         private fun picture(o: JsonObject?): String? = o?.named("URL")?.let { if (it.startsWith("//")) "https:$it" else it }
+        private fun stream(trailer: JsonObject): String? = trailer.child("FormatURL")?.named("Hls")
 
         fun details(id: String, o: JsonObject): CloudDetails {
             val features = o.children("Attributes")
@@ -72,7 +81,8 @@ internal class XboxCatalog(private val http: XboxHttp, private val log: XboxLog,
                 wide = picture(o.child("Image_Hero")) ?: picture(o.child("Image_TitledHero")),
                 screenshots = o.children("Screenshots").mapNotNull(::picture).distinct(),
                 trailers = o.children("Trailers").mapNotNull { t ->
-                    CloudTrailer(t.named("Caption"), t.child("FormatURL")?.named("Hls")?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null, t.named("PreviewImageURL")?.let { if (it.startsWith("//")) "https:$it" else it })
+                    // The player and the still made from it ask this address by themselves
+                    CloudTrailer(t.named("Caption"), stream(t)?.takeIf(XboxCatalogPictures::trailer) ?: return@mapNotNull null, t.named("PreviewImageURL")?.let { if (it.startsWith("//")) "https:$it" else it })
                 },
                 players = players(features.mapNotNull { it.text("Name") }))
         }

@@ -15,6 +15,7 @@ import android.content.Context;
 import android.hardware.input.InputManager;
 import android.os.Looper;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -221,5 +222,66 @@ public class TouchControlsPlayerTest {
         press(7);
         handler.reportOscState(0x2000, (short) 0, (short) 0, (short) 0, (short) 0, (byte) 0, (byte) 0);
         for (String packet : sent) assertEquals("0/1", packet);
+    }
+
+    /** A Bluetooth pad whose battery dies: Android's own device, which has a player's number from its first key on. */
+    @Test
+    public void anAndroidPadGivesPlayerOneBackToo() {
+        InputDevice bluetooth = PadSequencesTest.gamepad(5);
+        devices.put(5, bluetooth);
+        start(true, true);
+        handler.handleButtonDown(PadSequencesTest.key(bluetooth, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A));
+        handler.handleButtonUp(PadSequencesTest.key(bluetooth, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+        assertEquals("0/1", last());
+        devices.remove(5);
+        handler.onInputDeviceRemoved(5);
+        assertEquals("the PC keeps player 1 for the touch controls", "0/1", last());
+    }
+
+    /** A handheld's own controls are player 1 without a number of their own, which another gamepad takes first. */
+    @Test
+    public void aHandheldPlaysOnWhenTheGamepadBesideItLeaves() {
+        InputDevice own = PadSequencesTest.gamepad(4), bluetooth = PadSequencesTest.gamepad(5);
+        when(own.isExternal()).thenReturn(false);
+        devices.put(4, own);
+        start(false, true);
+        tap(own);
+        assertEquals("0/1", last());
+        devices.put(5, bluetooth);
+        handler.onInputDeviceAdded(5);
+        tap(bluetooth);
+        assertEquals("0/1", last());
+        devices.remove(5);
+        handler.onInputDeviceRemoved(5);
+        tap(own);
+        assertEquals("the PC would drop what comes from a player who is not there", "0/1", last());
+    }
+
+    private void tap(InputDevice device) {
+        handler.handleButtonDown(PadSequencesTest.key(device, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A));
+        handler.handleButtonUp(PadSequencesTest.key(device, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+    }
+
+    @Test
+    public void aControllerOnlyOurUsbDriverRunsIsAwaited() {
+        android.hardware.usb.UsbInterface face = mock(android.hardware.usb.UsbInterface.class);
+        when(face.getInterfaceClass()).thenReturn(android.hardware.usb.UsbConstants.USB_CLASS_VENDOR_SPEC);
+        when(face.getInterfaceSubclass()).thenReturn(93);
+        when(face.getInterfaceProtocol()).thenReturn(1);
+        android.hardware.usb.UsbDevice xbox = mock(android.hardware.usb.UsbDevice.class);
+        when(xbox.getDeviceName()).thenReturn("/dev/bus/usb/001/002");
+        when(xbox.getVendorId()).thenReturn(0x045e);
+        when(xbox.getProductId()).thenReturn(0x028e);
+        when(xbox.getInterfaceCount()).thenReturn(1);
+        when(xbox.getInterface(0)).thenReturn(face);
+        android.hardware.usb.UsbManager usb = (android.hardware.usb.UsbManager)
+                ApplicationProvider.getApplicationContext().getSystemService(Context.USB_SERVICE);
+        org.robolectric.Shadows.shadowOf(usb).addOrUpdateUsbDevice(xbox, true);
+        start(true, true);
+        assertEquals("the driver is off", false, handler.awaitsUsbController());
+        prefs.usbDriver = true;
+        assertEquals(true, handler.awaitsUsbController());
+        usb(7);
+        assertEquals("it is there", false, handler.awaitsUsbController());
     }
 }

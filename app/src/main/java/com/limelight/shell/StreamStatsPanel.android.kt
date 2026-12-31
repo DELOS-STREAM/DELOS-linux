@@ -44,6 +44,7 @@ import com.limelight.shell.ui.StagePlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -124,6 +125,9 @@ class StreamStatsPanel internal constructor(
         // The controls go back once the compact form has gone, not under it
         rollScope.launch { snapshotFlow { content.presence.visible }.collect { askForRoom() } }
     }
+
+    /** The stream's window is gone: nothing watches its views any more, or they (and the stream's activity) would stay in memory. */
+    fun close() { rollScope.cancel() }
 
     private fun wanted(): Boolean =
         enabled.value && arrived.value && (!menuOpen.value || staysInMenu(streamSafe ?: plan.frame))

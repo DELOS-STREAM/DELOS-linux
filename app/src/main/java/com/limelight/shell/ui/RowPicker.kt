@@ -506,7 +506,7 @@ private const val OFF = .45f
 private fun OptionRow(label: String, current: Boolean, requester: FocusRequester?, icon: String? = null, live: LiveEntry? = null, dimmed: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
-    val fill by animateColorAsState(if (focused) colors.accent.copy(alpha = .17f) else Color.Transparent, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "optionFill")
+    val fill = animateColorAsState(if (focused) colors.accent.copy(alpha = .17f) else Color.Transparent, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "optionFill")
     Row(
         Modifier
             .fillMaxWidth()
@@ -518,7 +518,7 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
                 onFocusChange = { focused = it; if (it) onFocused() }, focusRequester = requester,
             )
             .clip(RoundedCornerShape(28.px))
-            .background(fill)
+            .drawBehind { drawRect(fill.value) }
             .padding(start = 24.px, end = 22.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.px),

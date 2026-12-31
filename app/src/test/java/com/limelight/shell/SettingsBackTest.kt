@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.screens.settingsBehind
 import com.limelight.shell.settings.SettingsTab
 import com.limelight.shell.side.PlatformSide
 import org.junit.Assert.assertEquals
@@ -63,5 +64,12 @@ class SettingsBackTest {
         state.navigate(Screen.Settings)
         state.back()
         assertEquals(Screen.Home, state.screen)
+    }
+
+    @Test
+    fun theTouchControlsPreviewIsThatOfTheSettingsItWasOpenedFrom() {
+        for (settings in listOf(Screen.Settings, Screen.PsSettings(false), Screen.XboxSettings()))
+            assertEquals(settings, settingsBehind(Screen.OscPreview(Screen.DebugInfo(settings))))
+        assertEquals("Debug info over the start screen", Screen.Settings, settingsBehind(Screen.OscPreview(Screen.DebugInfo(Screen.Start))))
     }
 }

@@ -221,8 +221,10 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         shell.onShoulder = handler
         onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
     }
-    LaunchedEffect(shown, navigation, caps) {
-        if (caps == null || shown != SettingsView(selected, place.page)) return@LaunchedEffect
+    // Once the device is known, not with everything learnt of it later: the decoders' trials answer after every change of a video mode
+    val known = caps != null
+    LaunchedEffect(shown, navigation, known) {
+        if (!known || shown != SettingsView(selected, place.page)) return@LaunchedEffect
         val first = landing?.takeIf { key -> rows.any { it.row == key } } ?: rows.firstOrNull()?.row ?: return@LaunchedEffect
         landing = null
         snapshotFlow { window.isWindowFocused }.first { it }

@@ -51,7 +51,7 @@ class HeroInkTest {
             val words = if (dark) hsl(hue.toFloat(), 56f, 80f, .9f) else hsl(hue.toFloat(), 56f, 26f, .92f)
             for (other in listOf(false, true)) {
                 val ink = Legibility.readable(words, behind, dark, other)
-                if (ink != words) assertTrue("$dark $hue $level", Legibility.contrast(ink.luminance(), behind) >= Legibility.MIN_CONTRAST)
+                assertTrue("$dark $hue $level", Legibility.contrast(ink.copy(alpha = 1f).luminance(), behind) >= Legibility.MIN_CONTRAST)
             }
         }
         val words = hsl(20f, 56f, 80f)

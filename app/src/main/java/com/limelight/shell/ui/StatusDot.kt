@@ -115,9 +115,9 @@ enum class StatusTone { OK, WARN, BAD, BUSY }
 fun ToneDot(tone: StatusTone, modifier: Modifier = Modifier) {
     val pulse = if (tone == StatusTone.BUSY && !LocalReducedMotion.current) {
         rememberEffectLoop(.3f, 1f,
-            androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = Motion.Ease), androidx.compose.animation.core.RepeatMode.Reverse)).value
-    } else 1f
-    StatusDot(true, modifier.graphicsLayer { alpha = pulse }, color = tone.color())
+            androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = Motion.Ease), androidx.compose.animation.core.RepeatMode.Reverse))
+    } else null
+    StatusDot(true, modifier.graphicsLayer { alpha = pulse?.value ?: 1f }, color = tone.color())
 }
 
 /**

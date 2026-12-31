@@ -372,4 +372,47 @@ class GeranosControlsTest {
         assertEquals(android.view.HapticFeedbackConstants.VIRTUAL_KEY, ticks())
         controls.remove()
     }
+
+    /** A console takes no mouse: a camera set to it, as its stream menu once offered, turns with the stick all the same. */
+    @Test
+    fun onAConsoleTheCameraIsAlwaysTheStick() {
+        for (side in PlatformSide.entries) {
+            sent.clear(); moves.clear()
+            val controls = GeranosControls(pad, frame, context, GeranosSettings(camera = GeranosCamera.MOUSE), true, side, 60, { dx, dy -> moves += dx.toInt() to dy.toInt() })
+            controls.show()
+            layOut()
+            swipe(600f to 200f, 120f)
+            assertEquals("$side", side == PlatformSide.PC, moves.isNotEmpty())
+            assertEquals("$side", side != PlatformSide.PC, sent.any { it.rightX != 0 })
+            controls.remove()
+        }
+    }
+
+    /** The settle time after a gamepad left: a finger is on the picture when the controls grow in over it. */
+    @Test
+    fun aFingerThatWasOnThePictureFirstLiftsThere() {
+        val picture = mutableListOf<Int>()
+        frame.addView(View(context).apply { setOnTouchListener { _, event -> picture += event.actionMasked; true } }, FrameLayout.LayoutParams(-1, -1))
+        val controls = GeranosControls(pad, frame, context, GeranosSettings(), true, PlatformSide.PC, 60, null)
+        controls.attach()
+        layOut()
+        val at = place(GeranosSettings(), GeranosButton.A)
+        fun dispatch(action: Int) {
+            if (action == MotionEvent.ACTION_DOWN) downAt = SystemClock.uptimeMillis()
+            MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, at.first, at.second, 0).let { frame.dispatchTouchEvent(it); it.recycle() }
+        }
+        dispatch(MotionEvent.ACTION_DOWN)
+        controls.show()
+        layOut()
+        pass(40)
+        dispatch(MotionEvent.ACTION_MOVE)
+        dispatch(MotionEvent.ACTION_UP)
+        assertEquals("the PC hears the whole touch", listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP), picture)
+        pass(300)
+        assertTrue("and the controls nothing of it", sent.all { it == released })
+        dispatch(MotionEvent.ACTION_DOWN)
+        pass(200)
+        assertEquals("the next one is theirs", ControllerPacket.A_FLAG, sent.last().buttons)
+        assertEquals(3, picture.size)
+    }
 }

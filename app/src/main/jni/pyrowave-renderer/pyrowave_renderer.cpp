@@ -2018,17 +2018,6 @@ namespace {
             yuvPrevious = -1;
         }
 
-        void hideYuvLayer() {
-            if (!yuvShown || releases == nullptr) {
-                return;
-            }
-            ASurfaceTransaction *transaction = surfaceApi.createTransaction();
-            surfaceApi.setVisibility(transaction, releases->control, ASURFACE_TRANSACTION_VISIBILITY_HIDE);
-            surfaceApi.apply(transaction);
-            surfaceApi.deleteTransaction(transaction);
-            yuvShown = false;
-        }
-
         // A P010 buffer SurfaceFlinger does not hold, with its release fence (-1 when none). Should none come
         // back for a while (a callback that never arrives), the oldest one except the newest is taken anyway,
         // so the picture never freezes.

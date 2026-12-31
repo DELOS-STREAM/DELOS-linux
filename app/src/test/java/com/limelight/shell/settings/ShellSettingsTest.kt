@@ -404,6 +404,24 @@ class ShellSettingsTest {
         reopened.streamProfiles.close()
     }
 
+    @Test fun aStartThatChangesNothingWritesNoProfilesFile() {
+        val file = java.io.File(context.filesDir, "profiles/profiles.json")
+        fun restart(): ProfileStore {
+            ProfilesManager::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+            ProfilesManager.getInstance().load(context)
+            return ProfileStore(context)
+        }
+        ProfileStore(context).apply { create("One", 0); settings().edit().putInt("seekbar_bitrate_kbps", 37_000).commit() }.streamProfiles.close()
+        file.setLastModified(1_000)
+        val profiles = restart()
+        assertEquals("every number of the file is a double, which is no change", 1_000, file.lastModified())
+        assertEquals(37_000, PreferenceConfiguration.readPreferences(context).bitrate)
+        profiles.settings().edit().putInt("seekbar_bitrate_kbps", 38_000).commit()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue("a change is written", file.lastModified() > 1_000)
+        profiles.streamProfiles.close()
+    }
+
     @Test fun nonPyroWaveQualityChangesPreserveTheUsersBitrate() {
         val prefs = context.getSharedPreferences("test-settings", Context.MODE_PRIVATE)
         prefs.edit().clear().putString("list_resolution", "1280x720").putString("list_fps", "60")

@@ -222,5 +222,4 @@
     <string name="stream_help_format_command">Executa %1$s no PC agora. Comando configurado no Vibepollo ou Apollo.</string>
     <string name="help_checkbox_dualsense_usb">Permite usar gatilhos adaptáveis e a barra de luz do jogo em um DualSense conectado por USB. O Android pede permissão USB uma vez. Desativado, usa a vibração simples do Android. Não oferece resposta háptica por áudio no PC.</string>
     <string name="help_checkbox_sound_on_device">Com um DualSense por USB, mantém o áudio do stream nos alto-falantes ou fones deste dispositivo, em vez de enviá-lo ao controle. Use se quiser ouvir pelo portátil. As teclas de volume ajustam o volume do stream.</string>
-    <string name="stream_help_take_screenshot">Salva só o vídeo em Pictures/DELOS.</string>
 </resources>

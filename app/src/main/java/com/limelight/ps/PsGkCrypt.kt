@@ -14,8 +14,13 @@ import javax.crypto.spec.SecretKeySpec
 class PsGkCrypt(index: Int, handshakeKey: ByteArray, secret: ByteArray) {
     val key: ByteArray
     val iv: ByteArray
-    private val gmacKeys = HashMap<Long, ByteArray>()
-    private val gmacSpecs = HashMap<Long, SecretKeySpec>()
+    /** The MAC key of the first 45000 bytes, from which every later one is made. */
+    private val gmacBase: ByteArray
+    // The newest MAC keys. A stream of 50 Mbit/s goes through 139 of them a second and never needs one of them again; a packet
+    // later than these has its key made once more
+    private val gmacSpecs = object : LinkedHashMap<Long, SecretKeySpec>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, SecretKeySpec>) = size > KEPT_GMAC_KEYS
+    }
 
     /**
      * Per thread (the receive thread, the timers, input and the microphone use one direction at the same time; a Cipher is not
@@ -38,6 +43,7 @@ class PsGkCrypt(index: Int, handshakeKey: ByteArray, secret: ByteArray) {
         val h = mac.doFinal()
         key = h.copyOfRange(0, 16)
         iv = h.copyOfRange(16, 32)
+        gmacBase = fold(MessageDigest.getInstance("SHA-256").digest(key + iv))
         val aes = SecretKeySpec(key, "AES")
         work = ThreadLocal.withInitial { Work(Cipher.getInstance("AES/ECB/NoPadding").apply { init(Cipher.ENCRYPT_MODE, aes) }) }
     }
@@ -48,7 +54,14 @@ class PsGkCrypt(index: Int, handshakeKey: ByteArray, secret: ByteArray) {
         val blocks = ((position % 16).toInt() + length + 15) / 16
         val bytes = blocks * 16
         if (w.counters.size < bytes) { w.counters = ByteArray(bytes); w.stream = ByteArray(bytes) }
-        for (b in 0 until blocks) addLeInto(iv, first + b, w.counters, b * 16)
+        val counters = w.counters
+        addLeInto(iv, first, counters, 0)
+        // Every further block is the one before it plus 1
+        for (at in 16 until bytes step 16) {
+            System.arraycopy(counters, at - 16, counters, at, 16)
+            var i = at
+            while (i < at + 16 && (++counters[i]).toInt() == 0) i++
+        }
         w.ecb.doFinal(w.counters, 0, bytes, w.stream, 0)
         return w.stream
     }
@@ -68,16 +81,10 @@ class PsGkCrypt(index: Int, handshakeKey: ByteArray, secret: ByteArray) {
         for (i in 0 until length) data[offset + i] = (data[offset + i].toInt() xor ks[from + i].toInt()).toByte()
     }
 
-    fun gmacKey(index: Long): ByteArray = synchronized(gmacKeys) {
-        gmacKeys[index] ?: run {
-            val sha = MessageDigest.getInstance("SHA-256")
-            val k = if (index == 0L) fold(sha.digest(key + iv)) else fold(sha.digest(gmacKey(0) + addLe(iv, index * 44910)))
-            gmacKeys[index] = k
-            k
-        }
-    }
+    fun gmacKey(index: Long): ByteArray =
+        if (index == 0L) gmacBase else fold(MessageDigest.getInstance("SHA-256").digest(gmacBase + addLe(iv, index * 44910)))
 
-    private fun gmacSpec(index: Long): SecretKeySpec = synchronized(gmacKeys) {
+    private fun gmacSpec(index: Long): SecretKeySpec = synchronized(gmacSpecs) {
         gmacSpecs.getOrPut(index) { SecretKeySpec(gmacKey(index), "AES") }
     }
 
@@ -94,6 +101,8 @@ class PsGkCrypt(index: Int, handshakeKey: ByteArray, secret: ByteArray) {
     }
 
     companion object {
+        private const val KEPT_GMAC_KEYS = 8
+
         private fun fold(x: ByteArray) = ByteArray(16) { (x[it].toInt() xor x[it + 16].toInt()).toByte() }
 
         /** [base] as a 128-bit little-endian integer plus [n], modulo 2^128. */

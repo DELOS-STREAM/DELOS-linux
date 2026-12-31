@@ -30,10 +30,12 @@ import java.util.List;
 public class SelectIsTouchpadTest extends PadOnAStream {
     private static final int SELECT = ControllerPacket.BACK_FLAG, TOUCHPAD = ControllerPacket.TOUCHPAD_FLAG, L1 = ControllerPacket.LB_FLAG, A = ControllerPacket.A_FLAG;
 
-    /** A stream whose pad sends its motion. */
+    /** A stream whose PC runs a PlayStation pad for player 1. */
     private void motion(Class<? extends StreamConnection> host) throws ReflectiveOperationException {
+        prefs.multiController = false;
         start(host);
-        pad.needsClickpadEmulation = true;
+        pad.needsClickpadEmulation = ConsoleConnection.class.isAssignableFrom(host);
+        asksForMotion(0);
     }
 
     @Test
@@ -118,6 +120,9 @@ public class SelectIsTouchpadTest extends PadOnAStream {
         prefs.gamepadMotionSensorsFallbackToDevice = true;
         start(NvConnection.class);
         usb(type);
+        report(0);
+        asksForMotion(0);
+        told();
     }
 
     @Test
@@ -155,5 +160,137 @@ public class SelectIsTouchpadTest extends PadOnAStream {
         report(SELECT);
         handler.deviceRemoved(gone);
         assertEquals(List.of(TOUCHPAD, 0), told());
+    }
+
+    /** The host makes an XBOX pad for it (its type is fixed there, or it was made for the touch controls): that has no touchpad. */
+    @Test
+    public void aPcWithoutAPlayStationPadGetsSelect() throws Exception {
+        usbPad(MoonBridge.LI_CTYPE_XBOX);
+        report(A);
+        report(0);
+        told();
+        report(SELECT);
+        assertEquals("Select is never lost", List.of(SELECT), told());
+        asksForMotion(0);
+        report(SELECT | A);
+        assertEquals("a press stays what it was sent as", List.of(SELECT | A), told());
+        report(0);
+        report(SELECT);
+        assertEquals(List.of(0, TOUCHPAD), told());
+        handler.handleSetMotionEventState((short) 0, MoonBridge.LI_MOTION_TYPE_GYRO, (short) 0);
+        report(0);
+        report(SELECT);
+        assertEquals("motion no longer wanted: the same pad", List.of(0, TOUCHPAD), told());
+    }
+
+    @Test
+    public void everyPlayerHasHisOwn() throws Exception {
+        prefs.multiController = true;
+        start(NvConnection.class);
+        usb(1, MoonBridge.LI_CTYPE_XBOX);
+        usb(2, MoonBridge.LI_CTYPE_XBOX);
+        for (int id : new int[] {1, 2}) handler.reportControllerState(id, 0, 0, 0, 0, 0, 0, 0);
+        asksForMotion(1);
+        told();
+        handler.reportControllerState(1, SELECT, 0, 0, 0, 0, 0, 0);
+        assertEquals(List.of(SELECT), told());
+        handler.reportControllerState(2, SELECT, 0, 0, 0, 0, 0, 0);
+        assertEquals(List.of(TOUCHPAD), told());
+    }
+
+    /** The PC keeps the pad it made while its player stays: the touch controls take over a DualSense's. */
+    @Test
+    public void theTouchControlsThatTakeOverAPlayStationPadPressItsTouchpad() throws Exception {
+        java.util.Map<String, Object> values = new java.util.LinkedHashMap<>(prefs.geranosValues);
+        values.put(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED, true);
+        prefs.setGeranos(values);
+        start(NvConnection.class);
+        com.limelight.binding.input.driver.AbstractController dualSense = usb(USB_PAD, MoonBridge.LI_CTYPE_PS);
+        report(A);
+        asksForMotion(0);
+        told();
+        report(SELECT);
+        assertEquals("a PlayStation pad's own Create", List.of(SELECT), told());
+        handler.deviceRemoved(dualSense);
+        idle(1);
+        told();
+        touch(SELECT);
+        touch(0);
+        assertEquals(List.of(TOUCHPAD, 0), told());
+    }
+
+    @Test
+    public void aPlayerWhoLeftTakesHisPadWithHim() throws Exception {
+        prefs.multiController = true;
+        start(NvConnection.class);
+        com.limelight.binding.input.driver.AbstractController dualSense = usb(USB_PAD, MoonBridge.LI_CTYPE_PS);
+        report(A);
+        asksForMotion(0);
+        handler.deviceRemoved(dualSense);
+        usb(USB_PAD, MoonBridge.LI_CTYPE_XBOX);
+        told();
+        report(SELECT);
+        assertEquals("the PC makes a new one", List.of(SELECT), told());
+    }
+
+    private void usbPad(byte type) throws Exception {
+        start(NvConnection.class);
+        usb(type);
+    }
+
+    private void touch(int buttons) { handler.reportOscState(buttons, (short) 0, (short) 0, (short) 0, (short) 0, (byte) 0, (byte) 0); }
+
+    /** Sunshine asks for motion exactly when it made a DualShock 4 or a DualSense for the player. */
+    private void asksForMotion(int player) {
+        handler.handleSetMotionEventState((short) player, MoonBridge.LI_MOTION_TYPE_GYRO, (short) 100);
+    }
+
+    /** Newer hosts make a Switch Pro pad for it and ask for its motion too; that one has no touchpad either. */
+    @Test
+    public void aSwitchPadsMinusIsNeverTheTouchpad() throws Exception {
+        java.util.Map<String, Object> values = new java.util.LinkedHashMap<>(prefs.geranosValues);
+        values.put(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED, true);
+        prefs.setGeranos(values);
+        start(NvConnection.class);
+        com.limelight.binding.input.driver.AbstractController switchPro = usb(USB_PAD, MoonBridge.LI_CTYPE_NINTENDO);
+        report(A);
+        asksForMotion(0);
+        report(0);
+        told();
+        report(SELECT);
+        assertEquals(List.of(SELECT), told());
+        handler.deviceRemoved(switchPro);
+        idle(1);
+        told();
+        touch(SELECT);
+        touch(0);
+        assertEquals("the PC keeps its pad for the touch controls", List.of(SELECT, 0), told());
+    }
+
+    @Test
+    public void afterASwitchPadThePlayerStartsAnew() throws Exception {
+        prefs.multiController = true;
+        start(NvConnection.class);
+        com.limelight.binding.input.driver.AbstractController switchPro = usb(USB_PAD, MoonBridge.LI_CTYPE_NINTENDO);
+        report(A);
+        asksForMotion(0);
+        handler.deviceRemoved(switchPro);
+        usb(USB_PAD, MoonBridge.LI_CTYPE_XBOX);
+        report(A);
+        asksForMotion(0);
+        report(0);
+        told();
+        report(SELECT);
+        assertEquals(List.of(TOUCHPAD), told());
+    }
+
+    /** Back in a game that kept running: Sunshine asks for the pad it kept as soon as the stream is there, before the first button. */
+    @Test
+    public void aSwitchPadAnnouncedAfterThePcAskedIsOneToo() throws Exception {
+        start(NvConnection.class);
+        asksForMotion(0);
+        usb(MoonBridge.LI_CTYPE_NINTENDO);
+        report(SELECT);
+        assertEquals(List.of(SELECT), told());
     }
 }

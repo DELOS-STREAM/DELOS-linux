@@ -245,6 +245,19 @@ class PsnSignallingTest {
         try { PsnApi({ "t" }, psn(ArrayList(), 401), "https://psn.example").leave("s1"); fail() } catch (_: PsnSignInNeeded) {}
     }
 
+    @Test fun theTokenGoesOnlyToSonysPushServer() {
+        fun named(host: String): PsnApi = PsnApi({ "t" }, OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("")
+                .body("{\"fqdn\":\"$host\"}".toResponseBody("application/json".toMediaType())).build()
+        }.build())
+        val sony = "44-234-166-159-pushcl.np.communication.playstation.net"
+        assertEquals(sony, named(sony).pushServer())
+        for (other in listOf("push.example.net", "playstation.net.example.com", "notplaystation.net", "a.example/.playstation.net", "u@a.playstation.net",
+            "a.playstation.net:81", "a..playstation.net", ".playstation.net", "")) {
+            try { named(other).pushServer(); fail("took $other") } catch (_: PsException) {}
+        }
+    }
+
     @Test fun aSessionClosedBeforeItOpensCallsNothing() {
         val seen = ArrayList<String>()
         val s = PsRemoteSession(PsnApi({ "t" }, psn(seen), "https://psn.example"), "DUID")

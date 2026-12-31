@@ -21,8 +21,8 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
-import android.util.SparseArray;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -116,11 +116,14 @@ public class ControllerHandlerRumbleTest {
     private final VibrationEffect[] device = new VibrationEffect[1];
     private PreferenceConfiguration prefs;
 
-    private void touchPlay() {
+    private void touchPlay() { touchPlay(0); }
+
+    private void touchPlay(int... ids) {
         MotorActivity.motors = mock(VibratorManager.class);
         Vibrator motor = motor(device);
         when(MotorActivity.motors.getDefaultVibrator()).thenReturn(motor);
-        when(MotorActivity.motors.getVibratorIds()).thenReturn(new int[] {0});
+        when(MotorActivity.motors.getVibratorIds()).thenReturn(ids);
+        for (int id : ids) when(MotorActivity.motors.getVibrator(id)).thenReturn(motor);
         Activity activity = Robolectric.buildActivity(MotorActivity.class).setup().get();
         prefs = PreferenceConfiguration.readPreferences(ApplicationProvider.getApplicationContext());
         set(GeranosPrefs.ENABLED, true);
@@ -211,8 +214,8 @@ public class ControllerHandlerRumbleTest {
         Field contexts = ControllerHandler.class.getDeclaredField("inputDeviceContexts");
         contexts.setAccessible(true);
         @SuppressWarnings("unchecked")
-        SparseArray<ControllerHandler.InputDeviceContext> pads = (SparseArray<ControllerHandler.InputDeviceContext>) contexts.get(handler);
-        pads.put(id, pad);
+        ControllerHandler.Contexts<ControllerHandler.InputDeviceContext> pads = (ControllerHandler.Contexts<ControllerHandler.InputDeviceContext>) contexts.get(handler);
+        pads.put(pad);
         return pad;
     }
 
@@ -256,6 +259,41 @@ public class ControllerHandlerRumbleTest {
         handler.handleRumble((short) 0, (short) 0x4000, (short) 0);
         assertEquals(translated(RumblePresets.ORIGINAL, 0x4000, 0), device[0]);
         handler.handleRumble((short) 0, (short) 0, (short) 0);
+        assertEquals(null, device[0]);
+    }
+
+    /** The volume keys are an input device of the phone; a press of them makes it known to the handler. */
+    private void pressVolume() {
+        InputDevice keys = PadSequencesTest.gamepad(3);
+        when(keys.getName()).thenReturn("gpio-keys");
+        when(keys.getSources()).thenReturn(InputDevice.SOURCE_KEYBOARD);
+        when(keys.getKeyboardType()).thenReturn(InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC);
+        when(keys.isExternal()).thenReturn(false);
+        KeyEvent volume = mock(KeyEvent.class);
+        when(volume.getKeyCode()).thenReturn(KeyEvent.KEYCODE_VOLUME_UP);
+        when(volume.getDeviceId()).thenReturn(3);
+        when(volume.getDevice()).thenReturn(keys);
+        assertFalse(handler.handleButtonDown(volume));
+    }
+
+    @Test
+    public void thePhonesOwnKeysAreNoGamepadThatRumbles() {
+        touchPlay();
+        pressVolume();
+        handler.handleRumble((short) 0, (short) 0x6000, (short) 0);
+        assertEquals("at the strength of this device", translated(RumblePresets.ORIGINAL, 0x6000, 0), device[0]);
+        handler.handleRumble((short) 0, (short) 0, (short) 0);
+        set(GeranosPrefs.RUMBLE, false);
+        handler.handleRumble((short) 0, (short) 0x6000, (short) 0);
+        assertEquals("the game's vibration is off", null, device[0]);
+    }
+
+    /** The host's thread would end the app. */
+    @Test
+    public void aDeviceWithFourMotorsTakesTheTriggersRumbleAfterAVolumeKey() {
+        touchPlay(0, 1, 2, 3);
+        pressVolume();
+        handler.handleRumbleTriggers((short) 0, (short) 0x6000, (short) 0x6000);
         assertEquals(null, device[0]);
     }
 }

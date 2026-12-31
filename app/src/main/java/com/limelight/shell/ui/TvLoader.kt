@@ -2,9 +2,7 @@ package com.limelight.shell.ui
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -109,8 +107,7 @@ fun tvLoaderBackground(colors: DelosColors): Color = lerp(colors.bg, Color.Black
 @Composable
 private fun OrbitArc(reducedMotion: Boolean, modifier: Modifier) {
     val color = LocalDelosColors.current.accent
-    val angle = if (reducedMotion) null else rememberInfiniteTransition(label = "orbit")
-        .animateFloat(0f, 360f, infiniteRepeatable(tween(ORBIT_MS, easing = LinearEasing), RepeatMode.Restart), label = "orbitAngle")
+    val angle = if (reducedMotion) null else rememberEffectLoop(0f, 360f, infiniteRepeatable(tween(ORBIT_MS, easing = LinearEasing), RepeatMode.Restart))
     Canvas(modifier) {
         val stroke = 12f * size.width / 220f
         val inset = 12f * size.width / 220f

@@ -86,8 +86,8 @@ class ShellActivity : ComponentActivity() {
     private var inputBoost: com.limelight.shell.ui.InputBoost? = null
     private var shellFrames: com.limelight.shell.ui.ShellFrames? = null
 
-    /** This instance started the shell again on the main panel and ends: nothing in `onCreate` after its first lines was set up. */
-    private var movedToMain = false
+    /** This instance ends at once (the shell moved to the main panel, or runs already): nothing in `onCreate` after its first lines was set up. */
+    private var leaving = false
 
     /** The Language row's preference (the current profile's). The app locale is the truth; the row mirrors it ([AppLanguage]). */
     private var languageSettings: SharedPreferences? = null
@@ -139,6 +139,13 @@ class ShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // DELOS runs already: Android put a second copy over it, or over its stream. What was open comes back instead
+        if (savedInstanceState == null && overDelos() && bringsNothing(this, intent)) {
+            leaving = true
+            finish()
+            @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+            return
+        }
         // Debug builds: the A/B measurement's extras (StreamAb), also on an art://launch link
         if (savedInstanceState == null) com.limelight.binding.video.StreamAb.configure(intent)
         if (savedInstanceState == null) com.limelight.binding.video.TideMotionSwitch.configure(intent)
@@ -151,7 +158,7 @@ class ShellActivity : ComponentActivity() {
         ControllerGlyphs.start(this)
         placement = ShellPlacement(this)
         if (savedInstanceState == null && placement?.moveOnCreate() == true) {
-            movedToMain = true
+            leaving = true
             return
         }
         hideSystemBars()
@@ -261,6 +268,11 @@ class ShellActivity : ComponentActivity() {
             // A screen preview (debug builds) runs its own shell state: the window shows what that one publishes
             fakeCompanion ?: (CompanionPreview.liveShell ?: shell).companionState()
         }
+    }
+
+    /** Whether this shell lies over another screen of DELOS; an app that starts DELOS inside its own task has its own screens under it. */
+    private fun overDelos(): Boolean = !isTaskRoot && getSystemService(android.app.ActivityManager::class.java).appTasks.any {
+        it.taskInfo?.run { taskId == this@ShellActivity.taskId && baseActivity?.packageName == packageName } == true
     }
 
     // Diagnostics (owner, 2026-11-27: after a stream on a TV the library came back laid out wrongly): what changed and where
@@ -448,7 +460,7 @@ class ShellActivity : ComponentActivity() {
     override fun onDestroy() {
         shellFrames?.close()
         companion?.stop()
-        if (movedToMain) {
+        if (leaving) {
             super.onDestroy()
             return
         }
@@ -461,7 +473,7 @@ class ShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (movedToMain) return
+        if (leaving) return
         com.limelight.binding.audio.VolumeController.get(this).keepSoundOnDevice(
             profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true))
         feedback.reroute()
@@ -510,7 +522,7 @@ class ShellActivity : ComponentActivity() {
         if (!hasFocus) com.limelight.shell.ui.HoldPace.release()
         // The system shows the bars again after the notification shade or a dialog
         if (hasFocus) hideSystemBars()
-        if (hasFocus && !movedToMain) resumeParkedConsole()
+        if (hasFocus && !leaving) resumeParkedConsole()
     }
 
     // Delos draws its own status bar; the system bars only appear temporarily after an edge swipe

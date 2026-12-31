@@ -91,13 +91,18 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
         val now = System.currentTimeMillis()
         if (existing == null) {
             manager.add(SettingsProfile(id, "Delos · ${profile.name}", now, now, options)) // l10n-ignore: stored name
-        } else if (existing.options != options || existing.name != "Delos · ${profile.name}") { // l10n-ignore: stored name
+        } else if (!same(existing.options, options) || existing.name != "Delos · ${profile.name}") { // l10n-ignore: stored name
             existing.options = options
             existing.name = "Delos · ${profile.name}" // l10n-ignore: stored name
             existing.modifiedUtc = now
             manager.update(existing)
         }
         if (manager.active?.uuid != id) manager.setActive(id)
+    }
+
+    /** Whether the linked profile holds these [settings] already: its file gives every number back as a double, and every start of the app would write it anew. */
+    private fun same(linked: Map<String, Any?>?, settings: Map<String, *>): Boolean = linked?.size == settings.size && settings.all { (key, value) ->
+        linked[key].let { it == value || it is Number && value is Number && it.toDouble() == value.toDouble() }
     }
 
     private fun defaultValue(spec: SettingSpec, source: Map<String, *>): Any? = when (spec.key) {
@@ -109,7 +114,6 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
         // Never chosen: it stays unset, and the shell gives the profile this screen's own (StreamSettingsStore.pickDefaultResolution)
         "list_resolution" -> null
         "seekbar_metered_bitrate_kbps" -> 0
-        "checkbox_gamepad_motion_sensors" -> gamepadSensorSdk != 31 && (spec.default as? Boolean ?: true)
         else -> spec.default
     }
 

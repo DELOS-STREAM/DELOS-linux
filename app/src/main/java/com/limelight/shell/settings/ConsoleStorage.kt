@@ -26,7 +26,7 @@ internal object ConsoleStorage {
     /** The global rows a console's stream read from its own file, with the value it had where the file held none. */
     private val KEPT: Map<String, Any> = mapOf(
         CameraCutout.KEY to CameraCutout.WHOLE, IGNORE_LIMITS_KEY to false, StatsSize.KEY to StatsSize.DEFAULT,
-        "checkbox_multi_controller" to true, "checkbox_enable_joyconfix" to false,
+        "checkbox_multi_controller" to true, "checkbox_enable_joyconfix" to false, "checkbox_usb_driver" to true,
     )
 
     /** The settings kept in the console's file [own], carried over when needed; [fresh]: the file was made just now. */

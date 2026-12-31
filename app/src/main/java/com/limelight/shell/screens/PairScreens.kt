@@ -109,7 +109,8 @@ fun PairPcScreen(screen: Screen.PairPc, pcs: List<Pc>, defaultPc: String?) {
         )
     }
     CircleColumn(gap = 48f, listOf(heading), items + address + again) { plan ->
-        shown.forEachIndexed { i, pc ->
+        // Keyed by the PC: one that is found or comes online moves the others, and the focus stays on its PC
+        shown.forEachIndexed { i, pc -> androidx.compose.runtime.key(pc.uuid) {
             PlannedCircle(
                 plan, items[i], Symbols.DESKTOP_WINDOWS,
                 onClick = { if (pc.paired) actions.connect(pc) else actions.pair(pc, screen) },
@@ -126,7 +127,7 @@ fun PairPcScreen(screen: Screen.PairPc, pcs: List<Pc>, defaultPc: String?) {
                     ),
                 ),
             )
-        }
+        } }
         PlannedCircle(
             plan, address, Symbols.ADD_ADDRESS, { actions.addByAddress(screen) },
             modifier = if (shown.isEmpty()) Modifier.focusRequester(first) else Modifier,

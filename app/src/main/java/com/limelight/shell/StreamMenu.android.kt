@@ -673,11 +673,13 @@ class StreamMenu(private val game: DelosStreamActivity) {
         // As Settings hides them (SettingsCapabilities)
         private val hiddenTouchControls: Set<String> by lazy {
             val motor = game.getSystemService(android.os.Vibrator::class.java)
-            when {
+            val vibration = when {
                 motor?.hasVibrator() != true -> setOf(GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
                 !motor.hasAmplitudeControl() -> setOf(GeranosPrefs.STRENGTH)
                 else -> emptySet()
             }
+            // A console takes no mouse for the camera (SettingScopes)
+            if (console) vibration + GeranosPrefs.CAMERA else vibration
         }
         override val gameRumbleOn get() = prefs.enableRumble
         override fun setTouchControl(key: String, value: Any) {

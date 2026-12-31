@@ -16,7 +16,6 @@ import androidx.annotation.StringRes
 import com.limelight.R
 import com.limelight.shell.data.MetadataProblem
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -99,10 +98,7 @@ internal fun FilteredLibraryEmpty() {
     LaunchedEffect(shell.layer) {
         if (shell.layer == null) first.requestFocus()
     }
-    DisposableEffect(shell) {
-        shell.restoreScreenFocus = { first.requestFocus() }
-        onDispose { shell.restoreScreenFocus = null }
-    }
+    com.limelight.shell.ui.RestoresScreenFocus(first)
     // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
     Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 900.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.px)) {

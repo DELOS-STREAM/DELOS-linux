@@ -298,8 +298,8 @@ The design is "Console tiles" (prototype B, approved):
   - The Back that Android delivers as a system key (`onBackPressed`: a phone's gesture or navigation bar, a TV remote) opens the menu on every
     stream: a remote or a phone without a controller has no Select + Start.
   - While the menu, a hint or the Full keyboard is open Back closes it and sends nothing; before the first picture it cancels the launch.
-  - Opening the menu, the Full keyboard and losing the focus let go of Guide and of a Back that is not decided yet
-    (`ControllerHandler.releaseGuide`; test `BackIsGuideTest`).
+  - Opening the menu, the Full keyboard and losing the focus let go of Guide, of a Back that is not decided yet and of everything else a controller holds
+    (`ControllerHandler.releaseHeld`; tests `BackIsGuideTest`, `PadSequencesTest`).
 - The keyboard's **Ctrl+Shift+M** opens the menu, or closes it when open, on every platform (owner, 2026-12-16;
   `settings/StreamMenuKeyboard.kt · StreamMenuKeyboard.Combo`, test `StreamMenuKeyboardTest`): the M's press, repeats and
   release never reach the PC; Ctrl and Shift, pressed before it, are released to the PC as usual. Not Ctrl+Alt: on Czech

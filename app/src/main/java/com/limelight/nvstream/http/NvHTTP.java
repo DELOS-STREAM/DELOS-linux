@@ -10,6 +10,7 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.Proxy;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.security.KeyManagementException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -27,6 +28,7 @@ import java.util.ListIterator;
 import java.util.Stack;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
@@ -54,6 +56,7 @@ import com.limelight.utils.HostIds;
 
 import okhttp3.Call;
 import okhttp3.ConnectionPool;
+import okhttp3.EventListener;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -73,6 +76,13 @@ public class NvHTTP implements PairingTransport {
     public static final int SHORT_CONNECTION_TIMEOUT = 3000;
     public static final int LONG_CONNECTION_TIMEOUT = 5000;
     public static final int READ_TIMEOUT = 7000;
+    /**
+     * A PC closes the game and runs its own commands for the game's end (a backup of the saves) before it answers a quit, which
+     * takes a while; one that such a command put to sleep never answers.
+     */
+    private static final int QUIT_READ_TIMEOUT = 120000;
+    /** The same for the Quit game that ends a stream: every later stream waits for it (StreamStops). */
+    public static final int QUIT_READ_TIMEOUT_STREAM_END = 30000;
 
     // Print URL and content to logcat on debug builds
     private static boolean verbose = BuildConfig.DEBUG;
@@ -995,11 +1005,32 @@ public class NvHTTP implements PairingTransport {
 
     // Delos: the request, the PC's answer and the time it took go to the diagnostic log (no address, no pin)
     public boolean quitApp() throws IOException, XmlPullParserException {
+        return quitApp(QUIT_READ_TIMEOUT);
+    }
+
+    /**
+     * Throws QuitTimeoutException when the PC took the request and does not answer it within [readTimeoutMs]. Another time-out
+     * (no connection, or no answer to what runs after the quit) is a plain SocketTimeoutException.
+     */
+    public boolean quitApp(int readTimeoutMs) throws IOException, XmlPullParserException {
         com.limelight.diag.DiagLog.i(com.limelight.diag.QuitLog.TAG, "Asking the PC to quit the running app");
         long started = System.nanoTime();
         String value = null;
         try {
-            String xmlStr = openHttpConnectionToString(httpClientLongConnectNoReadTimeout, getHttpsUrl(true), "cancel");
+            AtomicBoolean sent = new AtomicBoolean();
+            OkHttpClient patient = httpClientLongConnectTimeout.newBuilder().readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+                    .eventListener(new EventListener() {
+                        @Override
+                        public void requestHeadersEnd(Call call, Request request) {
+                            sent.set(true);
+                        }
+                    }).build();
+            String xmlStr;
+            try {
+                xmlStr = openHttpConnectionToString(patient, getHttpsUrl(true), "cancel");
+            } catch (SocketTimeoutException e) {
+                throw sent.get() ? new QuitTimeoutException(e) : e;
+            }
             value = getXmlString(xmlStr, "cancel", true);
             if (value.equals("0")) {
                 com.limelight.diag.DiagLog.w(com.limelight.diag.QuitLog.TAG,

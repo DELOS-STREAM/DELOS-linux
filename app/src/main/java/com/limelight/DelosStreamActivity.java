@@ -277,6 +277,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     // Delos: streaming time of this app (docs/GUI.md, "Streaming time"): counts while connected, flushed every PLAYTIME_FLUSH_MS and when the stream ends
     private static final long PLAYTIME_FLUSH_MS = 30_000;
+    /** How long after the first one Quit game still starts another try. */
+    private static final long QUIT_TRIES_MS = 30_000;
     private PlaytimeTracker playtime;
     // The plan's hours while a game of XBOX's cloud is played; null for everything else
     public com.limelight.xbox.XboxHours cloudHours;
@@ -1362,7 +1364,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         else {
             // Keys lifted from now on never reach us: release what is down on the host
             keyHandler.releaseHeldKeys();
-            if (controllerHandler != null) controllerHandler.releaseGuide();
+            if (controllerHandler != null) controllerHandler.releaseHeld();
         }
 
         // With Android native pointer capture, capture is lost when focus is lost,
@@ -1497,6 +1499,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // No stop thread ran (the connection had already ended): nothing is left to wait for after Quit game
         if (!stopStarted) com.limelight.shell.StreamExit.INSTANCE.quitEnded(this);
         if (companionHost != null) companionHost.stop();
+        if (statsPanel != null) statsPanel.close();
         if (externalDisplayListener != null) {
             ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(externalDisplayListener);
             externalDisplayListener = null;
@@ -1865,20 +1868,22 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                         String failure = null;
                         boolean quit = false;
                         DiagLog.i(com.limelight.diag.QuitLog.TAG, "Quit from the stream menu");
-                        for (int attempt = 0; attempt < 12 && !quit; attempt++) {
+                        // A PC that went to sleep answers none of the tries, and a new stream waits until they are over
+                        final long lastTry = SystemClock.elapsedRealtime() + QUIT_TRIES_MS;
+                        for (int attempt = 0; attempt < 12 && !quit && SystemClock.elapsedRealtime() < lastTry; attempt++) {
                             try {
                                 sleep(attempt == 0 ? 1000 : 1500);
-                                quit = httpConn.quitApp();
+                                quit = httpConn.quitApp(NvHTTP.QUIT_READ_TIMEOUT_STREAM_END);
                                 failure = null;
                             } catch (Exception e) {
-                                failure = e.getMessage();
+                                failure = AppLaunchTitle.quitRefusal(e);
                             }
                         }
                         final ToastKind messageKind = quit ? ToastKind.SUCCESS : ToastKind.ERROR;
                         final String message = quit
                                 ? AppLaunchTitle.quitSuccess(quitName, app.getString(R.string.applist_quit_success),
                                         app.getString(R.string.stream_quit_success_generic))
-                                : (failure != null && !failure.isEmpty() ? failure
+                                : (failure != null ? failure
                                         : quitName == null ? app.getString(R.string.applist_quit_fail)
                                         : app.getString(R.string.stream_quit_failed, quitName));
                         new Handler(Looper.getMainLooper()).post(() -> DelosToast.show(app, message, DelosToast.LONG, messageKind));
@@ -2599,7 +2604,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public void releaseHeldInput() {
         keyHandler.releaseHeldKeys();
         pointerHandler.releaseHeldMouseButtons();
-        if (controllerHandler != null) controllerHandler.releaseGuide();
+        if (controllerHandler != null) controllerHandler.releaseHeld();
     }
 
     public void showStreamMenu() {

@@ -37,6 +37,8 @@ abstract class PadOnAStream {
     static final int USB_PAD = 7;
     final GameGestures gestures = mock(GameGestures.class);
     final List<Integer> sent = new ArrayList<>();
+    /** The state the host was told last: buttons, triggers, left stick, right stick. */
+    volatile int[] state;
     final PreferenceConfiguration prefs = PreferenceConfiguration.readPreferences(ApplicationProvider.getApplicationContext());
     StreamConnection conn;
     ControllerHandler handler;
@@ -47,13 +49,16 @@ abstract class PadOnAStream {
         StreamMenuSettings.INSTANCE.setButtons(ProfileStore.Companion.currentSettings(ApplicationProvider.getApplicationContext()), Set.of(keyCodes));
     }
 
-    void start(Class<? extends StreamConnection> host) throws ReflectiveOperationException {
+    void start(Class<? extends StreamConnection> host) throws ReflectiveOperationException { start(host, Activity.class); }
+
+    void start(Class<? extends StreamConnection> host, Class<? extends Activity> device) throws ReflectiveOperationException {
         conn = mock(host);
         doAnswer(call -> {
-            sent.add(call.getArgument(2));
+            hear(call.getArgument(2), (byte) call.getArgument(3) & 0xff, (byte) call.getArgument(4) & 0xff,
+                    (short) call.getArgument(5), (short) call.getArgument(6), (short) call.getArgument(7), (short) call.getArgument(8));
             return null;
         }).when(conn).sendControllerInput(anyShort(), anyShort(), anyInt(), anyByte(), anyByte(), anyShort(), anyShort(), anyShort(), anyShort());
-        handler = new ControllerHandler(Robolectric.buildActivity(Activity.class).setup().get(), conn, gestures, prefs);
+        handler = new ControllerHandler(Robolectric.buildActivity(device).setup().get(), conn, gestures, prefs);
         // As in ControllerHandlerSendTest: the Shield extensions get their null binder now
         try {
             shadowOf(Looper.getMainLooper()).idle();
@@ -79,11 +84,20 @@ abstract class PadOnAStream {
         assertTrue(action == KeyEvent.ACTION_DOWN ? handler.handleButtonDown(event) : handler.handleButtonUp(event));
     }
 
-    void usb(byte type) {
+    /** One state packet as the connection gets it. */
+    void hear(int... now) {
+        state = now;
+        synchronized (sent) { sent.add(now[0]); }
+    }
+
+    AbstractController usb(byte type) { return usb(USB_PAD, type); }
+
+    AbstractController usb(int id, byte type) {
         AbstractController controller = mock(AbstractController.class);
-        when(controller.getControllerId()).thenReturn(USB_PAD);
+        when(controller.getControllerId()).thenReturn(id);
         when(controller.getType()).thenReturn(type);
         handler.deviceAdded(controller);
+        return controller;
     }
 
     void report(int buttons) { report(buttons, 0, 0); }

@@ -56,12 +56,16 @@ fun InitialFocus(requester: FocusRequester, key: Any? = Unit) {
 
 /** The screen's own element that takes the focus back when a card over the screen closes ([com.limelight.shell.ShellState.restoreScreenFocus]). */
 @Composable
-fun RestoresScreenFocus(requester: FocusRequester) {
+fun RestoresScreenFocus(requester: FocusRequester) = RestoresScreenFocus(requester) { requester.requestFocus() }
+
+/** The same for a screen that has to look for the element: [take] gives it the focus and says whether it took it; [keys] are what [take] holds on to. */
+@Composable
+fun RestoresScreenFocus(vararg keys: Any?, take: () -> Boolean) {
     val shell = com.limelight.shell.LocalShell.current
-    androidx.compose.runtime.DisposableEffect(shell, requester) {
-        val restore = { runCatching { requester.requestFocus() }.getOrDefault(false) }
+    androidx.compose.runtime.DisposableEffect(shell, *keys) {
+        val restore = { runCatching(take).getOrDefault(false) }
         shell.restoreScreenFocus = restore
-        // Another screen may have set its own already
+        // The screen coming in has set its own already: this one leaves after it
         onDispose { if (shell.restoreScreenFocus === restore) shell.restoreScreenFocus = null }
     }
 }

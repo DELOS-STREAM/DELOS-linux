@@ -5,6 +5,9 @@ import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbEndpoint;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,6 +16,8 @@ import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 33)
 public class DualSenseControllerTest {
     private DualSenseController controller;
     private UsbDeviceConnection connection;
@@ -115,5 +120,31 @@ public class DualSenseControllerTest {
         controller.stop(); controller.rumble((short) 1, (short) 2);
         assertEquals(writes, reports.size());
         verify(connection, times(1)).close();
+    }
+
+    /** An unplugged controller fails every transfer at once; a quiet one lets it run into its time. */
+    @Test(timeout = 10_000) public void anUnpluggedControllerLeaves() throws Exception {
+        UsbEndpoint in = mock(UsbEndpoint.class), out = mock(UsbEndpoint.class);
+        when(in.getDirection()).thenReturn(android.hardware.usb.UsbConstants.USB_DIR_IN);
+        android.hardware.usb.UsbInterface hid = mock(android.hardware.usb.UsbInterface.class);
+        when(hid.getInterfaceClass()).thenReturn(android.hardware.usb.UsbConstants.USB_CLASS_HID);
+        when(hid.getEndpointCount()).thenReturn(2);
+        when(hid.getEndpoint(0)).thenReturn(in);
+        when(hid.getEndpoint(1)).thenReturn(out);
+        UsbDevice device = mock(UsbDevice.class);
+        when(device.getInterfaceCount()).thenReturn(1);
+        when(device.getInterface(0)).thenReturn(hid);
+        UsbDeviceConnection usb = mock(UsbDeviceConnection.class);
+        when(usb.claimInterface(any(), anyBoolean())).thenReturn(true);
+        when(usb.bulkTransfer(any(), any(byte[].class), anyInt(), anyInt())).thenReturn(-1);
+        java.util.concurrent.CountDownLatch removed = new java.util.concurrent.CountDownLatch(1);
+        UsbDriverListener listener = mock(UsbDriverListener.class);
+        doAnswer(call -> { removed.countDown(); return null; }).when(listener).deviceRemoved(any());
+        DualSenseController pad = new DualSenseController(device, usb, 1, listener);
+        assertTrue(pad.start());
+        boolean left = removed.await(3, java.util.concurrent.TimeUnit.SECONDS);
+        if (!left) pad.stop();
+        assertTrue("its buttons would stay held in the game", left);
+        verify(usb).close();
     }
 }

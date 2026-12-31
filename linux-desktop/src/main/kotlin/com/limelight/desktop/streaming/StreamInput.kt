@@ -245,6 +245,8 @@ internal class StreamInput(
 
     private fun releaseAll() {
         touchScreen.cancel()
+        // Its held keys and latched modifiers show as let go too (StreamKeyHandler.releaseHeldKeys)
+        if (keyboard.shown) keyboard.state.letGo()
         releaseHeld()
         rightAlt.release()
         pressedButtons.clear()

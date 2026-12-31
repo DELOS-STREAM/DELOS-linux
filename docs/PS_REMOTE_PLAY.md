@@ -158,7 +158,9 @@ carry no controller index; multiple-controller support is outside this specifica
     A decoder that refuses the console's video gets a new session in a lower mode, HEVC or H.264 only
     ([DECODER_ERRATA.md](DECODER_ERRATA.md#the-start-of-a-stream)).
 15. Silence: 2.5 s without a packet shows the poor-connection notice; at 10 s a new session is opened (find, wake, ctrl,
-    stream) for up to 20 s while the stream screen, decoder and audio stay; only then does the stream end.
+    stream) for up to 20 s while the stream screen, decoder and audio stay; only then does the stream end. A console that ends
+    the session before it describes the stream (STREAMINFO), or does not describe it within 10 s, fails the start or that try;
+    the next try then has the 20 s again, for three such sessions in a row at most (`PsReconnects`).
 16. Background: leaving the stream activity without leaving the stream (Home, another app) parks the session
     (`PsSessionPark`) for 5 minutes with its heartbeats and acks running. Coming back to Delos opens the stream again by
     itself (`ShellActivity.onResume` or the window focus after the keyguard, while the parked session still answers), once
@@ -176,8 +178,10 @@ carry no controller index; multiple-controller support is outside this specifica
     The PlayStation preference is `ps_dualsense_usb`, not the general "bind all USB" option.
 18. Microphone (spec 8.5): the PlayStation setting (Audio tab) asks for the record-audio permission; during a stream the
     voice source at 48 kHz mono goes out as 40-byte Opus frames (constant 32 kbit/s, restricted low delay), each datagram
-    with the two frames before it. The PS stream menu's More page mutes it (MIC_TOGGLE). On Linux
-    the microphone is open only while the stream is in front; the player's own mute stays over that.
+    with the two frames before it. The PS stream menu's More page mutes it (MIC_TOGGLE: 1 muted, 0 unmuted, as chiaki-ng sends
+    it; not tried on a console). The state goes out after every MIC_CONNECT: at the start, after a reconnect, and when a parked
+    session is taken back, where the microphone is on again. On Linux the microphone is open only while the stream is in front;
+    the player's own mute stays over that.
 19. Handheld controls: with a pad that is not a PlayStation pad, Select is the touchpad click and,
     held, Create. Guide is the PS button, and so is the Back key of a handheld or a controller (the Odin's), from the press to the
     release (owner, 2026-12-28); Select + Start opens the stream menu, as do a phone's Back gesture and a TV remote's Back. Fingers
@@ -316,11 +320,13 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | Test class | Coverage |
 |---|---|
 | `PsVectorsTest` | Protocol test vectors: key derivation, registration, ctrl, launch spec, ECDH, stream keys, GMAC, FEC and feedback |
-| `PsStreamPartsTest` | Recorded PS5 discovery response, reassembly with FEC, fragmentation and protobuf round trip |
+| `PsStreamPartsTest` | Recorded PS5 discovery response, reassembly with FEC, fragmentation, protobuf round trip and the MAC keys a long stream keeps |
 | `PsSenkushaTest` | Ping layout and MTU-probe packet contents |
 | `PsSenkushaLoopbackTest` | Loopback UDP network test, measured inbound MTU and no-response fallback |
 | `PsStreamLoopbackTest` | Loopback Takion handshake, ordered/reordered reliable DATA, BIG/BANG acceptance/refusal and control events |
 | `PsCtrlLoopbackTest` | Loopback session init, ctrl acceptance/refusal, heartbeats and decrypted messages |
+| `PsConnectionStopTest` | A stream left while its decoder is set up leaves nothing running; the microphone's state goes out in order, off the interface's thread, and after a return; a return that is left again keeps the session; a reconnect keeps its keyframe |
+| `PsReconnectsTest` | How long and how often a quiet stream is tried again |
 | `PsConnectionInputTest` | Controller mapping, sticks/triggers, handheld Select/Create, gyro aiming, motion and touchpad state |
 | `PsFeedbackAvTest` | Feedback button events, state/orientation packing and AV headers |
 | `PsHistoryRepeatsTest` | The repeats of a button packet on a test clock: times, the same number, a newer event ends the series |
@@ -330,7 +336,7 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | `PsMediaBehaviorTest` | STREAMINFO parameter sets, keyframe waits after loss, the audio jitter order and repeated units (`PsAudioOrder`) and the FEC assembler (recovery, loss, 16-bit wrap) |
 | `PsParserBehaviorTest` | Discovery replies, wake text, proto parsing, OAuth redirects and registration keys, including non-hex keys refused |
 | `PsRegistrationErrorsLoopbackTest` | Registration error answers from a scripted console |
-| `PsStreamReliabilityLoopbackTest` | A silent console, resend until acked, a bad MAC dropped, the heartbeat timer and disconnect |
+| `PsStreamReliabilityLoopbackTest` | A silent console, one that ends the session before it describes the stream, resend until acked, a bad MAC dropped, the heartbeat timer and disconnect |
 | `PsPairInternetTest` | Pairing's Also play over the internet box: offered only for a PS5 while internet play is off, the ticked box makes the sign-in keep the tokens, the saved account gives way while it is ticked |
 | `PsConsoleStoreTest` | Console identity, rename/address updates, persistence, account id and debug-bench import |
 | `PsRouteTest` | The LAN route, the route plan (found here; at home the stored address before internet play; away internet play alone; a LAN reconnect never asks for the internet), the subnet test, the session id wait (LOGIN shortening the first wait over the internet) and the client-made session id |

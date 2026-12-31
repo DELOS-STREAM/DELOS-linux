@@ -12,6 +12,9 @@ import androidx.preference.PreferenceManager
  * single-screen device (and the external-display mode with one device screen) behaves exactly as before.
  */
 object DualScreen {
+    /** Whether a second screen of the device can have a role of its own here at all. */
+    const val SUPPORTED = true
+
     @JvmStatic
     fun choiceOf(context: Context): MainScreenChoice =
         MainScreenChoice.read(PreferenceManager.getDefaultSharedPreferences(context.applicationContext))

@@ -91,7 +91,7 @@ internal class SettingsScopes(
             SettingsPage.isEntry(item.key) -> ScopeLine(badges[0], if (badges[0].global) res.getString(R.string.settings_scope_for, platformNames(res, shown)) else res.getString(R.string.settings_scope_only_for, name))
             badges[0].global -> ScopeLine(global, res.getString(if (fact) R.string.settings_scope_same_for else R.string.settings_scope_for, platformNames(res, shown)))
             else -> {
-                val others = SettingScopes.others(setting(item.key), side).filter { it in shown }
+                val others = SettingScopes.others(setting(item.key), side).filter { it in shown && SettingScopes.keyOn(setting(item.key), it) !in copy?.hidden.orEmpty() }
                 val only = res.getString(R.string.settings_scope_only_for, name)
                 when {
                     others.isEmpty() -> ScopeLine(own, if (fact) res.getString(R.string.settings_scope_only_in, name) else "$only ${res.getString(R.string.settings_scope_nowhere_else)}")

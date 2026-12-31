@@ -86,6 +86,12 @@ public class AndroidNativePointerCaptureProvider extends AndroidPointerIconCaptu
         }
     }
 
+    /** The stream's activity goes, perhaps without a {@link #disableCapture} (the Home button). */
+    @Override
+    public void destroy() {
+        inputManager.unregisterInputDeviceListener(this);
+    }
+
     @Override
     public void onWindowFocusChanged(boolean focusActive) {
         // NB: We have to check cursor visibility here because Android pointer capture

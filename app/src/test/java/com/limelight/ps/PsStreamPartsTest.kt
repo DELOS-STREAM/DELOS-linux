@@ -46,6 +46,17 @@ class PsStreamPartsTest {
         assertEquals(8 to 9, a.takeLoss())
     }
 
+    /** A stream of 50 Mbit/s uses 139 MAC keys a second: kept for ever they fill the memory within a few hours. */
+    @Test fun aLongStreamDoesNotKeepTheMacKeysItIsDoneWith() {
+        val crypt = PsGkCrypt(3, ByteArray(16), ByteArray(32))
+        val packet = ByteArray(20)
+        val first = crypt.gmac(packet, 1)
+        for (span in 0L..2_000L) crypt.gmac(packet, span * 45_000 + 1)
+        val kept = PsGkCrypt::class.java.declaredFields.onEach { it.isAccessible = true }.mapNotNull { it.get(crypt) as? Map<*, *> }.sumOf { it.size }
+        assertTrue("$kept keys kept", kept < 50)
+        assertArrayEquals("a packet from long ago still has its own key", first, crypt.gmac(packet, 1))
+    }
+
     @Test fun fragmentsFollowTheMtuRule() {
         val parts = PsTakionPackets.fragments(ByteArray(3000) { it.toByte() }, 1454)
         assertEquals(1454 - 50 - 26, parts[0].second.size)

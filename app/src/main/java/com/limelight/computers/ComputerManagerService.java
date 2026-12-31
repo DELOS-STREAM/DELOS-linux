@@ -60,7 +60,7 @@ public class ComputerManagerService extends Service {
 
     private IdentityManager idManager;
     private final LinkedList<PollingTuple> pollingTuples = new LinkedList<>();
-    private ComputerManagerListener listener = null;
+    private volatile ComputerManagerListener listener = null;
     private final AtomicInteger activePolls = new AtomicInteger(0);
     private boolean pollingActive = false;
     private final Lock defaultNetworkLock = new ReentrantLock();
@@ -157,12 +157,20 @@ public class ComputerManagerService extends Service {
         // Don't call the listener if this is a failed lookup of a new PC. A PC that was looked up
         // by address and could not be authenticated is reported by addComputerBlocking() instead,
         // from the stored entry rather than from the unauthenticated details.
-        if ((!newPc || (details.state == ComputerDetails.State.ONLINE && !details.identityUnverified)) && listener != null) {
-            listener.notifyComputerUpdated(details);
+        if (!newPc || (details.state == ComputerDetails.State.ONLINE && !details.identityUnverified)) {
+            notifyUpdated(details);
         }
 
         releaseLocalDatabaseReference();
         return true;
+    }
+
+    /** Tells the listener of a PC's new state; stopPolling() may take the listener away at any moment. */
+    private void notifyUpdated(ComputerDetails computer) {
+        ComputerManagerListener current = listener;
+        if (current != null) {
+            current.notifyComputerUpdated(computer);
+        }
     }
 
     private Thread createPollingThread(final PollingTuple tuple) {
@@ -579,9 +587,7 @@ public class ComputerManagerService extends Service {
 
         LimeLog.warning("A paired PC answered without its pinned certificate: it has to be paired again");
         known.update(unverified);
-        if (listener != null) {
-            listener.notifyComputerUpdated(known);
-        }
+        notifyUpdated(known);
         return true;
     }
 
@@ -850,9 +856,7 @@ public class ComputerManagerService extends Service {
                     synchronized (pollingTuples) {
                         for (PollingTuple tuple : pollingTuples) {
                             tuple.computer.state = ComputerDetails.State.UNKNOWN;
-                            if (listener != null) {
-                                listener.notifyComputerUpdated(tuple.computer);
-                            }
+                            notifyUpdated(tuple.computer);
                         }
                     }
                 }
@@ -863,9 +867,7 @@ public class ComputerManagerService extends Service {
                     synchronized (pollingTuples) {
                         for (PollingTuple tuple : pollingTuples) {
                             tuple.computer.state = ComputerDetails.State.OFFLINE;
-                            if (listener != null) {
-                                listener.notifyComputerUpdated(tuple.computer);
-                            }
+                            notifyUpdated(tuple.computer);
                         }
                     }
                 }
@@ -956,9 +958,7 @@ public class ComputerManagerService extends Service {
                         // Can't poll if it's not online or paired
                         if (computer.state != ComputerDetails.State.ONLINE ||
                                 computer.pairState != PairingManager.PairState.PAIRED) {
-                            if (listener != null) {
-                                listener.notifyComputerUpdated(computer);
-                            }
+                            notifyUpdated(computer);
                             continue;
                         }
 
@@ -1021,8 +1021,8 @@ public class ComputerManagerService extends Service {
 
                                 // Notify that the app list has been updated
                                 // and ensure that the thread is still active
-                                if (listener != null && thread != null) {
-                                    listener.notifyComputerUpdated(computer);
+                                if (thread != null) {
+                                    notifyUpdated(computer);
                                 }
                             }
                             else if (appList.isEmpty()) {

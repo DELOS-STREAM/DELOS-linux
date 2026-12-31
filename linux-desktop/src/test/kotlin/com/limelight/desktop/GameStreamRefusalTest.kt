@@ -10,6 +10,7 @@ import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.desktop.protocol.StreamRefusedException
 import com.limelight.diag.DiagLog
 import com.limelight.nvstream.http.HostHttpResponseException
+import com.limelight.nvstream.http.QuitTimeoutException
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import java.nio.file.Files
@@ -65,6 +66,15 @@ class GameStreamRefusalTest {
         pc.answers["cancel"] = { ok("<cancel>0</cancel>") }
         assertEquals(R.string.conn_quit_failed, pc.refusal().text)
         assertFalse("launch" in pc.commands())
+    }
+
+    @Test fun aPcThatTakesTheQuitAndNeverAnswersIsNotWaitedForForEver(): Unit = FakeGameStreamPc().use { pc ->
+        val over = java.util.concurrent.CountDownLatch(1)
+        pc.runningGame = 7
+        pc.answers["cancel"] = { over.await(20, java.util.concurrent.TimeUnit.SECONDS); ok("<cancel>1</cancel>") }
+        try {
+            assertFailsWith<QuitTimeoutException> { pc.transport.quitApp(300) }
+        } finally { over.countDown() }
     }
 
     @Test fun aPcThatStartsNothingSaysSo() = FakeGameStreamPc().use { pc ->

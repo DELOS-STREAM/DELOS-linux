@@ -79,6 +79,16 @@ class ConsoleStorageTest {
         assertEquals(StatsSize.DEFAULT, shared.getInt(StatsSize.KEY, StatsSize.DEFAULT))
     }
 
+    @Test fun aUsbDriverThatIsOffForThePcStillServesAConsolesDualSense() {
+        // Until 1.7 a PlayStation's stream started the driver whatever the PC's row said: a wired DualSense has its adaptive triggers from it
+        shared.store("checkbox_usb_driver" to false)
+        oldFiles()
+        repeat(2) { for (console in consoles()) assertTrue(console.usbDriver) }
+        assertFalse(pc().usbDriver)
+        PsPrefs.prefs(context).edit().putBoolean("checkbox_usb_driver", false).commit()
+        assertTrue("one value from the first change on", consoles().none { it.usbDriver })
+    }
+
     @Test fun theFirstChangeOnAnySideIsTheOneValueForAll() {
         val profiles = ProfileStore(context)
         profiles.create("One", 0)
@@ -125,8 +135,7 @@ class ConsoleStorageTest {
         xbox.store(XboxPrefs.SIZE to "1920x1080", multi to false, "checkbox_usb_driver" to false, intensity to 5)
         assertEquals(listOf(true, true, false), consoles().map { it.multiController })
         assertEquals(100, consoles().last().controllerRumbleIntensity)
-        // A row the file held although nothing read it there
-        assertFalse("checkbox_usb_driver" in xbox.all)
+        assertEquals(listOf(true, true, false), consoles().map { it.usbDriver })
     }
 
     @Test fun aNewConsoleStartsWithTheSharedValues() {
@@ -164,6 +173,22 @@ class ConsoleStorageTest {
         assertEquals(130, file("ui_profile_${one.id}").getInt("${game}${StatsSize.KEY}", 0))
         assertEquals(20, file("ui_profile_${one.id}").getInt("$game$intensity", 0))
         assertFalse(XboxPrefs.prefs(context).all.keys.any { it.startsWith("ui_game_") })
+        profiles.streamProfiles.close()
+    }
+
+    @Test fun anotherProfileAndAnUndoneDeletionLeaveAConsoleItsValue() {
+        oldFiles(StatsSize.KEY to 120)
+        val profiles = ProfileStore(context)
+        val first = profiles.create("One", 0)
+        assertEquals(listOf(120, 120, 120), consoles().map { it.statsSize })
+        val second = profiles.create("Two", 1)
+        profiles.switchTo(first.id)
+        assertTrue(profiles.delete(first.id))
+        assertTrue(profiles.undoDelete(first.id))
+        assertEquals(first.id, profiles.profiles.value.currentId)
+        assertEquals(second.id, profiles.profiles.value.all[1].id)
+        assertEquals("only the row's own change makes one value of it", listOf(120, 120, 120), consoles().map { it.statsSize })
+        assertEquals(100, pc().statsSize)
         profiles.streamProfiles.close()
     }
 

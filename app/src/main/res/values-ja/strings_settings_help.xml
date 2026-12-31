@@ -225,5 +225,4 @@
     <string name="stream_help_format_command">ホストで定義されたコマンド%1$sを、PCですぐに実行します。VibepolloまたはApolloで設定します。</string>
     <string name="help_checkbox_dualsense_usb">USB接続のDualSenseでゲームのアダプティブトリガーとライトバーを使います。Androidが初回にUSB使用許可を求めます。オフではAndroidが通常の振動を制御します。PCの音声ハプティクスは非対応です。</string>
     <string name="help_checkbox_sound_on_device">USB接続のDualSenseを使うとき、ストリーム音声をコントローラーではなく端末のスピーカーやヘッドホンで再生します。音量キーでストリーム音量を調整できます。</string>
-    <string name="stream_help_take_screenshot">映像だけを Pictures/DELOS に保存します。</string>
 </resources>

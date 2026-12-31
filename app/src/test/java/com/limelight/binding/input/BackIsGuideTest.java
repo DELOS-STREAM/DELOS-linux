@@ -134,11 +134,11 @@ public class BackIsGuideTest {
     @Test
     public void aMenuOrALostFocusLetsGoAndTheRestOfTheHoldDoesNotPressAgain() {
         down(KeyEvent.KEYCODE_BACK, 0, 0);
-        handler.releaseGuide();
+        handler.releaseHeld();
         assertEquals(List.of(GUIDE, 0), sent);
         down(KeyEvent.KEYCODE_BACK, 800, 9);
         up(KeyEvent.KEYCODE_BACK, 900);
-        handler.releaseGuide();
+        handler.releaseHeld();
         assertEquals("neither the repeats nor the release reach the console", List.of(GUIDE, 0), sent);
         down(KeyEvent.KEYCODE_BACK, 2000, 0);
         assertEquals("a new press counts", List.of(GUIDE, 0, GUIDE), sent);
@@ -177,7 +177,7 @@ public class BackIsGuideTest {
     public void aBackThatIsNotDecidedYetDoesNothingBehindTheMenu() throws Exception {
         pc();
         down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 0);
-        handler.releaseGuide();
+        handler.releaseHeld();
         idle(GuideTapHold.HOLD_MS + 50);
         down(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis(), 5);
         up(KeyEvent.KEYCODE_BACK, SystemClock.uptimeMillis());
@@ -189,7 +189,7 @@ public class BackIsGuideTest {
     @Test
     public void theGuideButtonIsLetGoWithTheMenuToo() {
         down(KeyEvent.KEYCODE_BUTTON_MODE, 0, 0);
-        handler.releaseGuide();
+        handler.releaseHeld();
         down(KeyEvent.KEYCODE_BUTTON_MODE, 900, 3);
         assertEquals(List.of(GUIDE, 0), sent);
     }

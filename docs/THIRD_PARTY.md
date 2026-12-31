@@ -129,8 +129,8 @@ contain neither. On a device it does not load on there is no XBOX side.
 - **Licence texts:** `app/src/debug/assets/licenses/`, packaged with the debug build. They move to `app/src/main/assets/licenses/` and its
   `INDEX.txt` when a release contains the library. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3); neither library
   carries the "Incompatible With Secondary Licenses" notice. No source of the MPL libraries is changed.
-- **Tests:** `sh tools/xbox/build-transport-libs.sh host`, then `sh tools/xbox/test-transport.sh`.
-  The same four tests, built for `armeabi-v7a` against these libraries, passed on an AYN Odin (2026-12-29); no stream has run on a 32-bit device yet.
+- **Tests:** `sh tools/xbox/build-transport-libs.sh host`, then `sh tools/xbox/test-transport.sh`; `sh tools/xbox/fuzz-transport.sh` throws broken input at it.
+  Its `rtp`, `input`, `media` and `loop` tests, built for `armeabi-v7a` against these libraries, passed on an AYN Odin (2026-12-29); no stream has run on a 32-bit device yet.
 
 ## 2. Native source code
 

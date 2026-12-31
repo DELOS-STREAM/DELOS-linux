@@ -1,10 +1,13 @@
 package com.limelight.utils
 
+import android.os.Looper
 import android.provider.MediaStore
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.math.pow
 
@@ -63,6 +66,21 @@ class StreamScreenshotTest {
         val hdr = StreamScreenshot.stageArgb(java.nio.FloatBuffer.wrap(gl), 2, 2, pq = true)
         assertEquals(ScreenshotPixels.argb(white, white, white, true), hdr[1])
         assertEquals(ScreenshotPixels.argb(1f, 0f, 0f, true), hdr[2])
+    }
+
+    @Test fun `a picture larger than the memory left is a failed screenshot and not the end of the stream`() {
+        val results = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        fun take(picture: StreamScreenshot.StagePicture?) {
+            val before = results.size
+            StreamScreenshot.captureStage(ApplicationProvider.getApplicationContext(), { it.accept(picture) }, true, null) { results += it }
+            val until = System.nanoTime() + 20_000_000_000L
+            while (results.size == before && System.nanoTime() < until) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+        }
+        take(StreamScreenshot.StagePicture(java.nio.FloatBuffer.allocate(0), 60_000, 30_000))
+        assertEquals(listOf(false), results)
+        // The next one is taken again
+        take(null)
+        assertEquals(listOf(false, false), results)
     }
 
     @Test fun `PNG metadata uses the DELOS pictures folder and stays pending until published`() {

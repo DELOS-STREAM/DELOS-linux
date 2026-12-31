@@ -67,8 +67,9 @@ class PsStreamReliabilityLoopbackTest {
         throw AssertionError("expected reliable data")
     }
 
-    private fun start() {
-        val started = executor.submit { stream.start() }
+    /** The start up to BANG; what it ends with (null: well) comes once the console has described the stream. */
+    private fun begin(): java.util.concurrent.Future<Throwable?> {
+        val started = executor.submit<Throwable?> { try { stream.start(); null } catch (e: Throwable) { e } }
         val init = control()
         assertEquals(PsTakionPackets.CHUNK_INIT, init.chunkType)
         ownTag = ByteBuffer.wrap(init.payload).int
@@ -84,7 +85,14 @@ class PsStreamReliabilityLoopbackTest {
         val bang = PsProtoWriter().uint(1, PsMsg.BANG.toLong()).message(3, PsProtoWriter().bool(3, true).bool(4, true).bytes(8, ecdh.publicKey)).toByteArray()
         // BANG itself precedes installation of the authentication keys.
         send(PsTakionPackets.control(ownTag, 0, PsTakionPackets.CHUNK_DATA, 1, PsTakionPackets.dataPayload(tsn++, 1, 0, bang)))
-        started.get(WAIT_MS, TimeUnit.MILLISECONDS)
+        return started
+    }
+
+    private fun start() {
+        val started = begin()
+        val resolution = PsProtoWriter().uint(1, 1280).uint(2, 720).bytes(3, byteArrayOf(0, 0, 1, 0x40))
+        send(data(0, PsProtoWriter().uint(1, PsMsg.STREAMINFO.toLong()).message(15, PsProtoWriter().message(1, resolution)).toByteArray()))
+        assertNull(started.get(WAIT_MS, TimeUnit.MILLISECONDS))
         assertTrue(stream.alive)
     }
 
@@ -118,6 +126,16 @@ class PsStreamReliabilityLoopbackTest {
         assertEquals("Console ended session", ended.poll(WAIT_MS, TimeUnit.MILLISECONDS))
         // Closing emits its final reliable DISCONNECT before the socket is closed.
         nextData { runCatching { PsProtoMessage(body(it)).uint(1) == PsMsg.DISCONNECT.toLong() }.getOrDefault(false) }
+    }
+
+    @Test fun aConsoleThatEndsTheSessionBeforeItDescribesTheStreamFailsTheStart() {
+        val started = begin()
+        // The session is up: only the description is missing
+        nextData(::isHeartbeat)
+        send(data(0, PsProtoWriter().uint(1, PsMsg.DISCONNECT.toLong()).message(10, PsProtoWriter().string(1, "Server shutting down")).toByteArray()))
+        assertEquals("Server shutting down", ended.poll(WAIT_MS, TimeUnit.MILLISECONDS))
+        val end = started.get(WAIT_MS, TimeUnit.MILLISECONDS)
+        assertTrue("the start ends with $end", end is PsException)
     }
 
     @Test fun unackedDataIsResentAndAnAckStopsResendsWhileHeartbeatContinues() {

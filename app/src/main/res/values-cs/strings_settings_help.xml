@@ -230,5 +230,4 @@
     <string name="stream_help_format_command">Hned spustí v PC příkaz %1$s definovaný v PC. Nastavuje se ve Vibepollo nebo Apollo.</string>
     <string name="help_checkbox_dualsense_usb">DualSense přes USB používá adaptivní spouště a světelnou lištu podle hry. Android jednou požádá o přístup k USB. Vypnuto: Android zajistí běžné vibrace. PC nepodporuje zvukovou haptiku.</string>
     <string name="help_checkbox_sound_on_device">S DualSense připojeným přes USB hraje zvuk streamu z reproduktoru nebo sluchátek zařízení, ne z gamepadu. Tlačítka hlasitosti pak nastavují hlasitost streamu.</string>
-    <string name="stream_help_take_screenshot">Uloží jen obraz streamu do Pictures/DELOS.</string>
 </resources>

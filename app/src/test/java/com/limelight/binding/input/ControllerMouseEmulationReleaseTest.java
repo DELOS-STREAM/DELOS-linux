@@ -9,7 +9,6 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.os.Looper;
-import android.util.SparseArray;
 import android.view.KeyEvent;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -65,9 +64,10 @@ public class ControllerMouseEmulationReleaseTest {
         Field contextsField = ControllerHandler.class.getDeclaredField("inputDeviceContexts");
         contextsField.setAccessible(true);
         @SuppressWarnings("unchecked")
-        SparseArray<ControllerHandler.InputDeviceContext> contexts =
-                (SparseArray<ControllerHandler.InputDeviceContext>) contextsField.get(handler);
-        contexts.put(DEVICE_ID, pad);
+        ControllerHandler.Contexts<ControllerHandler.InputDeviceContext> contexts =
+                (ControllerHandler.Contexts<ControllerHandler.InputDeviceContext>) contextsField.get(handler);
+        pad.id = DEVICE_ID;
+        contexts.put(pad);
         pad.toggleMouseEmulation();
     }
 

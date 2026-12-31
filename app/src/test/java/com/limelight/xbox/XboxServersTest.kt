@@ -4,6 +4,7 @@ import com.limelight.shell.xbox.serverEntries
 import com.limelight.shell.xbox.serverName
 import com.limelight.shell.xbox.serverNote
 import com.limelight.R
+import com.limelight.online.HttpsAnswer
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Locale
@@ -184,6 +185,29 @@ class XboxServersTest {
         servers.leave()
         servers.measure()
         assertTrue("none answered", now.failed)
+    }
+
+    /** The two logins need not list the same servers: while one has a fault, the chosen one is not "no longer offered", and stays in the list. */
+    @Test fun aChosenServerIsNotGoneWhileTheLoginThatHasItHasAFault() = runBlocking {
+        store.server = "SWEDENCENTRAL"
+        val lists = mapOf("cloud login" to listOf("WESTEUROPE", "SWEDENCENTRAL"), "free cloud login" to listOf("WESTEUROPE", "UKSOUTH"))
+        fun answer(broken: HttpsAnswer?) {
+            tokensForget()
+            servers.leave()
+            service.override = { r, _ -> lists[r.step]?.let { list ->
+                broken?.takeIf { r.step == "cloud login" } ?: FakeService.ok(json("gsToken" to Secrets.GS_TOKEN, "durationInSeconds" to 14_400, "offeringSettings" to json("regions" to
+                    list.map { json("name" to it, "baseUri" to "https://${it.lowercase()}.xboxlive.com", "isDefault" to (it == "WESTEUROPE")) })))
+            } }
+        }
+        answer(FakeService.error(503, "Down"))
+        servers.measure()
+        assertEquals(false to "SWEDENCENTRAL", now.gone to now.plays)
+        assertTrue("it can be seen and measured", "SWEDENCENTRAL" in now.servers && now.ms["SWEDENCENTRAL"] == 31)
+        assertNull(serverNote(now))
+        // A login that has no such offer for the account says for good that its servers are not there
+        answer(FakeService.error(403, "OfferingAccessDenied"))
+        servers.measure()
+        assertEquals(true to "WESTEUROPE", now.gone to now.plays)
     }
 
     /** The logins are asked anew. */

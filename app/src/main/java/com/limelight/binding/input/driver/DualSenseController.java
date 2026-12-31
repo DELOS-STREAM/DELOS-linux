@@ -5,6 +5,7 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbEndpoint;
 import android.hardware.usb.UsbInterface;
+import android.os.SystemClock;
 
 import com.limelight.LimeLog;
 import com.limelight.nvstream.input.ControllerPacket;
@@ -39,6 +40,8 @@ public class DualSenseController extends AbstractController {
      * accelerometer's 8192 is 1 g.
      */
     private static final float GYRO_PER_DEG_S = 32767f / 2048f, ACCEL_PER_G = 8192f;
+
+    private static final int READ_TIMEOUT_MS = 1000;
 
     private final UsbDevice device;
     private final UsbDeviceConnection connection;
@@ -106,9 +109,14 @@ public class DualSenseController extends AbstractController {
         notifyDeviceAdded();
         byte[] buffer = new byte[64];
         while (!stopped && !Thread.currentThread().isInterrupted()) {
-            int res = connection.bulkTransfer(inEndpt, buffer, buffer.length, 1000);
+            long asked = SystemClock.uptimeMillis();
+            int res = connection.bulkTransfer(inEndpt, buffer, buffer.length, READ_TIMEOUT_MS);
             if (res < 0) {
-                if (stopped) break;
+                // A silent controller fails with the time, an unplugged one at once and for ever
+                if (!stopped && SystemClock.uptimeMillis() - asked < READ_TIMEOUT_MS / 2) {
+                    LimeLog.warning("DualSense: gone");
+                    stop();
+                }
                 continue;
             }
             if (res >= 41 && buffer[0] == 0x01 && handleRead(ByteBuffer.wrap(buffer, 0, res).order(ByteOrder.LITTLE_ENDIAN))) {

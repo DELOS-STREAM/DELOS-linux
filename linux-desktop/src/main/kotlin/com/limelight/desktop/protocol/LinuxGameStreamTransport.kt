@@ -9,6 +9,7 @@ import com.limelight.nvstream.http.LimelightCryptoProvider
 import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairingTransport
+import com.limelight.nvstream.http.QuitTimeoutException
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
@@ -45,6 +46,7 @@ import java.util.UUID
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.Call
 import okhttp3.Connection
 import okhttp3.ConnectionPool
@@ -170,6 +172,9 @@ class LinuxGameStreamTransport(
         .fastFallback(false)
         .eventListenerFactory {
             object : EventListener() {
+                override fun requestHeadersEnd(call: Call, request: Request) {
+                    request.tag(AtomicBoolean::class.java)?.set(true)
+                }
                 override fun connectionAcquired(call: Call, connection: Connection) {
                     if (java.lang.Boolean.getBoolean("delos.transport.traceConnections")) {
                         val reused = synchronized(observedConnections) { !observedConnections.add(connection) }
@@ -303,15 +308,21 @@ class LinuxGameStreamTransport(
 
     /**
      * Quits the running game (NvHTTP.quitApp): false when the PC refuses; a game that still runs afterwards is another device's (599).
-     * The request, the PC's answer and the time it took go to the diagnostic log ([QuitLog]: no address, no pin).
+     * The request, the PC's answer and the time it took go to the diagnostic log ([QuitLog]: no address, no pin). Throws
+     * [QuitTimeoutException] when the PC took the request and does not answer it within [readTimeoutMs].
      */
-    fun quitApp(): Boolean = requestLock.withLock {
+    fun quitApp(readTimeoutMs: Int = QUIT_READ_TIMEOUT_MS): Boolean = requestLock.withLock {
         DiagLog.i(QuitLog.TAG, "Asking the PC to quit the running app") // l10n-ignore
         val started = System.nanoTime()
         var answer: String? = null
         fun line(failure: Exception? = null) = QuitLog.cancelLine(answer, failure, (System.nanoTime() - started) / 1_000_000)
         try {
-            val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+            val sent = AtomicBoolean()
+            val response = try {
+                request("https", requireHttpsPort(), "cancel", null, readTimeoutMs, ANDROID_LONG_CONNECT_TIMEOUT_MS, sent = sent)
+            } catch (timeout: SocketTimeoutException) {
+                throw if (sent.get()) QuitTimeoutException(timeout) else timeout
+            }
             answer = extractXmlString(response, "cancel", true)
             if (answer == "0") {
                 DiagLog.w(QuitLog.TAG, line())
@@ -499,6 +510,9 @@ class LinuxGameStreamTransport(
         } catch (refusal: HostHttpResponseException) {
             if (refusal.errorCode != 599) throw explained(refusal)
             throw StreamRefusedException(R.string.conn_quit_foreign, refusal.errorCode, reason = "/cancel: another device's stream is running")
+        } catch (_: QuitTimeoutException) {
+            // Any other time-out is a PC that is busy or away for a moment: the start tries again (StreamStart)
+            false
         }
         if (!quit) throw StreamRefusedException(R.string.conn_quit_failed, reason = "/cancel: the PC refused to quit the running game")
     }
@@ -603,8 +617,8 @@ class LinuxGameStreamTransport(
     private fun requireHttpsPort(): Int = httpsPort.also { check(it in 1..65535) { "Read serverinfo before beginning pairing" } }
 
     private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
-                        connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS, body: okhttp3.RequestBody? = null): String =
-        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES, connectTimeoutMs, body), StandardCharsets.UTF_8) }
+                        connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS, body: okhttp3.RequestBody? = null, sent: AtomicBoolean? = null): String =
+        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES, connectTimeoutMs, body, sent), StandardCharsets.UTF_8) }
 
     private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): ByteArray =
         requestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES)
@@ -612,8 +626,9 @@ class LinuxGameStreamTransport(
     private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int, maxResponseBytes: Int): ByteArray =
         requestLock.withLock { performRequestBytes(scheme, port, path, arguments, readTimeoutMs, maxResponseBytes, DEFAULT_CONNECT_TIMEOUT_MS) }
 
+    /** [sent] turns true once the request is on its way. */
     private fun performRequestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
-                                    maxResponseBytes: Int, connectTimeoutMs: Int, body: okhttp3.RequestBody? = null): ByteArray {
+                                    maxResponseBytes: Int, connectTimeoutMs: Int, body: okhttp3.RequestBody? = null, sent: AtomicBoolean? = null): ByteArray {
         val url = okhttp3.HttpUrl.Builder()
             .scheme(scheme)
             .host(address)
@@ -626,7 +641,7 @@ class LinuxGameStreamTransport(
                 addQueryParameter("uuid", UUID.randomUUID().toString())
             }
             .build()
-        val request = Request.Builder().url(url).apply { if (body != null) post(body) else get() }.build()
+        val request = Request.Builder().url(url).tag(AtomicBoolean::class.java, sent).apply { if (body != null) post(body) else get() }.build()
         val clientBuilder = httpClient.newBuilder()
             .connectTimeout(connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
@@ -702,6 +717,8 @@ class LinuxGameStreamTransport(
         private const val DEFAULT_CONNECT_TIMEOUT_MS = 3_000
         private const val ANDROID_LONG_CONNECT_TIMEOUT_MS = 5_000
         private const val ANDROID_NO_READ_TIMEOUT = 0
+        /** NvHTTP.QUIT_READ_TIMEOUT: a PC runs its own commands for the game's end before it answers a quit. */
+        private const val QUIT_READ_TIMEOUT_MS = 120_000
         private const val MAX_SESSION_CONTROL_READ_TIMEOUT_MS = 120_000
         private const val MAX_APP_ASSET_BYTES = 16 * 1024 * 1024
         private const val MAX_XML_RESPONSE_BYTES = 4 * 1024 * 1024

@@ -284,7 +284,8 @@ class SettingsCatalog(context: Context) {
             }
             val defaultText = attrs.value(ANDROID, "defaultValue")
             val default: Any? = when (kind) {
-                SettingKind.TOGGLE -> defaultText?.toBoolean() ?: false
+                // Android 12.0 crashes on a gamepad's sensors: PreferenceConfiguration leaves them off there
+                SettingKind.TOGGLE -> defaultText?.toBoolean() == true && !(key == "checkbox_gamepad_motion_sensors" && gamepadSensorSdk == 31)
                 SettingKind.SLIDER -> defaultText?.toIntOrNull()
                 SettingKind.CHOICE, SettingKind.TEXT -> defaultText ?: ""
                 SettingKind.ACTION -> null

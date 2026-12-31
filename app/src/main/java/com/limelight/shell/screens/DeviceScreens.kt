@@ -589,9 +589,10 @@ private fun StartPcCard(key: String, paired: List<Pc>, cover: Float, store: Prof
 
 /** The profile's video settings as the settings rows name them: the resolution, the frame rate, the codec (and HDR where it is on). */
 @Composable
-private fun streamLines(store: ProfileStore): List<String> {
+internal fun streamLines(store: ProfileStore): List<String> {
     val res = textResources()
-    val stream = remember(store) { com.limelight.shell.settings.StreamSettingsStore(store.catalog, store::settings) }
+    val profiles by store.profiles.collectAsStateWithLifecycle()
+    val stream = remember(store, profiles.currentId) { com.limelight.shell.settings.StreamSettingsStore(store.catalog, store::settings) }
     val values by stream.values.collectAsStateWithLifecycle()
     return remember(values, store.catalog) {
         fun label(key: String): String? = store.catalog.all.firstOrNull { it.key == key }?.let { spec ->
@@ -737,6 +738,7 @@ fun DevicesScreen(pcs: List<Pc>, activeUuid: String?, defaultPc: String?) {
     val paired = pcs.filter { it.paired }.sortedBy { it.name.lowercase() }
     val first = remember { FocusRequester() }
     InitialFocus(first)
+    com.limelight.shell.ui.RestoresScreenFocus(first)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
     PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid }, PcContext.DEVICES, defaultPc)
     val online = LocalDelosColors.current.status.online

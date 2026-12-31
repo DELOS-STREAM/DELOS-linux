@@ -15,6 +15,7 @@ import com.limelight.shell.platform.platformGpuDisplay
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.diag.DiagLog
+import com.limelight.display.DualScreen
 import com.limelight.display.MainScreenChoice
 import com.limelight.display.SecondDisplayOverride
 import com.limelight.shell.platform.PreferenceManager
@@ -450,7 +451,7 @@ internal fun nativeSettings(
     val devicePrefs = remember { PreferenceManager.getDefaultSharedPreferences(context.applicationContext) }
     var secondDisplay by remember { mutableStateOf(SecondDisplayOverride.read(devicePrefs)) }
     val dualScreen by rememberDualScreenPlan()
-    row(SecondDisplayOverride.KEY, Symbols.EXTERNAL_DISPLAY, res.getString(R.string.settings_native_second_display_title),
+    if (DualScreen.SUPPORTED) row(SecondDisplayOverride.KEY, Symbols.EXTERNAL_DISPLAY, res.getString(R.string.settings_native_second_display_title),
         RowValue.Choice(res.getString(secondDisplay.labelRes), { dir ->
             secondDisplay = secondDisplay.step(dir)
             SecondDisplayOverride.write(devicePrefs, secondDisplay)

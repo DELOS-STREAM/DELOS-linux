@@ -443,7 +443,7 @@ These go on the same TCP connection, in both directions.
 | 0x0024 | C ← P | KEYBOARD_TEXT_CHANGE_RES | uint32 counter, uint32, uint32 BE length, uint32, 16 bytes, uint32, uint32, text |
 | 0x0025 | C → P | KEYBOARD_CLOSE_REQ | 4 bytes: `00 00 00 00` accept, `00 00 00 01` reject |
 | 0x0030 | C → P | MIC_CONNECT | 2 bytes `00 00` |
-| 0x0036 | C → P | MIC_TOGGLE | 4 bytes `00 01 <1 = unmuted, 0 = muted> 59` [OBS] |
+| 0x0036 | C → P | MIC_TOGGLE | 4 bytes `00 01 <1 = muted, 0 = unmuted> 59` [OBS]. The reference sends 1 twice after SESSION_ID, and 0 after MIC_CONNECT when the player unmutes; the parameter `muted` of its functions is the state before the change |
 | 0x0910 | C → P | DISPLAY_DEVICES | 4 zero bytes [OBS] |
 | 0x0001 | C ← P | DISPLAY_A | Byte 0 = 1: protected content starts; 0: it ends |
 | 0x0016 | C ← P | DISPLAY_B | Together with DISPLAY_A. `01 FF` clears the state [OBS] |

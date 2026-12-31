@@ -176,23 +176,31 @@ internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val
             return false
         }
         val automatic = (regions.firstOrNull { it.default } ?: regions.first()).name
-        val names = regions.map { it.name }.distinct()
+        // While a login has a fault, nobody knows whether it still has the chosen one
+        val names = (regions.map { it.name } + listOfNotNull(store.server.takeIf { faulty })).distinct()
         if (flow.value.servers.toSet() != names.toSet()) flow.update { it.copy(servers = XboxPlaces.near(automatic, names)) }
         flow.update { it.copy(automatic = automatic, failed = false) }
         show()
         return true
     }
 
+    /** The last [regions] left a login out for a fault, not because the account may not use its offer. */
+    @Volatile private var faulty = false
+
     /** What the logins that work list; each is asked only when it is not known, and a refusal or a fault of one says nothing about the other. */
-    private fun regions(): List<XboxRegion>? = XboxOffering.entries.filter { it.cloud }.flatMap { offering ->
-        try {
-            tokens().streaming(offering).regions
-        } catch (e: XboxException) {
-            if (e.failure in XboxCloud.FOR_ALL) throw e
-            log.line("servers: ${e.message}")
-            emptyList()
-        }
-    }.ifEmpty { null }
+    private fun regions(): List<XboxRegion>? {
+        faulty = false
+        return XboxOffering.entries.filter { it.cloud }.flatMap { offering ->
+            try {
+                tokens().streaming(offering).regions
+            } catch (e: XboxException) {
+                if (e.failure in XboxCloud.FOR_ALL) throw e
+                log.line("servers: ${e.message}")
+                if (!XboxCloud.definite(e)) faulty = true
+                emptyList()
+            }
+        }.ifEmpty { null }
+    }
 
     /** Leaves at once when its caller does: what still waits for an answer is cut off. */
     private suspend fun ask(names: List<String>) {

@@ -34,5 +34,12 @@ internal fun parseShellLink(context: Context, intent: Intent?): ShellLink? {
     return ShellLink.Launch(LaunchAuth.sign(context, open), null, name)
 }
 
+/**
+ * Whether [intent] only opens DELOS (its icon, another app or a frontend starting it by name) and brings neither a link nor a stream's result.
+ * Android compares such a start with the one the task began with, and starts another shell when an action or a category differs.
+ */
+internal fun bringsNothing(context: Context, intent: Intent): Boolean =
+    (intent.action == null || intent.action == Intent.ACTION_MAIN) && intent.data == null && !StreamResult.isIn(intent) && parseShellLink(context, intent) == null
+
 private fun trampoline(context: Context) = Intent(context, ShortcutTrampoline::class.java)
     .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -789,8 +789,10 @@ private fun DescriptionPanel(
 private fun rememberBackgroundPreview(appearance: Appearance): ImageBitmap? {
     val hero = LocalShell.current.hero
     val blur = appearance.heroBlur
-    val image by produceState<ImageBitmap?>(null, hero?.id, blur) {
-        value = hero?.image?.let { source -> withContext(Dispatchers.Default) { HeroBitmaps.render(hero.id, source, blur) } }
+    // The dashboard's own crop: what is measured of the picture is kept by the game alone
+    val area = com.limelight.shell.ui.HeroArea.of(LocalStage.current)
+    val image by produceState<ImageBitmap?>(null, hero?.id, blur, area) {
+        value = hero?.image?.let { source -> withContext(Dispatchers.Default) { HeroBitmaps.render(hero.id, source, blur, area) } }
     }
     return image
 }

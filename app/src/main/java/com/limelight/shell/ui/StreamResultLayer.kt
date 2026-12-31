@@ -6,9 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -185,9 +183,7 @@ private fun FaceBadge(id: Any, icon: String, reducedMotion: Boolean, side: Float
     val colors = LocalDelosColors.current
     val enter = remember(id) { Animatable(0f) }
     LaunchedEffect(id) { enter.animateTo(1f, tween(if (reducedMotion) 300 else 800, easing = EaseOut)) }
-    val float = if (reducedMotion || TvLook.on) null else rememberInfiniteTransition(label = "face").animateFloat(
-        -1f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "faceFloat",
-    )
+    val float = if (reducedMotion || TvLook.on) null else rememberEffectLoop(-1f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     val shape = CircleShape
     val cs = LocalStage.current.compactScale
     Box(

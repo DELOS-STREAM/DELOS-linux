@@ -19,6 +19,7 @@ import org.robolectric.annotation.Config;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 
@@ -96,6 +97,58 @@ public class NvHttpTlsPinningTest {
             assertFalse(http.quitApp());
             assertTrue(refusing.requests.get(0).target.startsWith("/cancel?"));
         }
+    }
+
+    /** A PC put to sleep by a command of its own at the game's end: waiting for it for ever kept every later stream waiting too. */
+    @Test
+    public void quitOfAHostThatNeverAnswersFails() throws Exception {
+        try (FakeTlsHost silent = new FakeTlsHost(hostIdentity, null)) {
+            NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple("127.0.0.1", closedHttpPort),
+                    silent.port(), "0123456789ABCDEF", hostIdentity.cert, client);
+            assertThrows(QuitTimeoutException.class, () -> http.quitApp(300));
+            assertTrue(silent.requests.get(0).target.startsWith("/cancel?"));
+        }
+    }
+
+    /** The PC did not get the request: a start that quits a game first may ask again. */
+    @Test
+    public void aTimeOutBeforeTheQuitIsSentIsNotTheQuitsOwn() throws Exception {
+        try (ServerSocket mute = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple("127.0.0.1", closedHttpPort),
+                    mute.getLocalPort(), "0123456789ABCDEF", hostIdentity.cert, client);
+            SocketTimeoutException e = assertThrows(SocketTimeoutException.class, () -> http.quitApp(300));
+            assertFalse(e instanceof QuitTimeoutException);
+        }
+    }
+
+    /** The PC quit the game and is busy for a moment when it is asked what runs now. */
+    @Test
+    public void aTimeOutAfterTheQuitIsNotTheQuitsOwn() throws Exception {
+        try (FakeTlsHost quits = new FakeTlsHost(hostIdentity, "<root status_code=\"200\"><cancel>1</cancel></root>")) {
+            NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple("127.0.0.1", closedHttpPort),
+                    quits.port(), "0123456789ABCDEF", hostIdentity.cert, client) {
+                @Override
+                public String getServerInfo(boolean likelyOnline) throws IOException {
+                    throw new SocketTimeoutException("timeout");
+                }
+            };
+            SocketTimeoutException e = assertThrows(SocketTimeoutException.class, http::quitApp);
+            assertFalse(e instanceof QuitTimeoutException);
+        }
+    }
+
+    /** Quitting one game to start the next: a PC that needs minutes for its own commands at the game's end is not given up on. */
+    @Test
+    public void quitLeavesASlowPcTwoMinutes() throws Exception {
+        int[] limit = new int[1];
+        new NvHTTP(new ComputerDetails.AddressTuple("127.0.0.1", closedHttpPort), closedHttpPort, "0123456789ABCDEF", hostIdentity.cert, client) {
+            @Override
+            public boolean quitApp(int readTimeoutMs) {
+                limit[0] = readTimeoutMs;
+                return true;
+            }
+        }.quitApp();
+        assertTrue("given up after " + limit[0] + " ms", limit[0] >= 120_000);
     }
 
     @Test

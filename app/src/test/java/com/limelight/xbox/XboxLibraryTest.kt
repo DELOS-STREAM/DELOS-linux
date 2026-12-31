@@ -722,6 +722,23 @@ class XboxLibraryTest {
         assertTrue(service.count("game details") > 0)
     }
 
+    /** The player opens a trailer's address by itself: it is held to the hosts the catalogue uses, also one that was kept before that rule. */
+    @Test fun aTrailerPlaysOnlyFromMicrosoftsHosts() {
+        fun trailers(vararg streams: String) = XboxCatalog.details("ABCD", json("Trailers" to streams.map { json("Caption" to "T", "FormatURL" to json("Hls" to it)) })).trailers.map { it.stream }
+        val real = listOf("https://cdn.trailers.xboxservices.com/a/b.m3u8?x=1", "https://video.akamai.steamstatic.com/a.m3u8", "https://CDN.trailers.xboxservices.com/a.m3u8", "https://store-videos.s-microsoft.com/a.m3u8")
+        assertEquals("none is lost or changed", real, trailers(*real.toTypedArray()))
+        assertNull("a picture is Microsoft's", XboxCatalogPictures.url("https://video.akamai.steamstatic.com/a.jpg", 300))
+        assertEquals(emptyList<String>(), trailers("https://example.com/a.m3u8", "http://cdn.trailers.xboxservices.com/a.m3u8", "https://xboxservices.com.example.com/a.m3u8", "https://notxboxservices.com/a.m3u8",
+            "https://cdn.trailers.xboxservices.com@example.com/a.m3u8", "https://example.com\\@cdn.trailers.xboxservices.com/a.m3u8", "https://cdn.trailers.xboxservices.com:8443/a.m3u8", "file:///data/a.m3u8"))
+        // A real host that DELOS does not know yet shows in the log, and only its name
+        special = { r -> if (r.step == "game details") FakeService.ok(json("Products" to json("ABCD" to json("Trailers" to listOf(json("FormatURL" to json("Hls" to "https://media.example.com/secret/a.m3u8"))))))) else null }
+        assertEquals(emptyList<CloudTrailer>(), XboxCatalog(service, log, "CZ", "cs-CZ").details(listOf("ABCD")).getValue("ABCD").trailers)
+        assertEquals("game details: 1 trailers left out, at media.example.com", lines.last())
+        val files = XboxLibraryStore(folder.root, log)
+        assertTrue(files.write("cs-CZ", CloudDetails("ABCD", trailers = listOf(CloudTrailer("Old", "https://example.com/a.m3u8", null), CloudTrailer("Good", real[0], null)))))
+        assertEquals(listOf(real[0]), files.details("cs-CZ", "ABCD")!!.first.trailers.map { it.stream })
+    }
+
     /** All records are written together and grow old together: from then on no game may wait for the network. */
     @Test fun anOldRecordShowsBeforeTheNewOneIsAskedFor() = runBlocking {
         val library = library()

@@ -159,6 +159,16 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         handler.postDelayed(leave, Motion.EXIT + LEAVE_MARGIN_MS)
     }
 
+    /** The PC has let go of every key (the stream menu, a lost focus): nothing shows as held or latched either. */
+    fun letGo() {
+        releaseHeld()
+        releaseLatched()
+        // On an external display no focus goes: the D-pad's release is the menu's
+        analog.reset()
+        resetDpad()
+        shiftTouched = false
+    }
+
     /** The keys move to [next]'s rows (the window changed); the focus stays on its key. */
     fun arrange(next: KeyboardArrangement) {
         if (next == arrangement) return
@@ -227,7 +237,12 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
      * the hat, which sends one only on a change, with a timer.
      */
     fun onControllerMotion(event: MotionEvent): Boolean {
-        if (event.actionMasked != MotionEvent.ACTION_MOVE) return true
+        if (event.actionMasked != MotionEvent.ACTION_MOVE) {
+            // The focus went with the D-pad or the stick held: where they go from there nobody tells
+            analog.reset()
+            resetDpad()
+            return true
+        }
         val hat = dpad.onHat(event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y), event.eventTime)
         if (hat != null) act(PadAction.Move(hat))
         scheduleDpadRepeat()

@@ -245,6 +245,7 @@ fun Heading(title: String, sub: String? = null, small: Boolean = false) {
 /** A small spinning ring: something is being downloaded or prepared. [stroke]: the thickness of its line, for a ring that stands around something. */
 @Composable
 fun Spinner(size: Float, modifier: Modifier = Modifier, color: Color = LocalDelosColors.current.accent, stroke: Float = size * .12f) {
+    // At the display's own rate: it says that something goes on, it is no decoration
     val turn = rememberInfiniteTransition(label = "spinner")
     val angle by turn.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spinnerAngle")
     androidx.compose.foundation.Canvas(modifier.size(size.px)) {
