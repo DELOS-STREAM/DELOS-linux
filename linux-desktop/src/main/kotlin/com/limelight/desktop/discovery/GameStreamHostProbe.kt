@@ -7,7 +7,6 @@ import java.net.URI
 import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -18,8 +17,6 @@ class GameStreamHostProbe(
     private val connectTimeoutMs: Int = 1200,
     private val readTimeoutMs: Int = 1800,
 ) {
-    private val activeConnections = ConcurrentHashMap.newKeySet<HttpURLConnection>()
-
     fun probe(address: String, httpPort: Int): GameStreamServerDetails {
         require(httpPort in 1..65535)
         val query = "devicename=DELOS+Linux&uniqueid=${UUID.randomUUID()}&uuid=${UUID.randomUUID()}"
@@ -29,7 +26,6 @@ class GameStreamHostProbe(
         connection.readTimeout = readTimeoutMs
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("Connection", "close")
-        activeConnections += connection
         try {
             if (connection.responseCode != 200) throw IOException("GameStream serverinfo returned HTTP ${connection.responseCode}")
             val body = connection.inputStream.use { input ->
@@ -39,13 +35,9 @@ class GameStreamHostProbe(
             }
             return parse(body)
         } finally {
-            activeConnections.remove(connection)
             connection.disconnect()
         }
     }
-
-    /** Aborts discovery-only serverinfo requests so they cannot contend with session control. */
-    fun cancelInFlight() = activeConnections.toList().forEach { runCatching { it.disconnect() } }
 
     fun parse(xml: String): GameStreamServerDetails {
         val factory = DocumentBuilderFactory.newInstance().apply {
@@ -113,30 +105,4 @@ class DiscoveredGameStreamHosts {
             first.copy(addresses = sameHost.flatMap { it.addresses }.distinct().sorted())
         }
         .sortedBy { it.displayName.lowercase() }
-}
-
-/** Shows only verified online hosts plus previously paired known hosts that are currently offline. */
-fun combineGameStreamHosts(
-    onlineHosts: List<LinuxDiscoveredHost>,
-    knownHosts: List<LinuxDiscoveredHost>,
-    isPaired: (LinuxDiscoveredHost) -> Boolean,
-): List<LinuxDiscoveredHost> {
-    val result = onlineHosts.distinctBy { it.key }.map { host -> host.copy(online = true, paired = isPaired(host)) }.toMutableList()
-    for (known in knownHosts) {
-        val paired = isPaired(known)
-        val index = result.indexOfFirst { online ->
-            if (online.serverId != null && known.serverId != null) online.serverId.equals(known.serverId, true)
-            else online.key == known.key || (online.port == known.port && online.addresses.any(known.addresses::contains))
-        }
-        if (index >= 0) {
-            val online = result[index]
-            result[index] = online.copy(
-                paired = online.paired || paired,
-                addresses = (online.addresses + known.addresses).distinct(),
-            )
-        } else if (paired) {
-            result += known.copy(online = false, paired = true)
-        }
-    }
-    return result
 }

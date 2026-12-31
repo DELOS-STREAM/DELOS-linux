@@ -40,9 +40,8 @@ object LinuxGraphicsDiagnostics {
         }
         val renderApi = environment["SKIKO_RENDER_API"] ?: properties["skiko.renderApi"] ?: "Skiko automatic"
         val advertisedInventory = NativeGraphicsProbe.inventory()
-        val initialInventory = NativeGraphicsProbe.parse(advertisedInventory)
         val request = GraphicsRequest("h264", null, width, height, fps)
-        val benchmark = NativeGraphicsProbe.benchmark(request, advertisedInventory)
+        val benchmark = NativeGraphicsProbe.benchmark(request)
         val nativeInventory = "$advertisedInventory\n$benchmark"
         val inventory = NativeGraphicsProbe.parse(nativeInventory)
         val plan = NativeGraphicsProbe.plan(inventory, request)

@@ -33,24 +33,6 @@ class LinuxGraphicsEngineTest {
         assertEquals(0, LinuxGraphicsEngine.rank(request, listOf(software), listOf(softwareRenderer)).single().estimatedCopies)
     }
 
-    @Test fun failureProgressesOnceAndNeverRepeatsAnAttemptedBackendPair() {
-        val decoders = listOf(software)
-        val renderers = listOf(
-            RendererCapability(VideoRendererBackend.VULKAN, setOf("bgra"), true, true),
-            RendererCapability(VideoRendererBackend.COMPOSE, setOf("bgra"), false, true),
-        )
-        val plan = LinuxGraphicsEngine.rank(request, decoders, renderers)
-        val attempted = setOf(VideoDecoderBackend.SOFTWARE to VideoRendererBackend.VULKAN)
-        assertEquals(VideoRendererBackend.COMPOSE, LinuxGraphicsEngine.nextUnattempted(plan, attempted)?.renderer?.backend)
-        assertNull(LinuxGraphicsEngine.nextUnattempted(plan, plan.map { it.decoder.backend to it.renderer.backend }.toSet()))
-    }
-
-    @Test fun degradationRequiresThreeConsecutiveWindowsAndOnlyRecommendsSafeReselection() {
-        assertFalse(LinuxGraphicsEngine.performanceRecommendation(60, listOf(20.0, 20.0), listOf(10.0, 10.0)))
-        assertTrue(LinuxGraphicsEngine.performanceRecommendation(60, listOf(60.0, 20.0, 20.0, 20.0), listOf(5.0, 5.0, 5.0, 5.0)))
-        assertTrue(LinuxGraphicsEngine.performanceRecommendation(60, listOf(60.0, 60.0, 60.0), listOf(60.0, 60.0, 60.0)))
-    }
-
     @Test fun parsesRuntimeCodecProfilesSdlRenderersAndDisplayRefreshWithoutVendorAssumptions() {
         val inventory = NativeGraphicsProbe.parse("""
             software|codec=h264|profiles=baseline,high|pixel_formats=bgra

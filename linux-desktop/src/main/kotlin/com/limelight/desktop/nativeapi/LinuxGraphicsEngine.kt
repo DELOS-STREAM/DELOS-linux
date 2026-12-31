@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.nativeapi
 
-import java.nio.file.Files
-import java.nio.file.Path
-import java.security.MessageDigest
-
 enum class VideoDecoderBackend { VAAPI, NVDEC, VULKAN, DRM, FFMPEG_HARDWARE, SOFTWARE }
 enum class VideoRendererBackend { SDL_ACCELERATED, VULKAN, OPENGL, OPENGL_ES, EGL, DMABUF, SOFTWARE, COMPOSE }
 enum class CapabilityStage { NOT_COMPILED, ADVERTISED, DEVICE_AVAILABLE, INITIALIZED, BENCHMARKED, REJECTED, UNAVAILABLE }
@@ -176,22 +172,6 @@ object LinuxGraphicsEngine {
 
     private const val MIN_ACCEPTABLE_FPS = 0.85
     private const val MAX_ACCEPTABLE_LATENCY_MS = 50.0
-
-    /** Return the next not-yet-attempted candidate; failure never loops to an earlier backend. */
-    fun nextUnattempted(plan: List<GraphicsBackendPair>, attempted: Set<Pair<VideoDecoderBackend, VideoRendererBackend>>): GraphicsBackendPair? =
-        plan.firstOrNull { (it.decoder.backend to it.renderer.backend) !in attempted }
-
-    /** Require three consecutive bad windows; caller must perform any change at a safe session boundary. */
-    fun performanceRecommendation(
-        targetFps: Int,
-        observedFpsWindows: List<Double>,
-        observedLatencyWindowsMs: List<Double>,
-    ): Boolean {
-        if (observedFpsWindows.size < 3 || observedLatencyWindowsMs.size < 3) return false
-        val fpsBad = observedFpsWindows.takeLast(3).all { it < targetFps * 0.85 }
-        val latencyBad = observedLatencyWindowsMs.takeLast(3).all { it > 50.0 }
-        return fpsBad || latencyBad
-    }
 }
 
 /** Native inventory only reports APIs/configurations actually enumerated at runtime. */
@@ -200,32 +180,11 @@ object NativeGraphicsProbe {
         "native graphics probe failed: ${it.javaClass.simpleName}: ${it.message}"
     } else "native graphics probe unavailable: DELOS bridge did not load"
 
-    fun benchmark(request: GraphicsRequest, inventorySnapshot: String): String {
-        val measured = if (NativeMoonlightCore.load()) runCatching {
+    fun benchmark(request: GraphicsRequest): String =
+        if (NativeMoonlightCore.load()) runCatching {
             nativeBenchmark(request.width, request.height, request.targetFps, (request.targetFps * 3).coerceIn(60, 600))
         }.getOrElse { "benchmark|rejected=${it.javaClass.simpleName}:${it.message}" }
         else "benchmark|rejected=DELOS-bridge-unavailable"
-        runCatching {
-            val file = benchmarkCachePath(request, inventorySnapshot)
-            Files.createDirectories(file.parent)
-            Files.writeString(file, measured)
-        }
-        return measured
-    }
-
-    fun cachedBenchmark(request: GraphicsRequest, inventorySnapshot: String): String? = runCatching {
-        val file = benchmarkCachePath(request, inventorySnapshot)
-        if (Files.isRegularFile(file)) Files.readString(file) else null
-    }.getOrNull()
-
-    private fun benchmarkCachePath(request: GraphicsRequest, inventorySnapshot: String): Path {
-        val cacheHome = System.getenv("XDG_CACHE_HOME")?.takeIf(String::isNotBlank)
-            ?: Path.of(System.getProperty("user.home"), ".cache").toString()
-        val key = "${request.codec}|${request.width}|${request.height}|${request.targetFps}|$inventorySnapshot"
-        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return Path.of(cacheHome, "delos-linux", "graphics", "$digest.txt")
-    }
 
     fun parse(raw: String): GraphicsInventory {
         val decoders = mutableListOf<DecoderCapability>()
