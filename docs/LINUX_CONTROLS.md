@@ -16,7 +16,7 @@ for the native mapping and physical acceptance limits.
 | Guide/Home with another button, a trigger or a stick | Guide at once and before the other, until released (Guide + A) | |
 | Guide/Home recorded as a button for the stream menu, or on a console's stream | Guide from the press until released | |
 | Share (not a PlayStation pad's Mute, not the Steam Deck's "..." button, which is Steam's) | DELOS' own screenshot, with the camera's effect; it does not reach the PC, unless the player recorded it for the stream menu | |
-| Select alone, on a pad announced to the PC with a touchpad | The touchpad's press. With L1 it is Create, and L1 stays DELOS' until released | |
+| Select alone, of anything but a PlayStation pad (the touch controls too), while the PC runs a PlayStation controller for that player: it asked him for motion, as Sunshine does only then | The touchpad's press. With L1 it is Create, and L1 stays DELOS' until released | |
 | Select + Start pressed together, or the player's extra stream menu button | Opens the stream menu, and closes it | |
 | The device's own Back key (`KEYCODE_BACK`, not a pad's Select) on a PC | A short Guide pulse | 300 ms: Task View (Win+Tab) |
 | The same on a console's stream | The console's own button, from the press until released | |
@@ -25,7 +25,8 @@ for the native mapping and physical acceptance limits.
 | Start+Select on a pad without a Guide button | | Guide on the PC while both are held |
 
 Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Start pressed alone always reaches the
-PC as it is, and so does Select/View on a pad without a touchpad. In mouse emulation the PC sees the pad at rest (Home held is Task View there too); A and B are the left and
+PC as it is, and so does Select/View while the PC runs an XBOX or Nintendo controller for the player, and a PlayStation pad's Create always.
+In mouse emulation the PC sees the pad at rest (Home held is Task View there too); A and B are the left and
 right mouse buttons, the sticks move the mouse or scroll ("Analog stick for scrolling"), the D-pad scrolls a notch, X held moves a
 fixed amount and Y doubles it.
 
