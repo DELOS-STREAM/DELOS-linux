@@ -172,7 +172,7 @@ class NativeMoonlightConnection(
     fun sendUtf8Text(text: String) {
         if (text.isEmpty()) return
         inputUsed?.invoke(HostInput.KEYBOARD)
-        nativeSendUtf8Text(text)
+        nativeSendUtf8Text(text.toByteArray(Charsets.UTF_8))
     }
 
     fun sendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int) {
@@ -314,7 +314,7 @@ class NativeMoonlightConnection(
     private external fun nativeStop()
     private external fun nativeSendKey(keyCode: Int, action: Int, modifiers: Int, flags: Int)
     private external fun nativeRequestKeyframe()
-    private external fun nativeSendUtf8Text(text: String)
+    private external fun nativeSendUtf8Text(text: ByteArray)
     private external fun nativeSendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int)
     private external fun nativeSendMouseButton(button: Int, action: Int)
     private external fun nativeSendMouseScroll(amount: Int)

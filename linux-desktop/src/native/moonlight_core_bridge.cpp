@@ -1941,17 +1941,15 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeRequestKeyf
     if (g_is_connected) LiRequestIdrFrame();
 }
 
-// Text without a key on the PC's keyboard, as UTF-8 (StreamKeyHandler's text fallback, LiSendUtf8TextEvent).
+// Text without a key on the PC's keyboard, as UTF-8 (StreamKeyHandler's text fallback, LiSendUtf8TextEvent). The bytes come from Kotlin:
+// JNI's own UTF-8 of a string writes an emoji as two surrogates, which is no UTF-8 to the PC.
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendUtf8Text(JNIEnv* env, jobject, jstring text) {
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendUtf8Text(JNIEnv* env, jobject, jbyteArray text) {
     if (text == nullptr) return;
-    const char* utf8 = env->GetStringUTFChars(text, nullptr);
-    if (utf8 == nullptr) return;
-    {
-        std::lock_guard<std::mutex> guard(g_input_mutex);
-        if (g_is_connected) LiSendUtf8TextEvent(utf8, static_cast<unsigned int>(strlen(utf8)));
-    }
-    env->ReleaseStringUTFChars(text, utf8);
+    std::string utf8(static_cast<size_t>(env->GetArrayLength(text)), '\0');
+    env->GetByteArrayRegion(text, 0, static_cast<jsize>(utf8.size()), reinterpret_cast<jbyte*>(utf8.data()));
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendUtf8TextEvent(utf8.data(), static_cast<unsigned int>(utf8.size()));
 }
 
 extern "C" JNIEXPORT void JNICALL
