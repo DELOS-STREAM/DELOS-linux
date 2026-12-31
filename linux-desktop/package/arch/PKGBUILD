@@ -46,10 +46,11 @@ package() {
 Type=Application
 Name=DELOS
 Comment=Stream games from your PC
-Exec=delos-linux
+Exec=delos-linux %u
 Icon=delos-linux
 Terminal=false
 Categories=Game;Network;
+MimeType=x-scheme-handler/art;
 StartupNotify=true
 DESKTOP
 }
