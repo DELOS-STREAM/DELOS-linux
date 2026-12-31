@@ -68,6 +68,20 @@ class PadSettingsTest {
         assertEquals(listOf(1, 0, 0, 0, 0), motors.sent.last())
     }
 
+    /** The connection still closes for a moment after the stream ended: a rumble it brings then vibrated on in the shell. */
+    @Test fun aRumbleThatComesAfterTheStreamsEndMovesNoMotor() {
+        val motors = Motors()
+        val pad = rumble(motors, RumbleTranslator.Profile(1f, 1f, 0, 40, 0.8f, 0.33f, 0f), 100)
+        pad.rumble(0, 0x4000, 0)
+        pad.stop()
+        motors.sent.clear()
+        motors.timers.clear()
+        pad.rumble(0, 0xFF00, 0xFF00)
+        pad.triggers(0, 0xFF00, 0)
+        assertEquals(emptyList(), motors.sent)
+        assertEquals(0, motors.timers.size)
+    }
+
     @Test fun aKickStartsAtFullStrengthAndSettlesWhenItsTimeIsUp() {
         val motors = Motors()
         val kick = RumbleTranslator.Profile(1f, 1f, 0, 40, 0.8f, 0.33f, 0f)

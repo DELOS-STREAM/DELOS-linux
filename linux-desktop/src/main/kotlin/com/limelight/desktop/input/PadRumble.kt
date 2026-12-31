@@ -28,8 +28,12 @@ internal class PadRumble(
 
     private val outputs = HashMap<Int, Output>()
 
+    /** The stream ended ([stop]): the rumble its closing connection still brings moves nothing (ControllerHandler's stopped). */
+    private var stopped = false
+
     /** The host's rumble for controller [number] (ControllerHandler.handleRumble). */
     @Synchronized fun rumble(number: Int, low: Int, high: Int) {
+        if (stopped) return
         val out = output(number)
         out.raw[0] = low
         out.raw[1] = high
@@ -38,17 +42,18 @@ internal class PadRumble(
 
     /** The host's trigger rumble for controller [number] (ControllerHandler.handleRumbleTriggers). */
     @Synchronized fun triggers(number: Int, left: Int, right: Int) {
+        if (stopped) return
         val out = output(number)
         out.raw[2] = left
         out.raw[3] = right
         update(number, out, hostEvent = true)
     }
 
-    /** The stream ends: every motor stops and the channels forget their history. */
+    /** The stream ends: every motor stops, for good. */
     @Synchronized fun stop() {
+        stopped = true
         for ((number, out) in outputs) {
             out.generation++
-            out.states.forEach { it.reset() }
             if (out.active) motors(number, 0, 0, 0, 0)
         }
         outputs.clear()
