@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import com.limelight.binding.input.geranos.GeranosCamera
 import com.limelight.binding.input.geranos.GeranosControls
 import com.limelight.binding.input.geranos.GeranosFinger
 import com.limelight.binding.input.geranos.GeranosKind
@@ -221,6 +222,25 @@ val now = places.minOf { it.top }
             assertEquals("the next one is", 1, below.size)
         } finally {
             window.close()
+        }
+    }
+
+    /** An XBOX console has no mouse: a camera of the PC's kind, saved by an older DELOS, is its stick. */
+    @Test fun aConsolesCameraIsTheStickWhateverIsSaved() {
+        for (side in PlatformSide.entries) {
+            sent.clear()
+            val window = window(DECK, GeranosSettings(camera = GeranosCamera.MOUSE), side)
+            try {
+                val right = Offset(DECK.width * .62f, DECK.height * .45f)
+                window.finger(PointerEventType.Press, right, true)
+                window.finger(PointerEventType.Move, right + Offset(12 * MM, 0f), true)
+                window.run(3)
+                assertEquals("$side", side != PlatformSide.PC, sent.any { it[3] != 0 })
+            } finally {
+                // They send their last state a few times more
+                onUi { controls!!.hide() }
+                window.close()
+            }
         }
     }
 

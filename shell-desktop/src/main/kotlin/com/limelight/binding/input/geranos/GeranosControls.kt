@@ -60,7 +60,7 @@ class GeranosControls(
     private val mouse: GeranosMouse?, private val touchpad: GeranosTouchpad? = null,
 ) {
     private val playStation = side == PlatformSide.PLAYSTATION
-    // PlayStation has no mouse and a touchpad to click
+    private val pc = side == PlatformSide.PC
     private var settings = here(settings)
     private val style = OscStyle.refresh(context, side)
     private var opacity = opacity / 100f
@@ -124,7 +124,8 @@ class GeranosControls(
         findPlaces(anew = true)
     }
 
-    private fun here(settings: GeranosSettings) = if (playStation) settings.copy(camera = GeranosCamera.STICK, touchpad = true) else settings
+    /** A console has no mouse, and a PlayStation a touchpad to click. */
+    private fun here(settings: GeranosSettings) = if (pc) settings else settings.copy(camera = GeranosCamera.STICK, touchpad = playStation)
 
     /** Other choices while the stream runs: the controls lay themselves out again at once. */
     fun update(settings: GeranosSettings, opacity: Int) {

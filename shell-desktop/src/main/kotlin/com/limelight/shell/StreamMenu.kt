@@ -445,7 +445,12 @@ class StreamMenu(private val game: StreamSession) {
         override val touchControlValues: Map<String, Any> get() =
             // Reading the count follows the controls while the menu is open
             prefs.geranosValues + (GeranosPrefs.ENABLED to (touchControlsMoves >= 0 && game.areTouchControlsShown()))
-        override val touchControlRows: List<String> get() = GeranosPrefs.rows(touchControlValues + (GeranosPrefs.ENABLED to prefs.geranos), hiddenTouchControls)
+        override val touchControlRows: List<String> get() {
+            val values = touchControlValues + (GeranosPrefs.ENABLED to prefs.geranos)
+            // A console has no mouse: its camera is the stick, whatever an older DELOS saved here
+            return if (game.console == null) GeranosPrefs.rows(values, hiddenTouchControls)
+                else GeranosPrefs.rows(values + (GeranosPrefs.CAMERA to "stick"), hiddenTouchControls + GeranosPrefs.CAMERA)
+        }
         private val hiddenTouchControls: Set<String> = setOf(GeranosPrefs.HAPTICS, GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
         override val gameRumbleOn get() = prefs.enableRumble
         override fun setTouchControl(key: String, value: Any) {
