@@ -118,6 +118,28 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** A console's stream keeps its zoom in the console's settings, where the next one reads it; the PC's stay the PC's. */
+    @Test fun aConsolesZoomIsKeptWithTheConsole() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-zoom").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            app.activityStarter = {}
+            fun stream() = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                .putExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE, "console"), portsBlocked = { false }) {}
+            com.limelight.ps.PsPrefs.forConsole(app, "console").edit().putBoolean("checkbox_remember_zoom_pan", true).commit()
+            val first = stream()
+            first.panZoom.restore(2f, -100f, -50f)
+            first.onConnectionTerminated(MoonBridge.ML_ERROR_GRACEFUL_TERMINATION)
+            repeat(3) { EventQueue.invokeAndWait {} }
+            assertEquals(2f, stream().panZoom.scale)
+            val pc = com.limelight.shell.platform.PreferenceManager.getDefaultSharedPreferences(app)
+            assertFalse(pc.contains("number_zoom_scale"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     /** Whatever takes the input away, the touch controls let go: a latched button would stay down in the game. */
     @Test fun aLostWindowAndTheMenuLetGoOfTheTouchControls() {
         linux()

@@ -1007,7 +1007,7 @@ internal class NativeStream(
         // stream when the user keeps it (StreamPointerHandler.saveZoomAndPan)
         backlight?.let { light -> Thread({ light.restore() }, "DELOS backlight").apply { isDaemon = true }.start() }
         if (prefConfig.rememberZoomPan) {
-            com.limelight.shell.platform.PreferenceManager.getDefaultSharedPreferences(this).edit()
+            (if (isConsole) consoleSettings() else com.limelight.shell.platform.PreferenceManager.getDefaultSharedPreferences(this)).edit()
                 .putFloat("number_zoom_scale", panZoom.scale)
                 .putFloat("number_pan_offset_x", panZoom.x)
                 .putFloat("number_pan_offset_y", panZoom.y)
