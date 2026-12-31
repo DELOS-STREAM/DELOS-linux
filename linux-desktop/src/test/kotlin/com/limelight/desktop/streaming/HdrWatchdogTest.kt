@@ -53,6 +53,24 @@ class HdrWatchdogTest {
         assertEquals(true, now - 1_000 <= HdrWatchdog.STALL_MS + 500)
     }
 
+    /** The network stood still for some seconds, or the PC sent none: the first frame is drawn a moment after it came. */
+    @Test fun theFirstFrameAfterAPauseHasItsTimeToBeShown() {
+        val watchdog = HdrWatchdog(noFrameMs = 10_000)
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(1_250, 20, 20)))
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(5_000, 20, 20)))
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(5_250, 21, 20)))
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(5_500, 43, 43)))
+    }
+
+    /** A slow PC's first frame, which the window shows once its shaders are ready (hdr_presenter.cpp's Warmer, up to a second). */
+    @Test fun aLateFirstFrameHasItsTimeToBeShown() {
+        val watchdog = HdrWatchdog(noFrameMs = 10_000)
+        for (now in 1_000L..4_000L step 250) assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(now, 0, 0)))
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(4_250, 5, 0)))
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(4_500, 27, 0)))
+        assertEquals(HdrWatchdog.Verdict.Fine, watchdog.check(numbers(4_750, 49, 12)))
+    }
+
     @Test fun framesTheWindowRefusesEndTheStream() {
         val watchdog = HdrWatchdog(noFrameMs = 60_000)
         var now = 1_000L

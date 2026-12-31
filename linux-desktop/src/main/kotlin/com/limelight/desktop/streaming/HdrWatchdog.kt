@@ -31,9 +31,9 @@ internal class HdrWatchdog(private val noFrameMs: Long) {
     private var lastReceived = -1L
     private var lastPresented = -1L
     private var lastRefused = -1L
-    // When the window last took a frame, last presented one while frames came, and last refused one while it took none
+    // When the window last took a frame, since when it has taken frames without showing one, and since when it has refused them
     private var receivedAt = 0L
-    private var presentedAt = 0L
+    private var unshownSinceAt = 0L
     private var refusedSinceAt = 0L
 
     fun check(numbers: Numbers): Verdict {
@@ -48,10 +48,12 @@ internal class HdrWatchdog(private val noFrameMs: Long) {
             lastReceived = numbers.received
             receivedAt = now
             refusedSinceAt = 0L
+            // Counted from the first frame that waits, not from the last one shown: between them the stream may have stood still
+            if (unshownSinceAt == 0L) unshownSinceAt = now
         }
-        if (numbers.presented != lastPresented) {
+        if (numbers.presented != lastPresented || !numbers.revealed) {
             lastPresented = numbers.presented
-            presentedAt = now
+            unshownSinceAt = 0L
         }
         if (numbers.refused != lastRefused) {
             if (lastRefused >= 0 && refusedSinceAt == 0L && now - receivedAt >= STALL_MS / 2) refusedSinceAt = now
@@ -64,7 +66,7 @@ internal class HdrWatchdog(private val noFrameMs: Long) {
             return Verdict.Fail("the HDR window takes none of the stream's frames", true)
         }
         // Frames come but none is shown any more: the window's presenter stopped
-        if (numbers.revealed && numbers.received > 0 && receivedAt - presentedAt > STALL_MS) {
+        if (unshownSinceAt > 0L && numbers.received > 0 && receivedAt - unshownSinceAt > STALL_MS) {
             return Verdict.Fail("the HDR window stopped showing the stream's frames", true)
         }
         return Verdict.Fine
