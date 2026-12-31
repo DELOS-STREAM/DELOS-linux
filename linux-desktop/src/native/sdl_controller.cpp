@@ -2354,7 +2354,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMouseEmulation(JNIEnv*, 
         pad.mouseEmulation = on == JNI_TRUE;
         pad.mouseScrollStick = scrollStick;
         // The buttons already down when it starts are not clicks (mouseEmulationLastInputMap carries on from the pad's state)
-        pad.mouseLastButtons = pad.mouseEmulation ? readController(pad.controller).buttons : 0;
+        pad.mouseLastButtons = pad.mouseEmulation ? readController(inputOf(pad)).buttons : 0;
         pad.mouseReportAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(MOUSE_EMULATION_REPORT_MS);
     }
 }
