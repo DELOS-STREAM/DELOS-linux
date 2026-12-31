@@ -179,7 +179,6 @@ class FfmpegVideoRenderer(
     private val composeDrawCallbacks = java.util.concurrent.atomic.AtomicLong()
     private val droppedFrames = java.util.concurrent.atomic.AtomicLong()
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
-    private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
 
     private var decoderEvidence = ""
 
@@ -192,16 +191,6 @@ class FfmpegVideoRenderer(
         }
         // Keep the raw status for route detection; the overlay adapts its label at the statistics boundary.
         mutableDecoderStatus.value = description
-    }
-
-    fun composeDrawsPerSecond(): Int {
-        val cutoff = System.nanoTime() - 1_000_000_000L
-        while (true) {
-            val first = composeDrawTimes.peekFirst() ?: break
-            if (first >= cutoff) break
-            composeDrawTimes.pollFirst()
-        }
-        return composeDrawTimes.size
     }
 
     /** The video format the stream negotiated (Moonlight's VIDEO_FORMAT_*), 0 before the video starts. */
@@ -480,7 +469,6 @@ class FfmpegVideoRenderer(
         }
         composeDrawCallbacks.incrementAndGet()
         val now = System.nanoTime()
-        composeDrawTimes.addLast(now)
         drawnFrameTimes.add(now)
         // The frame wait: decoded and handed over until the window began drawing it (Moonlight Qt's frame queue delay)
         if (frame.availableNanos > 0L) latency.record(LatencyStages.AVAILABLE_TO_DRAW, drawStartNanos - frame.availableNanos)
