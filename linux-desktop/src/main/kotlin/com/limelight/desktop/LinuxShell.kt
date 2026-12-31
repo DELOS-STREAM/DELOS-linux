@@ -182,6 +182,7 @@ class LinuxShell(
             DelosToast.show(app, com.limelight.R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR)
         }
         // What was set for the on-screen gamepad until 1.7 goes over to DELOS Geranos (DelosApplication)
+        com.limelight.binding.input.geranos.GeranosMigration.base = com.limelight.binding.input.geranos.GeranosControls.base()
         com.limelight.binding.input.geranos.GeranosMigration.run(app)
         com.limelight.shell.settings.ControlsMigration.run(app)
         com.limelight.shell.settings.KeyGridRemoval.run(app)

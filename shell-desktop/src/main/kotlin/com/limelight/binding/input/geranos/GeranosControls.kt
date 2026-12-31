@@ -31,7 +31,9 @@ import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.EaseOut
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.panelMmPerDp
 import com.limelight.shell.ui.rememberPanelMmPerDp
+import java.awt.GraphicsEnvironment
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -440,6 +442,16 @@ class GeranosControls(
     }
 
     companion object {
+        /** [GeranosLayout.base] of the screen DELOS starts on, for sizes stored before it counted ([GeranosMigration]). */
+        fun base(): Float {
+            if (GraphicsEnvironment.isHeadless()) return 1f
+            val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
+            return base(minOf(screen.bounds.width, screen.bounds.height), panelMmPerDp(screen.defaultTransform.scaleX.toFloat()))
+        }
+
+        /** The same of a screen whose short side has [shortDp], [mmPerDp] of them known or not (as [Picture] lays them out). */
+        internal fun base(shortDp: Int, mmPerDp: Float?): Float = GeranosLayout.base(shortDp * (mmPerDp ?: (25.4f / 160f)))
+
         private const val RESENDS = 3
 
         /** Away from the fingers of a pad's own touchpad, of the stream (both from 0) and of the companion screen (from 0x70). */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
+import com.limelight.binding.input.geranos.GeranosControls
 import com.limelight.binding.input.geranos.GeranosMigration
 import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.profiles.ProfilesManager
@@ -49,6 +50,10 @@ class GeranosMigrationDesktopTest {
         assertEquals(40, now.profile().getInt(GeranosPrefs.OPACITY, 0))
         assertNull(now.profile().all.keys.firstOrNull { "osc" in it.lowercase() || it == "checkbox_show_onscreen_controls" })
         for (name in listOf("OSC", "ui_layout_${player.id}_OSC")) assertFalse(File(home, "shared_prefs/$name.json").exists(), name)
+
+        // 120 % on a touch computer's 13 inch panel (286 x 179 mm, 1440 x 900 dp) stays as large in the hand: 100 % is 1.48 times as large there now
+        assertEquals(1.48f, GeranosControls.base(900, 179f / 900), .01f)
+        assertEquals(1f, GeranosControls.base(800, 95f / 800), 0f, "a Steam Deck's screen")
 
         // The player's later choice stays
         now.profile().edit().putBoolean(GeranosPrefs.ENABLED, false).commit()
