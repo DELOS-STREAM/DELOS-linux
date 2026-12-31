@@ -54,6 +54,23 @@ class ShellGapsTest {
         assertEquals("/run/user/1000/app/io.github.delos_stream.Delos/delos-wayland-0.sock", SingleInstance.socketPath(env).toString())
     }
 
+    /** Two starts at the same moment both found nobody; and the window's close can come twice while a new DELOS already listens. */
+    @Test fun aRunningDelosKeepsItsSocket() {
+        val dir = Files.createTempDirectory("delos-sock")
+        val socket = dir.resolve("delos.sock")
+        try {
+            val first = assertNotNull(SingleInstance.listen(socket) {})
+            assertEquals(null, SingleInstance.listen(socket) {})
+            assertTrue(SingleInstance.forward(socket, null))
+            first.close()
+            val next = assertNotNull(SingleInstance.listen(socket) {})
+            first.close()
+            assertTrue(SingleInstance.forward(socket, null))
+            next.close()
+            assertFalse(SingleInstance.forward(socket, null))
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
     @Test fun aStaleSocketOfACrashedDelosIsReplaced() {
         val dir = Files.createTempDirectory("delos-sock")
         val socket = dir.resolve("delos.sock")

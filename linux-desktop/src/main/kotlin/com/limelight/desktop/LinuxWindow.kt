@@ -129,6 +129,8 @@ fun runLinuxShell(args: Array<String>) {
     val instance = if (!single) null else SingleInstance.listen(socket) { line ->
         java.awt.EventQueue.invokeLater { linkTarget?.openLink(line) ?: waitingLinks.add(line) }
     }
+    // Another start was quicker: it is the running one
+    if (single && instance == null && SingleInstance.forward(socket, options.link)) return
     // Beside the rest of the start, so the first frame has the Auto theme's mode mostly without waiting for it (settleTheme)
     val systemTheme = LinuxSystemTheme.start()
     GamescopeLimiter.leave()
@@ -193,7 +195,11 @@ fun runLinuxShell(args: Array<String>) {
         kotlin.system.exitProcess(0)
     }
     // Terminated without the window's close (Steam's Exit game in Game Mode, SIGTERM, a logout): a running stream still ends cleanly
-    Runtime.getRuntime().addShutdownHook(Thread({ LinuxStreams.endForExit() }, "DELOS exit"))
+    Runtime.getRuntime().addShutdownHook(Thread({
+        // First, as in exit(): a start meanwhile is a DELOS of its own
+        instance?.close()
+        LinuxStreams.endForExit()
+    }, "DELOS exit"))
     // Settings greys out DELOS Pearl and DELOS Tide that this GPU cannot fit (GpuFit): its benchmark of their real passes
     com.limelight.binding.video.LinuxGpuBenchmark.install()
     application {

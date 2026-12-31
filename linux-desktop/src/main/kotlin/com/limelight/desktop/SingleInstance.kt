@@ -11,6 +11,7 @@ import java.nio.channels.SocketChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * One DELOS per user, as Android keeps one shell activity: the running DELOS listens on a Unix socket only this user can open
@@ -19,11 +20,11 @@ import java.nio.file.attribute.PosixFilePermissions
  * or nothing for "come to the front". The link is not trusted: the shell asks before it pairs or starts anything.
  */
 internal class SingleInstance private constructor(private val server: ServerSocketChannel, private val path: Path) : AutoCloseable {
-    @Volatile private var open = true
+    private val open = AtomicBoolean(true)
 
     private fun serve(onMessage: (String) -> Unit) {
         Thread({
-            while (open) {
+            while (open.get()) {
                 val client = try { server.accept() } catch (_: IOException) { break }
                 client.use { readLine(it)?.let(onMessage) }
             }
@@ -31,9 +32,10 @@ internal class SingleInstance private constructor(private val server: ServerSock
     }
 
     override fun close() {
-        open = false
-        runCatching { server.close() }
+        // Once, and the file first: after that the path is the next DELOS's
+        if (!open.compareAndSet(true, false)) return
         runCatching { Files.deleteIfExists(path) }
+        runCatching { server.close() }
     }
 
     companion object {
@@ -70,10 +72,11 @@ internal class SingleInstance private constructor(private val server: ServerSock
 
         /**
          * Becomes the running DELOS at [path]: every later start's line goes to [onMessage] (on the listener's thread; empty for
-         * "come to the front"). Null when the socket cannot be made; DELOS then runs without it.
+         * "come to the front"). Null when another DELOS listens there already, or the socket cannot be made; DELOS then runs without it.
          */
         fun listen(path: Path, onMessage: (String) -> Unit): SingleInstance? = runCatching {
-            // A socket file left by a DELOS that did not exit cleanly: nothing answers on it (forward failed), so it goes
+            // A socket file left by a DELOS that did not exit cleanly goes; one that answers is another start's, made since forward failed
+            if (runCatching { SocketChannel.open(UnixDomainSocketAddress.of(path)).close() }.isSuccess) return null
             Files.deleteIfExists(path)
             val server = ServerSocketChannel.open(StandardProtocolFamily.UNIX).bind(UnixDomainSocketAddress.of(path))
             runCatching { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------")) }
