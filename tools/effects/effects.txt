@@ -70,6 +70,7 @@ ui/LaunchOverlay.kt | offscreen layer | 1 | off: TvLoader before it
 ui/Layers.kt | blur | 1 | off: SideMenuBox gets blur = false on a TV
 ui/Layers.kt | glass | 4 | light: tvPlate instead (backdropBlur, glass, the outline glass); a window's dim is recorded for its glass only where that is live (WindowDim), a TV draws the plate
 ui/Layers.kt | offscreen layer | 1 | light: made for a TV: the background as one texture, rendered again only when it changes
+ui/LensGlass.kt | offscreen layer | 1 | absent: only where lensGlassJoins, a desktop window; false on Android
 ui/LensGlassEffect.android.kt | blur | 1 | off: drawn by Layers.kt's glass alone, a plate on a TV
 ui/LensGlassEffect.android.kt | shader | 2 | off: the same gate (GlassLook.PLATE before lensGlass)
 ui/MarqueeText.kt | endless animation | 2 | bounded: only a text that does not fit and is focused; one line, moved by its layer

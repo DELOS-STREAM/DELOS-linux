@@ -17,6 +17,7 @@ import androidx.annotation.StringRes
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
+import com.limelight.shell.ui.systemColorsOffered
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.platform.BackHandler
 import com.limelight.shell.platform.LocalActivity
@@ -1259,7 +1260,7 @@ private fun SideMenuRows(
     SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(appearance.theme.label(res), { dir -> update { it.withTheme(it.theme.step(dir)) } },
         options = themes.map { it.label(res) }, selected = themes.indexOf(appearance.theme), onPick = { i -> update { it.withTheme(themes[i]) } }),
         firstModifier.focusedListRow(navigation, "theme"), compact = true)
-    if (!tv) SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
+    if (!tv && systemColorsOffered) SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
     SettingRow(Symbols.ANIMATION, stringResource(R.string.shell_side_background), RowValue.Choice(appearance.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
         options = BackgroundKind.entries.map { it.label(res) }, selected = appearance.background.ordinal, onPick = { i -> update { it.copy(background = BackgroundKind.entries[i]) } }),
         Modifier.focusedListRow(navigation, "background"), compact = true)

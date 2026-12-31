@@ -10,6 +10,12 @@ import org.jetbrains.skia.RuntimeShaderBuilder
 /** [LensGlass] always runs on the desktop: Skia has the same shaders as Android 13. */
 internal val lensGlassRuns: Boolean = true
 
+/**
+ * Whether several passes are put together in a layer of their own first. The window has no alpha: on the Steam Deck the Darken pass of small
+ * regular glass read it as transparent and left black corners round the pill (owner, 2026-12-31).
+ */
+internal val lensGlassJoins: Boolean = true
+
 private val lensGlassRuntime by lazy { RuntimeEffect.makeForShader(LENS_GLASS_SHADER) }
 
 /** [LENS_GLASS_SHADER] with [u] over a blur of [sigma] px (0: none). */

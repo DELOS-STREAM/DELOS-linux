@@ -264,6 +264,7 @@ internal object LensGlass : HazeEffectFactory<LensStyle> {
 private class LensGlassRenderer : HazeEffectRenderer<LensStyle> {
     private var context: GraphicsContext? = null
     private val layers = ArrayList<GraphicsLayer>()
+    private var joined: GraphicsLayer? = null
     private var key: Any? = null
 
     /**
@@ -301,8 +302,15 @@ private class LensGlassRenderer : HazeEffectRenderer<LensStyle> {
                     this@draw.translate(1f, 1f) { this@draw.drawInput() }
                 this@draw.drawInput()
             }
-            translate(-modifierBounds.left, -modifierBounds.top) { drawLayer(layer) }
+            if (!lensGlassJoins || layers.size == 1) translate(-modifierBounds.left, -modifierBounds.top) { drawLayer(layer) }
         }
+        if (!lensGlassJoins || layers.size == 1) return
+        val join = joined ?: graphics.createGraphicsLayer().also {
+            it.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
+            joined = it
+        }
+        join.record(size = whole) { for (layer in layers) drawLayer(layer) }
+        translate(-modifierBounds.left, -modifierBounds.top) { drawLayer(join) }
     }
 
     private fun HazeEffectDrawScope.uniforms(style: LensStyle, bounds: Rect, captured: Size, m: Float, pass: LensGlass.Pass, at: Offset, finger: GlassPress.Now?): LensUniforms {
@@ -325,6 +333,8 @@ private class LensGlassRenderer : HazeEffectRenderer<LensStyle> {
     override fun dispose() {
         for (layer in layers) context?.releaseGraphicsLayer(layer)
         layers.clear()
+        joined?.let { context?.releaseGraphicsLayer(it) }
+        joined = null
         key = null
     }
 }

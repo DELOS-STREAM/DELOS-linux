@@ -5,6 +5,7 @@ import com.limelight.shell.platform.ShellText
 import com.limelight.shell.platform.SystemTheme
 import androidx.annotation.StringRes
 import com.limelight.R
+import com.limelight.shell.ui.systemColorsOffered
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -170,7 +171,7 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
             dark = prefs.getBoolean(KEY_DARK, defaults.dark),
             // Auto is the default (owner, 2026-12-28): a profile that holds a fixed theme keeps it
             followSystem = prefs.getString(KEY_THEME, null) == THEME_AUTO || !prefs.contains(KEY_DARK),
-            materialYou = prefs.getBoolean(KEY_MATERIAL_YOU, defaults.materialYou),
+            materialYou = systemColorsOffered && prefs.getBoolean(KEY_MATERIAL_YOU, defaults.materialYou),
             palette = enumOr(prefs.getString(KEY_PALETTE, null), defaults.palette),
             clock = enumOr(prefs.getString(KEY_CLOCK, null), defaults.clock),
             matchGameColors = prefs.getBoolean(KEY_MATCH_GAME, defaults.matchGameColors),

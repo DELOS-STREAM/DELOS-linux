@@ -2,6 +2,7 @@ package com.limelight.shell.screens
 
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellText
+import com.limelight.shell.ui.systemColorsOffered
 import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -373,7 +374,7 @@ internal fun nativeSettings(
         RowValue.Choice(a.theme.label(res), { dir -> update { it.withTheme(it.theme.step(dir)) } },
             options = themes.map { it.label(res) }, selected = themes.indexOf(a.theme), onPick = { i -> update { it.withTheme(themes[i]) } }),
         res.getString(R.string.settings_native_theme_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_dark", a.theme.name))
-    if (!tv) row("ui_material_you", Symbols.SYSTEM_COLORS, res.getString(R.string.settings_native_material_you_title), RowValue.Toggle(a.materialYou) { on -> update { it.copy(materialYou = on) } },
+    if (!tv && systemColorsOffered) row("ui_material_you", Symbols.SYSTEM_COLORS, res.getString(R.string.settings_native_material_you_title), RowValue.Toggle(a.materialYou) { on -> update { it.copy(materialYou = on) } },
         if (systemHue != null) res.getString(R.string.settings_native_material_you_description)
         else res.getString(R.string.settings_native_material_you_fallback_description, Palette.MINT.label(res)))
     row("ui_palette", Symbols.PALETTE, res.getString(R.string.settings_native_palette_title), RowValue.Choice(a.palette.label(res), { dir -> update { it.copy(palette = it.palette.step(dir)) } }, hsl(a.palette.accent, 90f, 60f),

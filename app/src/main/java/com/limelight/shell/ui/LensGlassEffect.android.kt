@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 /** Whether [LensGlass] can run: runtime shaders came with Android 13; 12 keeps Haze's glass ([glassStyle]). */
 internal val lensGlassRuns: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
+/** Whether several passes are put together in a layer of their own first. Not here: Android blends them in the window as they are. */
+internal val lensGlassJoins: Boolean = false
+
 /** [LENS_GLASS_SHADER] with [u] over a blur of [sigma] px (0: none), or null below Android 13. */
 internal fun lensGlassEffect(u: LensUniforms, sigma: Float): RenderEffect? =
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else LensGlassShader.effect(u, sigma)

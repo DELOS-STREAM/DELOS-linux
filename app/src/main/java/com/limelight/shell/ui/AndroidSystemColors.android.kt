@@ -3,6 +3,9 @@ package com.limelight.shell.ui
 import com.limelight.shell.platform.Context
 import android.os.Build
 
+/** Whether the system has Material You at all: without it DELOS offers no switch for it. */
+val systemColorsOffered: Boolean = true
+
 /** The system's Material You hues, null when there is no wallpaper palette (before Android 12). */
 fun systemAccentHue(context: Context): SystemHues? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
