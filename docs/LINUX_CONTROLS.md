@@ -25,8 +25,10 @@ for the native mapping and physical acceptance limits.
 | Start+Select on a pad without a Guide button | | Guide on the PC while both are held |
 
 The PC makes a player's controller once and keeps it until he leaves, whoever plays him meanwhile. So the motion it asked for stays with the player number
-and goes to the next pad that takes it. A stream started by touch has the PC's default controller, an XBOX one, and a DualSense that
-comes later plays that one, without its gyroscope and touchpad until the next stream: player 1 is never taken away for it, as a game may pause then.
+and goes to the next pad that takes it, also when the PC asked before the pads were the stream's, as in a game that ran on. Of several
+pads of one player ("Multiple controllers" off) one's motion plays, the one that plays already; as it leaves, the next takes over.
+A stream started by touch has the PC's default controller, an XBOX one, and a DualSense that comes later plays that one, without its
+gyroscope and touchpad until the next stream: player 1 is never taken away for it, as a game may pause then.
 
 Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Start pressed alone always reaches the
 PC as it is, and so does Select/View while the PC runs an XBOX or Nintendo controller for the player, and a PlayStation pad's Create always.

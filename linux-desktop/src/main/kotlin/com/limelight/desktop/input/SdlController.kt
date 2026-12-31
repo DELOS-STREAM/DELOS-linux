@@ -253,6 +253,11 @@ object SdlController {
         if (initialized) runCatching { nativeSetMouseEmulation(instance, on, scrollStick) }
     }
 
+    /** A stream begins to connect: its host has no pads yet and wants no motion. What it asks for from now on holds, also before the pads are forwarded. */
+    fun forgetPlayers() {
+        if (initialized) runCatching { nativeForgetPlayers() }
+    }
+
     /** The host wants controller [number]'s LI_MOTION_TYPE_* [type] at [rateHz] (0: off): DelosStreamActivity.setMotionEventState. */
     fun setMotionEventState(number: Int, type: Int, rateHz: Int) {
         if (initialized) runCatching { nativeSetMotionEventState(number, type, rateHz) }
@@ -510,6 +515,7 @@ object SdlController {
     private external fun nativeTakeInputUsed(): Int
     private external fun nativeSetStreamInput(held: Boolean, controlsHeld: Boolean, guide: Boolean, guideInstance: Int)
     private external fun nativeSetPadSink(sink: PadSink?, pc: Boolean): Boolean
+    private external fun nativeForgetPlayers()
     private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,
                                            rightY: Int)
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)

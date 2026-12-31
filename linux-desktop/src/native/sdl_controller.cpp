@@ -330,6 +330,8 @@ float glassGravity[3] = {0, 0, 0};
 }  // namespace
 /** [pad]'s sensor of LI_MOTION_TYPE_* [type] on while the host wants it, or (the accelerometer) while the glass follows the tilt. */
 void applyMotion(Pad& pad, int type);
+/** One pad's sensors of player [number] on, as the host wants them (ControllerHandler.refreshMotion); whether a gyroscope of his can play. */
+bool settleMotion(short number);
 /** The Steam Deck pad [pad]'s accelerometer on while the glass follows the tilt, else as the host wants it (applyMotion). */
 void applyGlassTilt(Pad& pad);
 namespace {
@@ -479,6 +481,13 @@ void keepPlayers(short number, uint16_t activeMask) {
     for (int i = 0; i < MAX_GAMEPADS; ++i) if ((activeMask & (1 << i)) == 0) gyroRates[i] = accelRates[i] = 0;
 }
 
+/** No host has a pad or wants motion: a stream ends, or the next one begins to connect. Not as it takes the pads: a host may have asked by then. */
+void forgetPlayers() {
+    keepPlayers(0, 0);
+    std::fill_n(gyroRates, MAX_GAMEPADS, 0);
+    std::fill_n(accelRates, MAX_GAMEPADS, 0);
+}
+
 /**
  * The [buttons] of a source that is no PlayStation pad itself for the PC's controller (ControllerHandler.hostButtons): on a PlayStation one
  * ([playStation]) Select is the touchpad's press; with L1 it is Create until it is let go, and L1 is kept from the PC until its own release.
@@ -552,9 +561,6 @@ void resetNumbering(bool multi, int attached) {
     multiController = multi;
     currentControllers = 0;
     initialControllers = attachedControllerMask(attached);
-    keepPlayers(0, 0);
-    std::fill_n(gyroRates, MAX_GAMEPADS, 0);
-    std::fill_n(accelRates, MAX_GAMEPADS, 0);
     for (Pad& pad : pads) {
         pad.assigned = pad.reserved = pad.announced = pad.previousValid = false;
         pad.number = 0;
@@ -1509,10 +1515,7 @@ void announce(Pad& pad) {
         pad.previousValid = false;
         playerAnnounced(pad.number, type);
         // A player the PC kept: it does not ask for his motion again
-        pad.gyroRateHz = gyroRates[pad.number];
-        pad.accelRateHz = accelRates[pad.number];
-        applyMotion(pad, LI_MOTION_TYPE_GYRO);
-        applyMotion(pad, LI_MOTION_TYPE_ACCEL);
+        settleMotion(pad.number);
     }
     std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=%d detected=%s type=%s activeMask=0x%04x supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
@@ -1674,7 +1677,14 @@ void closeController(SDL_JoystickID which) {
             if (it->steamCopy != nullptr) SDL_GameControllerClose(it->steamCopy);
             SDL_GameControllerClose(it->controller);
             pushEvent(EVENT_REMOVED, which, 0, 0);
+            const short number = it->number;
+            const bool played = streamForwarding && it->announced;
+            const bool turned = it->gyroRateHz > 0;
             it = pads.erase(it);
+            // The last gyroscope has left, but the host keeps the pad: it would go on turning
+            if (played && !settleMotion(number) && turned && gyroRates[number] > 0) {
+                padMotion(static_cast<uint8_t>(number), LI_MOTION_TYPE_GYRO, 0, 0, 0);
+            }
         } else ++it;
     }
 }
@@ -2040,8 +2050,8 @@ Java_com_limelight_desktop_input_SdlController_nativeInputTimings(JNIEnv* env, j
     return result;
 }
 
-// A made-up controller for the tests: attached and opened as a plugged-in one, its SDL instance or -1 where SDL has no virtual ones
-SDL_Joystick* virtualPad = nullptr;
+// Made-up controllers for the tests: attached and opened as a plugged-in one, its SDL instance or -1 where SDL has no virtual ones. The newest is played
+std::vector<SDL_Joystick*> virtualPads;
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeAttachVirtualPad(JNIEnv*, jobject, jint vendor, jint product) {
@@ -2056,8 +2066,10 @@ Java_com_limelight_desktop_input_SdlController_nativeAttachVirtualPad(JNIEnv*, j
     made.product_id = static_cast<Uint16>(product);
     const int index = SDL_JoystickAttachVirtualEx(&made);
     if (index < 0) return -1;
-    virtualPad = SDL_JoystickOpen(index);
-    return virtualPad != nullptr ? static_cast<jint>(SDL_JoystickInstanceID(virtualPad)) : -1;
+    SDL_Joystick* const pad = SDL_JoystickOpen(index);
+    if (pad == nullptr) return -1;
+    virtualPads.push_back(pad);
+    return static_cast<jint>(SDL_JoystickInstanceID(pad));
 #else
     return -1;
 #endif
@@ -2075,18 +2087,19 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetVirtualButton(JNIEnv*, jobject, jint button, jboolean down) {
 #if SDL_VERSION_ATLEAST(2, 0, 14)
     std::lock_guard<std::mutex> guard(sdlMutex);
-    if (virtualPad != nullptr) SDL_JoystickSetVirtualButton(virtualPad, button, down == JNI_TRUE ? 1 : 0);
+    if (!virtualPads.empty()) SDL_JoystickSetVirtualButton(virtualPads.back(), button, down == JNI_TRUE ? 1 : 0);
 #endif
 }
 
+// Unplugs the oldest one
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeDetachVirtualPad(JNIEnv*, jobject) {
 #if SDL_VERSION_ATLEAST(2, 0, 14)
     std::lock_guard<std::mutex> guard(sdlMutex);
-    if (virtualPad == nullptr) return;
-    const SDL_JoystickID instance = SDL_JoystickInstanceID(virtualPad);
-    SDL_JoystickClose(virtualPad);
-    virtualPad = nullptr;
+    if (virtualPads.empty()) return;
+    const SDL_JoystickID instance = SDL_JoystickInstanceID(virtualPads.front());
+    SDL_JoystickClose(virtualPads.front());
+    virtualPads.erase(virtualPads.begin());
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
         if (SDL_JoystickGetDeviceInstanceID(i) == instance) { SDL_JoystickDetachVirtual(i); return; }
     }
@@ -2298,6 +2311,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     trackpadOwnerUntil[0] = 0;
     trackpadOwnerUntil[1] = 0;
     resetNumbering(multi == JNI_TRUE, attachedCount());
+    if (!shouldForward) forgetPlayers();
     if (shouldForward) {
         capturedControllerEvents = capturedButtonChanges = capturedAxisChanges = capturedTriggerChanges = 0;
         forwardedControllerEvents = acceptedControllerEvents = failedControllerEvents = 0;
@@ -2423,6 +2437,8 @@ Java_com_limelight_desktop_input_SdlController_nativeSetPadSink(JNIEnv* env, job
         env->ExceptionClear();
         return JNI_FALSE;
     }
+    // A console that asked for motion before it took the pads was taken for a PC with a PlayStation pad
+    if (!sinkIsPc) playStationHosts = 0;
     padSink = env->NewGlobalRef(sink);
     return padSink != nullptr ? JNI_TRUE : JNI_FALSE;
 }
@@ -2454,6 +2470,35 @@ void applyMotion(Pad& pad, int type) {
 }
 
 void applyGlassTilt(Pad& pad) { applyMotion(pad, LI_MOTION_TYPE_ACCEL); }
+
+bool settleMotion(short number) {
+    bool turns = false;
+    for (const int type : {LI_MOTION_TYPE_GYRO, LI_MOTION_TYPE_ACCEL}) {
+        const bool gyro = type == LI_MOTION_TYPE_GYRO;
+        const auto rateOf = [gyro](Pad& pad) -> int& { return gyro ? pad.gyroRateHz : pad.accelRateHz; };
+        // Several pads of one player would pull at the aim: the one that plays goes on, but one without the sensor gives way
+        Pad* source = nullptr;
+        int best = -1;
+        for (Pad& pad : pads) {
+            if (!pad.announced || pad.number != number) continue;
+            bool sensor = false;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+            sensor = pad.motionAnnounced && SDL_GameControllerHasSensor(pad.controller, gyro ? SDL_SENSOR_GYRO : SDL_SENSOR_ACCEL);
+#endif
+            const int rank = (sensor ? 2 : 0) + (rateOf(pad) > 0 ? 1 : 0);
+            if (rank <= best) continue;
+            best = rank;
+            source = &pad;
+        }
+        if (gyro) turns = best >= 2;
+        for (Pad& pad : pads) {
+            if (!pad.announced || pad.number != number) continue;
+            rateOf(pad) = &pad == source ? (gyro ? gyroRates : accelRates)[number] : 0;
+            applyMotion(pad, type);
+        }
+    }
+    return turns;
+}
 
 // The glass light follows the tilt ([on]): the Steam Deck's accelerometer on, else back to what the host wants.
 extern "C" JNIEXPORT void JNICALL
@@ -2507,11 +2552,14 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*
     if (number < 0 || number >= MAX_GAMEPADS || (type != LI_MOTION_TYPE_GYRO && type != LI_MOTION_TYPE_ACCEL)) return;
     (type == LI_MOTION_TYPE_GYRO ? gyroRates : accelRates)[number] = rate;
     if (rate > 0 && padSink == nullptr) motionAsked(static_cast<short>(number));
-    for (Pad& pad : pads) {
-        if (!pad.assigned || pad.number != number) continue;
-        (type == LI_MOTION_TYPE_GYRO ? pad.gyroRateHz : pad.accelRateHz) = rate;
-        applyMotion(pad, type);
-    }
+    settleMotion(static_cast<short>(number));
+}
+
+// A stream begins to connect: what an earlier one's host asked for late is not its own
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeForgetPlayers(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    forgetPlayers();
 }
 
 // The pad settings for the next stream: "Gamepad motion sensors", "Gyroscope on other gamepads", "Touchpad as mouse", the stick dead

@@ -277,26 +277,30 @@ class SdlControllerTest {
     /** The active controllers of every packet a stream sent, for [withStream]. */
     private class Packets : SdlController.PadSink {
         val masks = ArrayList<Int>()
+        val buttons = ArrayList<Int>()
         override fun controllerInput(number: Int, activeMask: Int, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int,
-                                     leftY: Int, rightX: Int, rightY: Int) { masks += activeMask }
+                                     leftY: Int, rightX: Int, rightY: Int) {
+            masks += activeMask
+            this.buttons += buttons
+        }
         override fun controllerArrival(number: Int, activeMask: Int, type: Int, buttons: Int, capabilities: Int) = Unit
         override fun controllerTouch(number: Int, eventType: Int, pointerId: Int, x: Float, y: Float, pressure: Float) = Unit
         override fun controllerMotion(number: Int, type: Int, x: Float, y: Float, z: Float) = Unit
     }
 
     /** A stream that takes the pads, and what it sent; SDL's own made-up controller comes and goes in it. */
-    private fun withStream(before: () -> Unit = {}, pc: Boolean = false, run: (Packets) -> Unit) {
+    private fun withStream(before: () -> Unit = {}, pc: Boolean = false, multiController: Boolean = true, run: (Packets) -> Unit) {
         assumeTrue("The SDL controller bridge is not built here", SdlController.initialize())
         val packets = Packets()
         try {
             before()
             SdlController.setPadSink(packets, pc)
-            SdlController.setStreamingForwarding(true, "test")
+            SdlController.setStreamingForwarding(true, "test", multiController)
             run(packets)
         } finally {
             SdlController.setStreamingForwarding(false)
             SdlController.setPadSink(null)
-            SdlController.detachVirtualPad()
+            repeat(2) { SdlController.detachVirtualPad() }
             SdlController.close()
         }
     }
@@ -388,6 +392,45 @@ class SdlControllerTest {
             pressA()
             assertEquals("the PC ${if (kept) "kept" else "took away"} his pad", if (kept) 100 else 0, SdlController.gyroRate(again))
         }
+    }
+
+    private fun askForGyro() = SdlController.setMotionEventState(0, com.limelight.nvstream.jni.MoonBridge.LI_MOTION_TYPE_GYRO.toInt(), 100)
+
+    /** Back in a game that ran on, the PC asks for the motion of the pad it kept before the pads are the stream's. */
+    @Test fun aMotionRequestBeforeThePadsAreForwardedHolds() = withStream(before = ::askForGyro, pc = true) {
+        val pad = attachPad(0x054c, 0x0ce6)
+        pressA()
+        assertEquals(100, SdlController.gyroRate(pad))
+    }
+
+    @Test fun aLateRequestOfAnEarlierStreamIsNotTheNextOnes() = withStream(before = { askForGyro(); SdlController.forgetPlayers() }, pc = true) {
+        val pad = attachPad(0x054c, 0x0ce6)
+        pressA()
+        assertEquals(0, SdlController.gyroRate(pad))
+    }
+
+    /** An XBOX asks before its stream takes the pads: Select is still Select there, not a PlayStation pad's touchpad. */
+    @Test fun aConsolesEarlyMotionRequestMakesItNoPlayStationHost() = withStream(before = ::askForGyro) { packets ->
+        val pad = attachPad()
+        SdlController.setVirtualButton(ShellKeyMap.SDL_BACK, true)
+        SdlController.poll()
+        assertEquals(com.limelight.nvstream.input.ControllerPacket.BACK_FLAG, packets.buttons.last())
+        assertEquals(100, SdlController.gyroRate(pad))
+    }
+
+    /** With "Multiple controllers" off both pads are player 1: two gyroscopes would pull at the aim. */
+    @Test fun oneGyroscopePlaysForEachPlayer() = withStream(pc = true, multiController = false) {
+        val first = attachPad(0x054c, 0x0ce6)
+        pressA()
+        askForGyro()
+        val second = attachPad(0x054c, 0x0ce6)
+        pressA()
+        assertEquals("the one that plays goes on", listOf(100, 0), listOf(first, second).map(SdlController::gyroRate))
+        askForGyro()
+        assertEquals("asked again", listOf(100, 0), listOf(first, second).map(SdlController::gyroRate))
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        assertEquals("the next takes over", 100, SdlController.gyroRate(second))
     }
 
     @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {
