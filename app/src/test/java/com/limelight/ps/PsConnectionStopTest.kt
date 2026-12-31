@@ -96,14 +96,14 @@ class PsConnectionStopTest {
     }
 
     /** A session left in the background, on this computer alone. */
-    private fun park(): PsStream {
+    private fun park(muted: Boolean = false): PsStream {
         val network = PsRoutes.localAddress()
         assumeTrue("a session is only taken back on a network", network != null)
         val loopback = InetAddress.getLoopbackAddress()
         val stream = PsStream(loopback, PsTarget.PS5_1, "session", RpCrypt.session(PsTarget.PS5_1, nonce, console.morning), PsStreamRequest(),
             object : PsStreamListener {}, connected = DatagramSocket(0, loopback).apply { connect(loopback, 9) })
         val info = PsStreamInfo(1280, 720, byteArrayOf(0, 0, 0, 1, 0x40, 1), null)
-        PsSessionPark.park("no-console", stream, ctrl, PsStreamRequest(), info, false, network)
+        PsSessionPark.park("no-console", stream, ctrl, PsStreamRequest(), info, false, network, muted)
         return stream
     }
 
@@ -144,6 +144,38 @@ class PsConnectionStopTest {
         assertEquals(listOf(PsCtrl.MIC_CONNECT, PsCtrl.MIC_TOGGLE), List(2) { type(written.poll(1, TimeUnit.SECONDS)?.second) })
         assertEquals("unmuted", 0, micState(lastToggle, counter + 1))
         connection.stop()
+    }
+
+    /** Muted, Home and back: nobody hears the player before he turns the microphone on himself; leaving again keeps it so. */
+    @Test fun aMutedMicrophoneStaysMutedAfterAReturn() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        shadowOf(context).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        connection.settings.edit().putBoolean(PsPrefs.MICROPHONE, true).commit()
+        ctrl.open()
+        val counter = counter()
+        park(muted = true)
+        goOn.countDown()
+        start()
+        assertTrue(resume())
+        assertEquals(listOf(PsCtrl.MIC_CONNECT, PsCtrl.MIC_TOGGLE), List(2) { type(written.poll(1, TimeUnit.SECONDS)?.second) })
+        assertEquals("muted", 1, micState(lastToggle, counter + 1))
+        assertTrue(connection.microphoneMuted)
+        connection.parkOnStop = true
+        connection.stop()
+        assertTrue("left again", PsSessionPark.muted("no-console"))
+        assertFalse("another console's stream", PsSessionPark.muted("other"))
+    }
+
+    /** The microphone turned on again before Home is on after the return. */
+    @Test fun leavingKeepsWhatThePlayerChoseLast() {
+        park(muted = true)
+        goOn.countDown()
+        start()
+        assertTrue(resume())
+        field("microphone").set(connection, PsStreamMicrophone(inFront = false) { PsMicrophone(open = { _, _ -> null }) {} })
+        connection.parkOnStop = true
+        connection.stop()
+        assertFalse(PsSessionPark.muted("no-console"))
     }
 
     private var lastToggle = ByteArray(0)

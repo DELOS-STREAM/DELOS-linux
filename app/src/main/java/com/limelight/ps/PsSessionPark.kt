@@ -16,7 +16,7 @@ internal class PsStreamInfo(val width: Int, val height: Int, val videoHeader: By
  */
 internal object PsSessionPark {
     private class Parked(val consoleId: String, val stream: PsStream, val ctrl: PsCtrl?, val request: PsStreamRequest, val info: PsStreamInfo,
-                         val internet: Boolean, val network: String?, val at: Long) {
+                         val internet: Boolean, val network: String?, val muted: Boolean, val at: Long) {
         // Whether the shell already returned into this session's stream by itself ([offerResume])
         var offered = false
     }
@@ -28,15 +28,17 @@ internal object PsSessionPark {
 
     /**
      * Keeps [stream] and [ctrl] for [consoleId]; a session parked before is closed. [network] is this device's address when the
-     * session opened (PsRoutes.localAddress), [internet] whether it came over the internet.
+     * session opened (PsRoutes.localAddress), [internet] whether it came over the internet, [muted] whether the player had muted
+     * the microphone.
      */
     @Synchronized
-    fun park(consoleId: String, stream: PsStream, ctrl: PsCtrl?, request: PsStreamRequest, info: PsStreamInfo, internet: Boolean, network: String?) {
+    fun park(consoleId: String, stream: PsStream, ctrl: PsCtrl?, request: PsStreamRequest, info: PsStreamInfo, internet: Boolean, network: String?,
+             muted: Boolean = false) {
         closeParked()
         stream.listener = object : PsStreamListener {
             override fun onEnded(reason: String) { PsLog.i(TAG, "parked session ended: $reason"); drop(stream) }
         }
-        val p = Parked(consoleId, stream, ctrl, request, info, internet, network, SystemClock.uptimeMillis())
+        val p = Parked(consoleId, stream, ctrl, request, info, internet, network, muted, SystemClock.uptimeMillis())
         parked = p
         PsLog.i(TAG, "session parked")
         thread(name = "ps-park", isDaemon = true) {
@@ -62,6 +64,10 @@ internal object PsSessionPark {
         PsLog.i(TAG, "parked session taken back after ${(SystemClock.uptimeMillis() - p.at) / 1000} s")
         return Taken(p.stream, p.ctrl, p.request, p.info, p.internet)
     }
+
+    /** Whether the player had muted the microphone of [consoleId]'s parked session: asked before [take], which may give none back. */
+    @Synchronized
+    fun muted(consoleId: String): Boolean = parked?.let { it.consoleId == consoleId && it.muted } == true
 
     /** Whether a session opened at the address [parked] still has its path at [now]: the same address, and one at all. */
     fun sameNetwork(parked: String?, now: String?): Boolean = parked != null && parked == now
