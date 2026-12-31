@@ -409,10 +409,28 @@ void padMotion(uint8_t number, uint8_t type, float x, float y, float z) {
 // player 1 are sent fused with [oscState] (sendControllerInputPacket fuses every context with the same number).
 bool oscOn = false;
 ControllerState oscState{};
+// They are on in the settings of the running stream, and only while no pad is there (GeranosPresence)
+bool oscWanted = false;
+bool oscOnlyWithoutPads = false;
 
-/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off; player 1 while the on-screen controls show. */
+int attachedCount();
+
+/** ControllerHandler.touchControlsPlay: the on-screen controls play, or will as soon as the pad that left stays away. */
+bool onScreenControlsPlay() { return oscOn || (oscWanted && (!oscOnlyWithoutPads || attachedCount() == 0)); }
+
+/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off; player 1 while the on-screen controls play. */
 uint16_t activeControllerMask() {
-    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers | (oscOn ? 1 : 0)) : 1;
+    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers | (onScreenControlsPlay() ? 1 : 0)) : 1;
+}
+
+/**
+ * ControllerHandler.keepPlayerOne: where the on-screen controls [played] and give way to a pad without a number yet, player 1 is kept for
+ * it, else the PC would lose him until the pad's first input.
+ */
+void keepPlayerOne(bool played) {
+    if (!played || onScreenControlsPlay() || (currentControllers & 1) != 0) return;
+    const auto numbered = std::count_if(pads.begin(), pads.end(), [](const Pad& pad) { return pad.assigned; });
+    if (numbered < attachedCount()) initialControllers |= 1;
 }
 
 /** ControllerHandler.maxByMagnitude: of two axis values, the one further from rest. */
@@ -687,6 +705,7 @@ void openControllers() {
         }
     }
     for (SDL_JoystickID which : closing) closeController(which);
+    const bool touchPlayed = onScreenControlsPlay();
     for (int i = 0; i < count; ++i) {
         if (roles[static_cast<size_t>(i)] != ROLE_PAD) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
@@ -710,6 +729,7 @@ void openControllers() {
             }
         }
     }
+    keepPlayerOne(touchPlayed);
     for (int i = 0; i < count; ++i) {
         if (roles[static_cast<size_t>(i)] != ROLE_STEAM_COPY) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
@@ -2157,7 +2177,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     if (!shouldForward) stopRumble();
     // The on-screen controls belong to the stream that showed them
     if (!shouldForward) {
-        oscOn = false;
+        oscOn = oscWanted = false;
         oscState = ControllerState{};
     }
     firstRumbleLogged = false;
@@ -2267,6 +2287,14 @@ Java_com_limelight_desktop_input_SdlController_nativeTakeInputUsed(JNIEnv*, jobj
     return used;
 }
 
+// The on-screen controls in the running stream's settings: [on], and [onlyWithout] only while no pad is there (onScreenControlsPlay).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetTouchControls(JNIEnv*, jobject, jboolean on, jboolean onlyWithout) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    oscWanted = on == JNI_TRUE;
+    oscOnlyWithoutPads = onlyWithout == JNI_TRUE;
+}
+
 // The on-screen controls' state (ControllerHandler.reportOscState): [on] while they show, then player 1 is sent at once with them,
 // fused with the pad that is player 1 (its last state), as the pads' own changes are from now on.
 extern "C" JNIEXPORT void JNICALL
@@ -2275,9 +2303,14 @@ Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobjec
     std::lock_guard<std::mutex> guard(sdlMutex);
     const bool wasOn = oscOn;
     oscOn = on == JNI_TRUE;
-    oscState = oscOn ? ControllerState{buttons, static_cast<Uint8>(leftTrigger), static_cast<Uint8>(rightTrigger), static_cast<short>(leftX),
-                                       static_cast<short>(leftY), static_cast<short>(rightX), static_cast<short>(rightY)}
-                     : ControllerState{};
+    if (oscOn) {
+        oscState = ControllerState{buttons, static_cast<Uint8>(leftTrigger),
+                                   static_cast<Uint8>(rightTrigger), static_cast<short>(leftX), static_cast<short>(leftY),
+                                   static_cast<short>(rightX), static_cast<short>(rightY)};
+    } else {
+        oscState = ControllerState{};
+        keepPlayerOne(wasOn);
+    }
     if (!streamForwarding || (!wasOn && !oscOn)) return;
     ControllerState player1{};
     for (const Pad& pad : pads) {

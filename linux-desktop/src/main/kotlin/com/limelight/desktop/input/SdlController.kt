@@ -282,6 +282,14 @@ object SdlController {
     }
 
     /**
+     * The on-screen controls of this computer in the stream's settings, [on] and [onlyWithout] a controller: they are player 1 also while a
+     * controller that comes or goes changes places with them (ControllerHandler.touchControlsPlay). The stream's end forgets it.
+     */
+    fun setTouchControls(on: Boolean, onlyWithout: Boolean) {
+        if (initialized) runCatching { nativeSetTouchControls(on, onlyWithout) }
+    }
+
+    /**
      * The pad settings for the next stream: [motion] ("External gamepad gyroscope": pads announce and forward their gyroscope and
      * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
      * one; PadArrival), [touchpadAsMouse] (also a touchpad the PC was told of moves the PC's mouse instead of sending touch contacts;
@@ -477,6 +485,7 @@ object SdlController {
     private external fun nativePollMotion(): FloatArray
     private external fun nativeSetGlassTilt(on: Boolean)
     private external fun nativeGlassGravity(): FloatArray?
+    private external fun nativeSetTouchControls(on: Boolean, onlyWithout: Boolean)
     private external fun nativeWakeDeckImu()
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeSetLed(number: Int, r: Int, g: Int, b: Int)

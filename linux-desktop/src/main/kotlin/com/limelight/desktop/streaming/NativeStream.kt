@@ -207,7 +207,10 @@ internal class NativeStream(
 
     /** DELOS Geranos over the picture of a computer with a touch screen (DelosStreamActivity.touchControls). UI thread. */
     private val touchControlsHere by lazy {
-        TouchControlsOnStream(prefConfig, ::createTouchControls, up = { reportTouchControls(it, 0, 0, 0, 0, 0, 0, 0) },
+        TouchControlsOnStream(prefConfig, ::createTouchControls, up = { up ->
+            tellTouchControls()
+            reportTouchControls(up, 0, 0, 0, 0, 0, 0, 0)
+        },
             still = com.limelight.shell.settings.AppearanceStore { com.limelight.shell.data.ProfileStore.currentSettings(this) }.appearance.value.reducedMotion,
             moved = { menu?.touchControlsMoved() })
     }
@@ -219,6 +222,10 @@ internal class NativeStream(
     private fun reportTouchControls(on: Boolean, buttons: Int, leftX: Int, leftY: Int, rightX: Int, rightY: Int, leftTrigger: Int, rightTrigger: Int) {
         if (streaming && !input.inputBlocked) SdlController.setOscState(on, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY)
     }
+
+    /** The pads' forwarding learns whether the touch controls stand in for a controller, which keeps player 1 while the two change places. */
+    private fun tellTouchControls() =
+        SdlController.setTouchControls(prefConfig.geranos && com.limelight.shell.ui.hasTouchscreen(this), prefConfig.geranosOnlyWithout)
 
     /** DelosStreamActivity.createTouchControls. */
     private fun createTouchControls(): GeranosControls =
@@ -774,6 +781,7 @@ internal class NativeStream(
         runOnUiThread {
             if (finishing) return@runOnUiThread
             if (entrance.connectionStarted()) loader?.dismiss()
+            tellTouchControls()
             val playing = console
             if (playing != null) {
                 // The pads play the console; the fingers on the stream are a PlayStation's touchpad when its settings say so, nothing on an XBOX

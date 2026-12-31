@@ -332,6 +332,38 @@ class SdlControllerTest {
         }
     }
 
+    /**
+     * The touch controls, only without a controller, are player 1; a pad comes and takes him over, goes, drops for a moment and comes back:
+     * the PC never hears that player 1 is gone, or the game says that its controller was disconnected.
+     */
+    @Test fun playerOneStaysWhileTheTouchControlsAndAPadChangePlaces() = withStream { packets ->
+        fun controls(on: Boolean) = SdlController.setOscState(on, 0, 0, 0, 0, 0, 0, 0)
+        fun press() {
+            for (down in listOf(true, false)) {
+                SdlController.setVirtualButton(ShellKeyMap.SDL_A, down)
+                SdlController.poll()
+            }
+        }
+        SdlController.setTouchControls(on = true, onlyWithout = true)
+        controls(true)
+        attachPad()
+        controls(false)
+        press()
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        attachPad()
+        press()
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        controls(true)
+        assertEquals("the controls, let go, a press, gone, a press, gone, the controls", 9, packets.masks.size)
+        assertEquals(packets.masks.toString(), setOf(1), packets.masks.toSet())
+        // Switched off for good he is gone
+        SdlController.setTouchControls(on = false, onlyWithout = true)
+        controls(false)
+        assertEquals(0, packets.masks.last())
+    }
+
     @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {
         // The native bridge and SDL exist on Linux only; elsewhere there is nothing to check
         val result = SdlController.queueSmoke()
