@@ -22,6 +22,10 @@ class PadSettingsTest {
         assertEquals(0x43 to 0x08, alt.map(0x43, true, 0x04))
         assertEquals(0x5B to 0x00, alt.map(0xA5, false, 0x00))
         assertEquals(0x43 to 0x04, alt.map(0x43, true, 0x04))
+        // Held as the window lost the focus: its release goes elsewhere, and C is C afterwards
+        alt.map(0xA5, true, 0x04)
+        alt.release()
+        assertEquals(0x43 to 0x00, alt.map(0x43, true, 0x00))
         enabled = false
         assertEquals(0xA5 to 0x04, alt.map(0xA5, true, 0x04))
     }

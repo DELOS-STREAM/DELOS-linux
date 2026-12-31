@@ -246,6 +246,7 @@ internal class StreamInput(
     private fun releaseAll() {
         touchScreen.cancel()
         releaseHeld()
+        rightAlt.release()
         pressedButtons.clear()
         if (menuButtons.reset()) syncPad()
     }

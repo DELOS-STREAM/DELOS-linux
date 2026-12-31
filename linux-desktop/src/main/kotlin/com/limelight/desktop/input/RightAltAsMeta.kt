@@ -19,6 +19,11 @@ internal class RightAltAsMeta(private val enabled: () -> Boolean) {
         return key to (modifiers and MODIFIER_ALT.inv() or MODIFIER_META)
     }
 
+    /** What the PC holds was let go (the stream lost the focus, its menu opened): the right Alt's own release goes elsewhere. */
+    fun release() {
+        held = false
+    }
+
     companion object {
         const val VK_RMENU = 0xA5
         const val VK_LWIN = 0x5B
