@@ -25,7 +25,7 @@ for the native mapping and physical acceptance limits.
 | Start+Select on a pad without a Guide button | | Guide on the PC while both are held |
 
 Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Start pressed alone always reaches the
-PC as it is, and so does Select/View on a pad without a touchpad. In mouse emulation the PC sees the pad at rest; A and B are the left and
+PC as it is, and so does Select/View on a pad without a touchpad. In mouse emulation the PC sees the pad at rest (Home held is Task View there too); A and B are the left and
 right mouse buttons, the sticks move the mouse or scroll ("Analog stick for scrolling"), the D-pad scrolls a notch, X held moves a
 fixed amount and Y doubles it.
 

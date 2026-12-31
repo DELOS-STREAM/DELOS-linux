@@ -271,6 +271,67 @@ class SdlControllerTest {
         assertEquals(1, SdlController.attachedGamepadMask(3, multiController = false))
     }
 
+    /** The active controllers of every packet a stream sent, for [withStream]. */
+    private class Packets : SdlController.PadSink {
+        val masks = ArrayList<Int>()
+        override fun controllerInput(number: Int, activeMask: Int, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int,
+                                     leftY: Int, rightX: Int, rightY: Int) { masks += activeMask }
+        override fun controllerArrival(number: Int, activeMask: Int, type: Int, buttons: Int, capabilities: Int) = Unit
+        override fun controllerTouch(number: Int, eventType: Int, pointerId: Int, x: Float, y: Float, pressure: Float) = Unit
+        override fun controllerMotion(number: Int, type: Int, x: Float, y: Float, z: Float) = Unit
+    }
+
+    /** A stream that takes the pads, and what it sent; SDL's own made-up controller comes and goes in it. */
+    private fun withStream(before: () -> Unit = {}, run: (Packets) -> Unit) {
+        assumeTrue("The SDL controller bridge is not built here", SdlController.initialize())
+        val packets = Packets()
+        try {
+            before()
+            SdlController.setPadSink(packets)
+            SdlController.setStreamingForwarding(true, "test")
+            run(packets)
+        } finally {
+            SdlController.setStreamingForwarding(false)
+            SdlController.setPadSink(null)
+            SdlController.detachVirtualPad()
+            SdlController.close()
+        }
+    }
+
+    private fun attachPad(): Int = SdlController.attachVirtualPad().also {
+        assumeTrue("This SDL has no virtual controllers", it >= 0)
+        SdlController.poll()
+    }
+
+    /** On a PC a held Home is Task View while it is undecided; the pad's very first press in the stream was decided before it came. */
+    @Test fun homeAsThePadsFirstPressInAStreamIsStillUndecided() {
+        var pad = -1
+        withStream(before = { pad = attachPad() }) {
+            SdlController.setStreamButtons(homeTaps = true, shareTaken = false)
+            SdlController.poll()
+            SdlController.setVirtualButton(ShellKeyMap.SDL_GUIDE, true)
+            SdlController.poll()
+            assertTrue("Home held for its time opens Task View", SdlController.decideHome(pad))
+        }
+    }
+
+    /** A pad that is the PC's mouse still opens Task View with a held Home, as on Android; Home with a click is none. */
+    @Test fun homeHeldOnAPadThatIsTheMouseIsStillUndecided() = withStream {
+        val pad = attachPad()
+        SdlController.setStreamButtons(homeTaps = true, shareTaken = false)
+        SdlController.setMouseEmulation(pad, true, 0)
+        for ((other, undecided) in listOf(null to true, ShellKeyMap.SDL_A to false)) {
+            SdlController.setVirtualButton(ShellKeyMap.SDL_GUIDE, true)
+            SdlController.poll()
+            if (other != null) SdlController.setVirtualButton(other, true)
+            SdlController.poll()
+            assertEquals("with $other", undecided, SdlController.decideHome(pad))
+            if (other != null) SdlController.setVirtualButton(other, false)
+            SdlController.setVirtualButton(ShellKeyMap.SDL_GUIDE, false)
+            SdlController.poll()
+        }
+    }
+
     @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {
         // The native bridge and SDL exist on Linux only; elsewhere there is nothing to check
         val result = SdlController.queueSmoke()

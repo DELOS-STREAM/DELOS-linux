@@ -1253,7 +1253,7 @@ bool homeChord(Pad& pad, const ControllerState& own, ControllerState& first) {
     const int fresh = freshInput(pad, own);
     const bool down = (own.buttons & SPECIAL_FLAG) != 0;
     if (!down) pad.home = Pad::Home::UP;
-    else if (!homeTaps || streamHeld || pad.mouseEmulation || pad.steamDeck) pad.home = Pad::Home::DECIDED;
+    else if (!homeTaps || streamHeld || pad.steamDeck) pad.home = Pad::Home::DECIDED;
     else if (pad.home == Pad::Home::UP) {
         pad.home = Pad::Home::UNDECIDED;
         pad.homeChorded = false;
@@ -1466,7 +1466,11 @@ void forwardPads() {
             LiSendMouseButtonEvent(rightClick ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
         }
         if (!pad.assigned) {
-            if (own == ControllerState{}) continue;
+            if (own == ControllerState{}) {
+                // Its Home is up too: pressed as the pad's first input it is a press of this stream (nativeSetStreamingForwarding)
+                pad.home = Pad::Home::UP;
+                continue;
+            }
             assignControllerNumber(pad);
             std::fprintf(stderr, "[DELOS input session=%s] SDL instance %d assigned as controller %d, active mask 0x%04x\n",
                 streamSessionId.c_str(), static_cast<int>(pad.instance), pad.number, static_cast<unsigned>(activeControllerMask()));
@@ -1475,7 +1479,7 @@ void forwardPads() {
         if (!pad.announced) continue;
         reportBattery(pad);
         ControllerState first;
-        if (homeChord(pad, own, first)) {
+        if (homeChord(pad, own, first) && !pad.mouseEmulation) {
             if (shareIsScreenshot(pad)) first.buttons &= ~static_cast<int>(MISC_FLAG);
             // The Guide before the other button, in a packet of its own
             const ControllerState guide = forwardedState(first, pad);
