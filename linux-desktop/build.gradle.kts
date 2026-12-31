@@ -246,9 +246,10 @@ if (!delosDebug.get()) tasks.jar {
     // The rule below is no input by itself
     inputs.files(texts, buildFile)
     filesMatching("delos/strings/*.json") {
-        // Its own file's, and the few beside others (the first stream's hint, the menu's tour)
+        // Its own file's, and the few beside others, which all name it (the first stream's hint, the menu's tour, a settings section)
         val own = Regex("name=\"([a-z0-9_]+)\"").findAll(texts.joinToString { it.readText() }).map { it.groupValues[1] }.toSet()
-        fun isIts(name: Any?) = name in own || name is String && (name.startsWith("hint_xbox_") || name == "stream_tour_more_xbox")
+        val named = Regex("[a-z0-9_]*xbox[a-z0-9_]*")
+        fun isIts(name: Any?) = name in own || name is String && named.matches(name)
         // ids.json keeps its places, since an id is a place; the tables lose the texts. One that is asked for all the same (the shell makes its
         // menus' labels ahead) is empty
         filter { line ->

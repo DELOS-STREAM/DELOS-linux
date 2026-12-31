@@ -31,7 +31,8 @@ class PublicJarTest : ShellSceneTest() {
             val texts = names.filter { it.startsWith("delos/strings/") }
             assertEquals(11, texts.size)
             for (name in texts) zip.getInputStream(zip.getEntry(name)).reader().use { it.readText() }.let { text ->
-                assertFalse(name, "Game Pass" in text || "Cloud Gaming" in text || "\"xbox_" in text || "hint_xbox" in text)
+                assertFalse(name, "Game Pass" in text || "Cloud Gaming" in text)
+                assertEquals(name, emptyList<String>(), Regex("\"[a-z0-9_]*xbox[a-z0-9_]*\"").findAll(text).map { it.value }.toList())
                 assertTrue("the other texts stay in $name", "settings_native_menu_swipe_title" in text)
             }
         }
