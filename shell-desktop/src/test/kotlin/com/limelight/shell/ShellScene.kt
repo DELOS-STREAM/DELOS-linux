@@ -46,6 +46,7 @@ import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.settings.GpuFitStore
+import com.limelight.shell.settings.Startup
 import com.limelight.shell.settings.StartupStore
 import com.limelight.shell.settings.TutorialStore
 import com.limelight.shell.ui.ControllerGlyphs
@@ -56,7 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The whole shell of a player with one profile and one PC with a few games, drawn by hand with a controller in use: nothing of it reaches a network. */
 @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
-class ShellScene(screen: Screen = Screen.Start, link: ShellLink? = null, known: List<Pc> = listOf(pc), artworkOf: (Context) -> ArtworkStore = ::ArtworkStore) : AutoCloseable {
+class ShellScene(screen: Screen = Screen.Start, link: ShellLink? = null, known: List<Pc> = listOf(pc), artworkOf: (Context) -> ArtworkStore = ::ArtworkStore, startup: Startup = Startup()) : AutoCloseable {
     private val home = kotlin.io.path.createTempDirectory("shell").toFile()
     val context = Context(home, home, ShellText("en"))
     val profiles: ProfileStore
@@ -90,7 +91,7 @@ class ShellScene(screen: Screen = Screen.Start, link: ShellLink? = null, known: 
         val (boxArt, artwork, images) = Triple(BoxArtCache(context) { null }, artworkOf(context), IgdbImageCache(context))
         val launcher = GameLauncher(context, repo)
         val setup = PcSetup(context, repo, profiles)
-        val startup = StartupStore(profiles::settings)
+        val startups = StartupStore(profiles::settings).apply { update { startup } }
         val window = object : WindowInfo { override val isWindowFocused get() = windowFocused }
         scene = ImageComposeScene(480, 270, Density(.25f), SceneMain) {
             focus = LocalFocusManager.current
@@ -99,7 +100,7 @@ class ShellScene(screen: Screen = Screen.Start, link: ShellLink? = null, known: 
                 LocalLifecycleOwner provides InFront, LocalWindowInfo provides window,
             ) {
                 Box(Modifier.fillMaxSize().onFocusChanged { held = it.hasFocus }) {
-                    ShellRoot(appearance, Feedback(), keys, repo, boxArt, artwork, metadata, images, launcher, profiles, startup, setup, MutableStateFlow(link), MutableStateFlow(null), shell)
+                    ShellRoot(appearance, Feedback(), keys, repo, boxArt, artwork, metadata, images, launcher, profiles, startups, setup, MutableStateFlow(link), MutableStateFlow(null), shell)
                 }
             }
         }

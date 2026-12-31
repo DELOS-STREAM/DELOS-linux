@@ -5,6 +5,7 @@ import com.limelight.shell.StatsSize
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.OnSharedPreferenceChangeListener
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.SharedPreferencesEditor
 import com.limelight.utils.RumblePreferences
@@ -15,8 +16,8 @@ import com.limelight.xbox.XboxPrefs
  * and written to the player's profile. Everything that opens a console's settings gets this view, so its stream, its menu and its settings
  * screen see one value.
  *
- * Before the rows were shared, each console's file held its own value of [KEPT] rows. Where that differed from the profile's when the
- * file was carried over ([changes]), it stays in the file and is read before the profile's, so an update changes nobody's stream; the first
+ * Before the rows were shared, each console's file held its own value of [KEPT] rows. Where that differed from any profile's when
+ * the file was carried over ([changes]), it stays in the file and is read before the profile's, so an update changes nobody's stream; the first
  * change of the row on any side is the one value from then on ([settle]).
  */
 internal object ConsoleStorage {
@@ -32,26 +33,30 @@ internal object ConsoleStorage {
     /** The settings kept in the console's file [own], carried over when needed; [fresh]: the file was made just now. */
     fun open(context: Context, own: SharedPreferences, fresh: Boolean): SharedPreferences {
         val profile = ProfileStore.currentSettings(context)
-        StoredSettings.rewrite(own) { changes(it, profile.all, fresh) }
+        StoredSettings.rewrite(own) { stored -> if (stored[SHARED] == true) emptyMap() else changes(stored, profiles(context), fresh) }
         return ConsolePreferences(own, profile) { keys ->
             StreamProfileStore.keep(context, keys)
             settle(context, keys)
         }
     }
 
+    /** What every profile holds; without one the default preferences. */
+    private fun profiles(context: Context): List<Map<String, *>> =
+        StoredSettings.profileIds(PreferenceManager.getDefaultSharedPreferences(context.applicationContext)).ifEmpty { setOf(null) }.map { ProfileStore.settingsOf(context, it).all }
+
     /**
-     * What to write into a console's [stored] settings (null: delete the key) next to the [profile]'s. The gamepad's rumble strength was the
-     * profile's for every stream and becomes the console's own. A [fresh] file starts with the shared values as they are.
+     * What to write into a console's [stored] settings (null: delete the key) next to the [profiles]' ones. Its streams had its own values whoever
+     * played, so one that differs from any profile's stays. The gamepad's rumble strength was the playing profile's and becomes the console's own:
+     * at once where the profiles agree, else with the first change of its row. A [fresh] file starts with the shared values as they are.
      */
-    fun changes(stored: Map<String, *>, profile: Map<String, *>, fresh: Boolean = false): Map<String, Any?> {
-        if (stored[SHARED] == true) return emptyMap()
+    private fun changes(stored: Map<String, *>, profiles: List<Map<String, *>>, fresh: Boolean): Map<String, Any?> {
         val changes = LinkedHashMap<String, Any?>()
         for (key in stored.keys) if (SettingScopes.global(key)) changes[key] = null
         if (!fresh) for ((key, default) in KEPT) {
             val console = stored[key] ?: default
-            if (console != (profile[key] ?: default)) changes[key] = console
+            if (profiles.any { console != (it[key] ?: default) }) changes[key] = console
         }
-        changes[RumblePreferences.INTENSITY] = profile[RumblePreferences.INTENSITY] ?: RumblePreferences.INTENSITY_DEFAULT
+        changes[RumblePreferences.INTENSITY] = profiles.map { it[RumblePreferences.INTENSITY] ?: RumblePreferences.INTENSITY_DEFAULT }.distinct().singleOrNull()
         changes[SHARED] = true
         return changes
     }
@@ -72,11 +77,15 @@ internal object ConsoleStorage {
     @JvmStatic fun isConsole(prefs: SharedPreferences?): Boolean = prefs is ConsolePreferences
 }
 
-/** [own] with the shared rows of [profile]; [changed] hears which of them were written. */
+/**
+ * [own] with the shared rows of [profile]; [changed] hears which of them were written. The gamepad's rumble strength is read from the profile as well
+ * until the console has its own ([ConsoleStorage.changes]).
+ */
 private class ConsolePreferences(private val own: SharedPreferences, private val profile: SharedPreferences, private val changed: (Set<String>) -> Unit) : SharedPreferences {
-    private fun of(key: String): SharedPreferences = if (SettingScopes.global(key) && !own.contains(key)) profile else own
+    private fun fromProfile(key: String): Boolean = SettingScopes.global(key) || key == RumblePreferences.INTENSITY
+    private fun of(key: String): SharedPreferences = if (fromProfile(key) && !own.contains(key)) profile else own
 
-    override fun getAll(): Map<String, *> = profile.all.filterKeys(SettingScopes::global) + own.all
+    override fun getAll(): Map<String, *> = profile.all.filterKeys(::fromProfile) + own.all
     override fun contains(key: String): Boolean = of(key).contains(key)
     override fun getString(key: String, defValue: String?): String? = of(key).getString(key, defValue)
     override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? = of(key).getStringSet(key, defValues)

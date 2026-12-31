@@ -2187,6 +2187,12 @@ internal fun OverviewBackdrop(enter: () -> Float, settled: () -> Boolean, hero: 
     val tv = com.limelight.shell.ui.rememberTv()
     val shadeBottom = remember(bg) { Brush.verticalGradient(0f to Color.Transparent, HeroShade.BOTTOM to Color.Transparent, 1f to bg) }
     val depth = { BackdropDepth.at(scroll() / k, reduced) }
+    // The signs over the picture are judged by what is behind them: from half way on the darkened layer
+    if (!tv) {
+        val shell = LocalShell.current
+        LaunchedEffect(shell) { snapshotFlow { enter() > .5f && depth().deep > .5f }.collect { shell.heroDeep = it } }
+        DisposableEffect(shell) { onDispose { shell.heroDeep = false } }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -2269,7 +2275,7 @@ private const val STORY_FADE = 72f
 internal const val DEEP_BLUR = 24
 private val DeepFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
     setToSaturation(1.35f)
-    timesAssign(ColorMatrix(floatArrayOf(.62f, 0f, 0f, 0f, 0f, 0f, .62f, 0f, 0f, 0f, 0f, 0f, .62f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
+    timesAssign(ColorMatrix().apply { setToScale(BackdropDepth.DARK, BackdropDepth.DARK, BackdropDepth.DARK, 1f) })
 })
 
 /** About's summary and facts card: side by side (the card 560 wide, 56 apart), or [stacked] (the card under it, at most 760 wide). */

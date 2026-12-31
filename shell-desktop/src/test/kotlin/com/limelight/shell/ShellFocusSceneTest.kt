@@ -28,6 +28,7 @@ import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.screens.streamLines
+import com.limelight.shell.settings.Startup
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.Motion
 import java.util.concurrent.CountDownLatch
@@ -116,6 +117,15 @@ class ShellFocusSceneTest {
         scene.pcs(pc)
         scene.frames(10)
         assertEquals(true, scene.shell.portal != null)
+    }
+
+    /** The PC that DELOS connects to by itself is not the one the player asked for. */
+    @Test
+    fun `a PC's shortcut goes to that PC alone`() = ShellScene(link = ShellLink.OpenPc("other"), known = emptyList(), startup = Startup("pc", skipStart = true)).use { scene ->
+        scene.pcs(pc, ShellScene.pc("other", "Other"))
+        scene.frames(10)
+        val portal = scene.shell.portal
+        assertEquals(1 to true, portal?.id to (portal?.label?.contains("Other") == true), "$portal")
     }
 
     @Test

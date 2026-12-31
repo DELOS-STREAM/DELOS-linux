@@ -50,6 +50,7 @@ class HeroInkSceneTest {
     private val colors = delosColors(Appearance(), null)
     private val home = kotlin.io.path.createTempDirectory("heroink").toFile()
     private var hero by mutableStateOf<GameArt?>(null)
+    private var deep by mutableStateOf(false)
     private lateinit var scene: ImageComposeScene
     private var time = 0L
 
@@ -62,7 +63,7 @@ class HeroInkSceneTest {
         scene = ImageComposeScene(width, height, Density(1f)) {
             CompositionLocalProvider(
                 LocalContext provides Context(home, home, ShellText("en")), LocalDelosColors provides colors, LocalStage provides stage, LocalReducedMotion provides true,
-                LocalLifecycleOwner provides NoLifecycle, LocalShownHero provides { hero?.let { ShownHero(it.id, 1f, it.image != null) } },
+                LocalLifecycleOwner provides NoLifecycle, LocalShownHero provides { hero?.let { ShownHero(it.id, 1f, it.image != null, deep) } },
             ) {
                 Backdrop(Appearance(background = BackgroundKind.STILL, heroBlur = blur, heroOpacity = 100), colors, hero)
                 content()
@@ -160,6 +161,23 @@ class HeroInkSceneTest {
         assertTrue(until { bar.luminance() < .1f }, "$bar")
         hero = game("night", NIGHT)
         assertTrue(until { bar == colors.text }, "$bar")
+    }
+
+    /** Game info's page brings a darker copy of the picture: bright enough for dark signs at its top, too dark for them further down. */
+    @Test
+    fun `the ink follows the darkened picture under a scrolled page`() {
+        var bar = Color.Unspecified
+        open(0) { bar = colors.overHero(1400f, 26f, 1800f, 78f).text }
+        hero = game("haze", Color(0xFFA8A8A8))
+        assertTrue(until { bar.luminance() < .1f }, "$bar")
+        deep = true
+        assertTrue(until { bar == colors.text }, "$bar")
+        deep = false
+        assertTrue(until { bar.luminance() < .1f }, "$bar")
+        hero = game("sky", SKY)
+        deep = true
+        frame(); frame()
+        assertTrue(until { bar.luminance() < .1f }, "a white sky stays bright when darkened: $bar")
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.limelight.ps.PsPrefs
 import com.limelight.shadows.ShadowGameManager
 import com.limelight.shadows.ShadowMoonBridge
 import com.limelight.shell.data.ProfileStore
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -115,9 +116,9 @@ class UpdateFrom174Test {
         return now
     }
 
-    private fun compare(what: String, old: Map<String, String>, found: MutableList<String>) {
+    private fun compare(what: String, old: Map<String, String>, found: MutableList<String>, theme: SharedPreferences = file("profile")) {
         val now = SettingsReads.all(context)
-        for ((name, value) in expected(old, file("profile").contains("ui_dark"))) if (now[name] != value) found += "$what: $name was $value, is ${now[name]}"
+        for ((name, value) in expected(old, theme.contains("ui_dark"))) if (now[name] != value) found += "$what: $name was $value, is ${now[name]}"
     }
 
     private fun strings(json: JSONObject): Map<String, String> = json.keys().asSequence().filter { !json.isNull(it) }.associateWith { json.getString(it) }
@@ -145,6 +146,39 @@ class UpdateFrom174Test {
             compare(if (single != null) "${set.keys.first()} ${single.key}=${single.value}" else "case $i", base - reads.keys().asSequence().filter(reads::isNull).toSet() + strings(reads), lost)
         }
         assertEquals("${lost.size}\n${lost.take(200).joinToString("\n")}", 0, lost.size)
+    }
+
+    /**
+     * 1.7.4 streamed a console with its file's values whoever played, and with the playing profile's rumble strength: the update may run while one profile
+     * plays, and the other one's streams must stay as they were too. The readings of a changed profile are the second profile's here.
+     */
+    @Test fun aSecondProfileReadsAsBeforeToo() {
+        val base = strings(golden.getJSONObject("reads"))
+        val cases = golden.getJSONArray("cases")
+        val lost = ArrayList<String>()
+        val id = "00000000-0000-0000-0000-0000000000bb"
+        val second = context.getSharedPreferences("ui_profile_$id", Context.MODE_PRIVATE)
+        for (i in 0 until cases.length()) {
+            val case = cases.getJSONObject(i)
+            val places = case.getJSONObject("set")
+            if (places.length() != 1 || !places.has("profile")) continue
+            val values = places.getJSONObject("profile").values()
+            val reads = case.getJSONObject("reads")
+            layDown(emptyMap())
+            second.edit().clear().commit()
+            second.store(golden.getJSONObject("disk").getJSONObject("profile").values() + values)
+            val shared = file("default")
+            shared.edit().putString("ui_profiles", JSONArray(shared.getString("ui_profiles", "[]")).put(JSONObject().put("id", id).put("name", "Two").put("avatar", 1)).toString()).commit()
+            start()
+            compare("the first beside $values", base, lost)
+            ProfileStore(context).run {
+                switchTo(id)
+                streamProfiles.close()
+            }
+            start()
+            compare("the second with $values", base - reads.keys().asSequence().filter(reads::isNull).toSet() + strings(reads), lost, second)
+        }
+        assertEquals("${lost.size}\n${lost.take(100).joinToString("\n")}", 0, lost.size)
     }
 
     private companion object {

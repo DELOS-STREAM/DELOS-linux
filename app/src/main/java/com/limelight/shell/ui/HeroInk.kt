@@ -17,10 +17,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import com.limelight.shell.screens.BackdropDepth
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** The game background that is shown right now and at which opacity (0 to 1); null where none is. [picture]: false for the placeholder art of an app without one. */
-class ShownHero(val key: String, val opacity: Float, val picture: Boolean)
+/**
+ * The game background that is shown right now and at which opacity (0 to 1); null where none is. [picture]: false for the placeholder art of an app
+ * without one. [deep]: under Game info's scrolled page, whose copy of it is darker and hides what lies below ([BackdropDepth.DARK]).
+ */
+class ShownHero(val key: String, val opacity: Float, val picture: Boolean, val deep: Boolean = false)
 
 /** What the interface over the game background follows ([overHero]); null where there is none. */
 val LocalShownHero = androidx.compose.runtime.staticCompositionLocalOf<() -> ShownHero?> { { null } }
@@ -35,7 +40,7 @@ internal object HeroShade {
 
     /** Those and Game info's: the bottom one again, and the left one that begins under the top bar. [stageHeight] in stage px. */
     fun overview(x: Float, y: Float, stageHeight: Float): Float {
-        val shade = com.limelight.shell.screens.BackdropDepth.SHADE * OVERVIEW
+        val shade = BackdropDepth.SHADE * OVERVIEW
         val below = ((y * stageHeight - OVERVIEW_TOP) / (OVERVIEW_SOLID - OVERVIEW_TOP)).coerceIn(0f, 1f)
         return 1f - (1f - stage(x, y)) * (1f - shade * bottom(y)) * (1f - shade * below * left(x))
     }
@@ -74,7 +79,8 @@ internal fun DelosColors.overHero(left: Float, top: Float, right: Float, bottom:
         val dx = (area.width - stage.stageWidth) / 2f
         val dy = (area.height - stage.stageHeight) / 2f
         val l = (left + dx) / area.width; val t = (top + dy) / area.height; val r = (right + dx) / area.width; val b = (bottom + dy) / area.height
-        val behind = luma.over(l, t, r, b, under = bg.luminance(), opacity = hero.opacity)
+        val behind = if (hero.deep) luma.over(l, t, r, b, under = bg.luminance(), opacity = 1f) * DEEP_LIGHT
+        else luma.over(l, t, r, b, under = bg.luminance(), opacity = hero.opacity)
         choice.other = Legibility.givesWay(text, behind, choice.other)
         if (choice.other) choice.ink = luma.color(l, t, r, b)?.let { Legibility.otherInk(it, behind, dark) }
     }
@@ -138,6 +144,9 @@ private const val RIM = .32f
 /** The steps in which a tag's place counts, and a tag's height, stage px. */
 private const val STEP = 48f
 private const val PILL = 40f
+
+/** What [BackdropDepth.DARK] leaves of a color's light. */
+private val DEEP_LIGHT = BackdropDepth.DARK.pow(2.2f)
 
 /** As long as one game background takes to give way to the next, about. */
 private const val INK_MS = 600

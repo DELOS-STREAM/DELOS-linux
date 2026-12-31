@@ -171,6 +171,9 @@ internal data class BackdropDepth(val sharp: Float, val deep: Float, val shade: 
         const val SHARP = .62f
         const val SHADE = .62f
 
+        /** The deep layer shows the picture's colors times this. */
+        const val DARK = .62f
+
         fun at(scroll: Float, reduced: Boolean): BackdropDepth {
             val v = max(0f, scroll)
             val deep = min(1f, v / 520f)

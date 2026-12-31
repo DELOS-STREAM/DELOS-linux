@@ -192,6 +192,24 @@ class ConsoleStorageTest {
         profiles.streamProfiles.close()
     }
 
+    @Test fun theRumbleIsThePlayingProfilesUntilTheConsoleHasItsOwn() {
+        oldFiles(intensity to 5)
+        val profiles = ProfileStore(context)
+        val (one, two) = listOf(profiles.create("One", 0), profiles.create("Two", 1))
+        file("ui_profile_${two.id}").store(intensity to 40)
+        profiles.switchTo(one.id)
+        assertEquals(listOf(100, 100, 100), consoles().map { it.controllerRumbleIntensity })
+        profiles.switchTo(two.id)
+        assertEquals(listOf(40, 40, 40), consoles().map { it.controllerRumbleIntensity })
+        assertEquals("its row shows the same", 40, PsPrefs.prefs(context).all[intensity])
+        PsPrefs.prefs(context).edit().putInt(intensity, 70).commit()
+        assertEquals(listOf(70, 40, 40), consoles().map { it.controllerRumbleIntensity })
+        profiles.switchTo(one.id)
+        assertEquals(listOf(70, 100, 100), consoles().map { it.controllerRumbleIntensity })
+        assertEquals("a console's row is no profile's", 100, pc().controllerRumbleIntensity)
+        profiles.streamProfiles.close()
+    }
+
     @Test fun aListenerHearsBothPlacesAndClearingLeavesTheProfile() {
         val prefs = XboxPrefs.prefs(context)
         val heard = ArrayList<String?>()

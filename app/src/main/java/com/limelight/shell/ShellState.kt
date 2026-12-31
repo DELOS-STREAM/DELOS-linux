@@ -444,6 +444,9 @@ class ShellState(initial: Screen) {
     /** The game background behind the home screen (the focused game's art). */
     var hero by mutableStateOf<GameArt?>(null)
 
+    /** Game info is scrolled so far that its darkened copy of [hero] is what shows. */
+    var heroDeep by mutableStateOf(false)
+
     /** The portal while connecting to a PC; [portalBurst] once it bursts into home. */
     var portal by mutableStateOf<Portal?>(null)
     var portalBurst by mutableStateOf(false)

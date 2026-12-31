@@ -390,6 +390,9 @@ public class NvConnection implements StreamConnection {
             }
         }
         
+        // A start the player left meanwhile changes nothing on the PC: the game that runs there goes on
+        if (gate.isStopRequested()) return false;
+
         // If there's a game running, resume it
         LaunchStep step = launchStep(h.getCurrentGame(serverInfo), h.getCurrentGameUUID(serverInfo), app);
         if (step != LaunchStep.LAUNCH) {
