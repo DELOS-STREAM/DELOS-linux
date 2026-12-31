@@ -2285,13 +2285,6 @@ Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobjec
     sendControllerState(0, player1);
 }
 
-// A finger on the on-screen touchpad (ControllerHandler.reportOscTouch): player 1's touchpad contact, LI_TOUCH_EVENT_* [kind].
-extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeOscTouch(JNIEnv*, jobject, jint kind, jint pointerId, jfloat x, jfloat y) {
-    std::lock_guard<std::mutex> guard(sdlMutex);
-    if (streamForwarding && oscOn) padTouch(0, static_cast<uint8_t>(kind), static_cast<uint32_t>(pointerId), x, y, 1.0f);
-}
-
 // A PlayStation stream's pads ([sink]: SdlController.PadSink) instead of moonlight-common-c's, or the PC's again (null).
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetPadSink(JNIEnv* env, jobject, jobject sink) {

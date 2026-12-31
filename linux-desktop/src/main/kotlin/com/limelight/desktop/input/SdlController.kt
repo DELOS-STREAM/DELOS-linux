@@ -281,11 +281,6 @@ object SdlController {
         if (initialized) runCatching { nativeSetOscState(on, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY) }
     }
 
-    /** A finger on the on-screen touchpad (ControllerHandler.reportOscTouch): player 1's touchpad contact, x and y 0–1 over the pad. */
-    fun oscTouch(eventType: Int, pointerId: Int, x: Float, y: Float) {
-        if (initialized) runCatching { nativeOscTouch(eventType, pointerId, x, y) }
-    }
-
     /**
      * The pad settings for the next stream: [motion] ("External gamepad gyroscope": pads announce and forward their gyroscope and
      * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
@@ -506,7 +501,6 @@ object SdlController {
     private external fun nativeSetPadSink(sink: PadSink?): Boolean
     private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,
                                            rightY: Int)
-    private external fun nativeOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float)
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
