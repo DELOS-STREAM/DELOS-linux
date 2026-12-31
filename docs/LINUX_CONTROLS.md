@@ -16,7 +16,7 @@ for the native mapping and physical acceptance limits.
 | Guide/Home with another button, a trigger or a stick | Guide at once and before the other, until released (Guide + A) | |
 | Guide/Home recorded as a button for the stream menu, or on a console's stream | Guide from the press until released | |
 | Share (not a PlayStation pad's Mute, not the Steam Deck's "..." button, which is Steam's) | DELOS' own screenshot, with the camera's effect; it does not reach the PC, unless the player recorded it for the stream menu | |
-| Select alone, of anything but a PlayStation pad (the touch controls too), while the PC runs a PlayStation controller for that player: it asked him for motion, as Sunshine does only then | The touchpad's press. With L1 it is Create, and L1 stays DELOS' until released | |
+| Select alone, of anything but a PlayStation pad (the touch controls too), while the PC runs a PlayStation controller for that player: it asked him for motion, and he was not announced as a Nintendo pad (Sunshine's Switch Pro pad asks too and has no touchpad) | The touchpad's press. With L1 it is Create, and L1 stays DELOS' until released | |
 | Select + Start pressed together, or the player's extra stream menu button | Opens the stream menu, and closes it | |
 | The device's own Back key (`KEYCODE_BACK`, not a pad's Select) on a PC | A short Guide pulse | 300 ms: Task View (Win+Tab) |
 | The same on a console's stream | The console's own button, from the press until released | |

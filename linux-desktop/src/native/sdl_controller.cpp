@@ -438,11 +438,27 @@ void keepPlayerOne(bool played) {
     if (numbered < attachedCount()) initialControllers |= 1;
 }
 
-// The players whose controller on the PC is a PlayStation one, a bit each: the PC asked them for motion (a host does only for a DualShock 4
-// or a DualSense it made), which stands until the PC takes the controller away with the player.
+// The players whose controller on the PC is a PlayStation one, a bit each: the PC asked them for motion, as a host does for the DualShock 4
+// and the DualSense it made. It does so for a Switch Pro pad too, which has no touchpad: that is what a player announced as a Nintendo one
+// gets ([nintendoPlayers]). Both stand until the player leaves and the PC takes his controller away, whoever plays him meanwhile.
 uint16_t playStationHosts = 0;
+uint16_t nintendoPlayers = 0;
 
 bool playStationHost(short number) { return (playStationHosts & (1 << number)) != 0; }
+
+/** The PC heard of player [number] as a pad of LI_CTYPE_* [type]. */
+void playerAnnounced(short number, uint8_t type) {
+    if (type == LI_CTYPE_NINTENDO) nintendoPlayers |= static_cast<uint16_t>(1 << number);
+}
+
+/** The PC wants player [number]'s motion. */
+void motionAsked(short number) { playStationHosts |= static_cast<uint16_t>((1 << number) & ~nintendoPlayers); }
+
+/** Only the players of [activeMask] are still there for the PC. */
+void keepPlayers(uint16_t activeMask) {
+    playStationHosts &= activeMask;
+    nintendoPlayers &= activeMask;
+}
 
 /**
  * The [buttons] of a source that is no PlayStation pad itself for the PC's controller (ControllerHandler.hostButtons): on a PlayStation one
@@ -517,7 +533,7 @@ void resetNumbering(bool multi, int attached) {
     multiController = multi;
     currentControllers = 0;
     initialControllers = attachedControllerMask(attached);
-    playStationHosts = 0;
+    keepPlayers(0);
     for (Pad& pad : pads) {
         pad.assigned = pad.reserved = pad.announced = pad.previousValid = false;
         pad.number = 0;
@@ -1393,7 +1409,7 @@ void releaseEmulatedMouse(Pad& pad) {
 int sendControllerState(short number, const ControllerState& own) {
     const ControllerState state = withOnScreenControls(number, own);
     const uint16_t activeMask = activeControllerMask();
-    playStationHosts &= activeMask;
+    keepPlayers(activeMask);
     ++forwardedControllerEvents;
     lastInputReturnCode = padInput(number, activeMask, state.buttons,
         state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
@@ -1464,6 +1480,7 @@ void announce(Pad& pad) {
     const uint16_t activeMask = activeControllerMask();
     ++controllerArrivalAttempts;
     const uint8_t type = arrival.type;
+    playerAnnounced(pad.number, type);
     pad.lastArrivalResult = lastArrivalReturnCode = padArrival(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
     pad.motionAnnounced = arrival.motion;
     if (pad.lastArrivalResult == 0) {
@@ -2445,7 +2462,7 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*, jobject, jint number, jint type, jint rateHz) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     const int rate = std::clamp(rateHz, 0, 200);
-    if (rate > 0 && padSink == nullptr && number >= 0 && number < MAX_GAMEPADS) playStationHosts |= static_cast<uint16_t>(1 << number);
+    if (rate > 0 && padSink == nullptr && number >= 0 && number < MAX_GAMEPADS) motionAsked(static_cast<short>(number));
     for (Pad& pad : pads) {
         if (!pad.assigned || pad.number != number) continue;
         if (type == LI_MOTION_TYPE_GYRO) pad.gyroRateHz = rate;
@@ -2693,9 +2710,11 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     // Select while the PC's controller of the player is a PlayStation one, as the PC gets it: alone the touchpad; with L1 Create, L1 kept
     // back; L1 still down after Select: nothing; L1 anew: L1; L1 first, then Select with X: the touchpad beside them. On another controller
     // it stays Select, a press that began there also once the PC asks for motion, and the next one is the touchpad; a PlayStation pad's own
-    // Create stays Create
+    // Create stays Create. A Nintendo pad whose PC asks for motion keeps Select, and so do the touch controls that take him over; once he has
+    // left, the next player there has the touchpad
     {
         const uint16_t savedHosts = playStationHosts;
+        const uint16_t savedNintendo = nintendoPlayers;
         playStationHosts = 1;
         Pad plain;
         for (const int buttons : {BACK_FLAG, 0, BACK_FLAG | LB_FLAG, BACK_FLAG, LB_FLAG | BACK_FLAG, int(LB_FLAG), 0, int(LB_FLAG), LB_FLAG | X_FLAG | BACK_FLAG}) {
@@ -2711,7 +2730,19 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
         Pad own;
         own.playStation = true;
         values.push_back(forwardedState(state, own).buttons);
+        keepPlayers(0);
+        playerAnnounced(0, LI_CTYPE_NINTENDO);
+        motionAsked(0);
+        Pad nintendo, next;
+        values.push_back(forwardedState(state, nintendo).buttons);
+        SelectKey touch;
+        values.push_back(selectToHost(touch, BACK_FLAG, playStationHost(0)));
+        keepPlayers(0);
+        playerAnnounced(0, LI_CTYPE_UNKNOWN);
+        motionAsked(0);
+        values.push_back(forwardedState(state, next).buttons);
         playStationHosts = savedHosts;
+        nintendoPlayers = savedNintendo;
     }
     // Home on a PC: with A held before nothing; then B: Guide with A first, then with both, until its release; a trigger and a stick
     // chord too; one that DELOS decided, and one while the menu has the pads, does not

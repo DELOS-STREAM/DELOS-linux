@@ -69,8 +69,9 @@ class SdlControllerTest {
         // controls' A joins the pad's B, goes alone under the DELOS keyboard and rests with it under the stream menu
         assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030, 0, 4000, 0, 0x04, 0x21, 1, 10, 0,
             // SelectIsTouchpadTest: Select alone, up, with L1 (Create, L1 kept), L1 up, down again, Select up, L1 up, L1, L1 + X + Select;
-            // the PC runs no PlayStation controller: Select, also after it asked for motion, up, Select anew; a DualSense's own Create
-            0x100000, 0, 0x20, 0x20, 0x20, 0, 0, 0x100, 0x104100, 0x20, 0x20, 0, 0x100000, 0x20,
+            // the PC runs no PlayStation controller: Select, also after it asked for motion, up, Select anew; a DualSense's own Create;
+            // a Nintendo pad whose PC asks for motion, the touch controls that take him over, the next player after he left
+            0x100000, 0, 0x20, 0x20, 0x20, 0, 0, 0x100, 0x104100, 0x20, 0x20, 0, 0x100000, 0x20, 0x20, 0x20, 0x100000,
             // HomeOnAPcTest, for each look the packet before (-1: none) and the state: A, Home, B (a chord), both up, Home up, Home with a
             // trigger and a stick not yet past the middle, the trigger past it (0 in the packet before), up, Home, a stick, up, Home decided, A
             -1, 0x1000, -1, 0x1000, 0x1400, 0x3400, -1, 0x400, -1, 0, -1, 0, 0x400, 0x400, 0, -1, 0, -1, 0, 0x400, 0x400, -1, 0, -1, 0, -1, 0x1000,
