@@ -31,7 +31,7 @@ Usage: delos-installer.sh [options]
   --release TAG    install this release (default: the newest release)
   --from DIR       use packages already downloaded to DIR (each with its .sha256 file)
   --rollback       restore the retained portable version without a download
-  --uninstall      remove DELOS (every installed package), its Steam entry and its PSN sign-in; settings stay
+  --uninstall      remove DELOS (every installed package), its Steam entry, PSN and XBOX sign-in; settings stay
   --yes            no questions: the standard package, no Steam entry unless --steam, no start at the end
   --launch         start DELOS when done          --no-launch   do not start DELOS
   --ui UI          kdialog, zenity, terminal, or machine (no questions; one line per event on standard output:
@@ -662,21 +662,24 @@ PY
 }
 steam_helper() { python3 -c "$(steam_helper_source)" "$@"; }
 
-# The PSN sign-in of internet play in every data directory DELOS may use: $XDG_DATA_HOME/delos (the standard and Arch
-# packages, LinuxDataDirs) and the Flatpak's own. Its sealed record (shared_prefs/ps_psn.json) and the key that opens it
-# (psn_tokens.key, PsnFileSeal).
-psn_sign_in_files() {
+# The sign-ins in every data directory DELOS may use: $XDG_DATA_HOME/delos (the standard and Arch packages, LinuxDataDirs)
+# and the Flatpak's own. Each has a sealed record and the key that opens it (FileSeal): PSN for internet play
+# (shared_prefs/ps_psn.json, psn_tokens.key) and the Microsoft account of XBOX (shared_prefs/xbox.json, xbox_tokens.key). With
+# the latter goes what signing out forgets as well: its consoles (in the same record), its cloud library and its picture.
+sign_in_files() {
     local dir
     for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/delos" "$HOME/.var/app/$FLATPAK_ID/data/delos"; do
-        printf '%s\n' "$dir/psn_tokens.key" "$dir/shared_prefs/ps_psn.json"
+        printf '%s\n' "$dir/psn_tokens.key" "$dir/shared_prefs/ps_psn.json" \
+            "$dir/xbox_tokens.key" "$dir/shared_prefs/xbox.json" "$dir/files/xbox-cloud"
     done
+    printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/delos/xbox" "$HOME/.var/app/$FLATPAK_ID/cache/delos/xbox"
 }
 
-# Removing DELOS signs it out of PSN, as uninstalling does on Android and Apple, while settings and paired consoles stay
-# (lead, 2026-12-13): the sign-in must not outlive the app that was trusted with it.
-remove_psn_sign_in() {
+# Removing DELOS signs it out, as uninstalling does on Android and Apple, while settings and paired consoles stay
+# (lead, 2026-12-13): a sign-in must not outlive the app that was trusted with it.
+remove_sign_ins() {
     local file
-    while IFS= read -r file; do rm -f -- "$file"; done < <(psn_sign_in_files)
+    while IFS= read -r file; do rm -rf -- "$file"; done < <(sign_in_files)
 }
 
 # --- Flows -------------------------------------------------------------------------------------------------------------
@@ -712,7 +715,7 @@ uninstall_delos() {
     fi
     progress 70 "Removing DELOS from Steam"
     steam_remove
-    if (( ${#removed[@]} )); then remove_psn_sign_in; fi
+    if (( ${#removed[@]} )); then remove_sign_ins; fi
     progress 100 "Done"
     progress_end
     if [[ $backend == machine ]]; then
@@ -721,7 +724,7 @@ uninstall_delos() {
         return 0
     fi
     if (( ${#removed[@]} )); then
-        say "DELOS was removed (${removed[*]}).${steam_note:+ $steam_note} Your DELOS settings and paired PCs stay in your home folder; DELOS is signed out of PSN."
+        say "DELOS was removed (${removed[*]}).${steam_note:+ $steam_note} Your DELOS settings and paired PCs stay in your home folder; DELOS is signed out of PSN and XBOX."
     else
         say "DELOS is not installed.${steam_note:+ $steam_note}"
     fi

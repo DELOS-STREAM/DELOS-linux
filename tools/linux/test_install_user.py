@@ -190,9 +190,18 @@ class PortableTransactionTest(InstallerFixture):
             self.run_installer(self.old)
             self.native_cache(b'cache')
             self.run_installer(self.new)
+            data = self.fixture_home / '.local/share/delos'
+            sign_ins = [data / 'psn_tokens.key', data / 'shared_prefs/ps_psn.json', data / 'xbox_tokens.key',
+                        data / 'shared_prefs/xbox.json', data / 'files/xbox-cloud/library.json', self.fixture_home / '.cache/delos/xbox/player']
+            settings = data / 'shared_prefs/xbox_settings.json'
+            for file in [*sign_ins, settings]:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('fixture')
             result = subprocess.run(['bash', *map(str, remove)], env=self.environment,
                                     capture_output=True, text=True, timeout=25)
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertEqual([], [str(file) for file in sign_ins if file.exists()])
+            self.assertTrue(settings.exists())
             self.assertEqual([], sorted(p.name for p in self.install.parent.glob('delos-linux*')))
             self.assertEqual(([], []), self.retained())
             self.assertFalse(self.desktop.exists())

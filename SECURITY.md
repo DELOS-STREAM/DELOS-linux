@@ -95,10 +95,12 @@ The paired PC or registered console sends video and audio and receives the user'
   sign-in. The names and ids of the consoles on the start screen, and the name the player gives one, are in the app's private preferences, which no backup holds; the given name is never
   sent anywhere and goes with **Sign out**. Access, user, XSTS, streaming and transfer tokens stay in memory only. Nothing of these, nor codes, names, console ids
   or addresses, is logged (`XboxLog`). DELOS declares itself to the service as Microsoft's web client on Windows; this is not an official XBOX feature.
-  DELOS for Linux has the same in its debug builds (`-PdelosDebug`, `libdelos-xbox-transport.so`), without the test screen. It has no Keystore:
+  DELOS for Linux has the same (`libdelos-xbox-transport.so`), without the test screen. It has no Keystore:
   the refresh token and the profile are sealed the same way under a random 256-bit key in `xbox_tokens.key` in DELOS's
   data directory, created readable by the user only (0600; `FileSeal`), which keeps them out of backups and logs as plain text but not from this user's own
-  processes. The uninstaller, which releases carry, does not know them: Sign out before a debug build is removed.
+  processes. Its uninstaller (`delos-installer.sh --uninstall`, `uninstall-user.sh`) signs out as it does of PSN: it deletes the record with
+  its consoles and its key (`xbox.json`, `xbox_tokens.key`), the cloud library (`files/xbox-cloud`) and the player's picture in the cache, also the
+  Flatpak's, and keeps the settings and the time played. `pacman -R` or `flatpak uninstall` alone leave them (Sign out first).
 - DELOS for Linux updates itself only after the user presses **Update** ([docs/UPDATES.md](docs/UPDATES.md#delos-for-linux)):
   the release file comes over HTTPS from the DELOS-STREAM/DELOS-linux release and is installed only when its SHA-256 matches
   the release's `SHA256SUMS`. The standard package runs the archive's own `install-user.sh` as the user; the Arch package

@@ -91,22 +91,36 @@ expect "installer's Kishi rule is the package's file" \
 expect "extras without dialogs take the ticked ones" "steam " \
     "$(installer_shell "backend=none; extras 'x' steam 'Add to Steam' ON kishi 'Kishi rule' OFF")"
 
-# --- Uninstall: the PSN sign-in goes, settings and paired consoles stay ---------------------------------------------
+# --- Uninstall: the sign-ins to PSN and XBOX go, settings and paired consoles stay -----------------------------------
 home="$fixtures/home"
 for dir in "$home/.local/share/delos" "$home/.var/app/io.github.delos_stream.Delos/data/delos" "$fixtures/xdg/delos"; do
     mkdir -p "$dir/shared_prefs"
     printf 'key' > "$dir/psn_tokens.key"
     printf '{}' > "$dir/shared_prefs/ps_psn.json"
     printf '{}' > "$dir/shared_prefs/ps_consoles.json"
+    printf 'key' > "$dir/xbox_tokens.key"
+    printf '{}' > "$dir/shared_prefs/xbox.json"
+    printf '{}' > "$dir/shared_prefs/xbox_settings.json"
+    mkdir -p "$dir/files/xbox-cloud/facts"
+    printf '{}' > "$dir/files/xbox-cloud/facts/library.json"
+done
+for dir in "$home/.cache/delos" "$home/.var/app/io.github.delos_stream.Delos/cache/delos" "$fixtures/xdg/cache/delos"; do
+    mkdir -p "$dir/xbox" "$dir/native"
+    printf 'picture' > "$dir/xbox/player"
+    printf 'library' > "$dir/native/library.so"
 done
 left() { find "$home" "$fixtures/xdg" -type f | sed "s|^$fixtures/||" | sort | tr '\n' ' '; }
-HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
-expect "uninstall signs out of PSN in the standard and Flatpak data, keeps the consoles" \
-    "home/.local/share/delos/shared_prefs/ps_consoles.json home/.var/app/io.github.delos_stream.Delos/data/delos/shared_prefs/ps_consoles.json xdg/delos/psn_tokens.key xdg/delos/shared_prefs/ps_consoles.json xdg/delos/shared_prefs/ps_psn.json " \
-    "$(left)"
-HOME="$home" XDG_DATA_HOME="$fixtures/xdg" installer_shell remove_psn_sign_in
-expect "uninstall follows XDG_DATA_HOME" "xdg/delos/shared_prefs/ps_consoles.json" "$(left | tr ' ' '\n' | grep '^xdg/' | tr -d '\n')"
-HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
+kept() { left | tr ' ' '\n' | grep "$1" | tr '\n' ' '; }
+xdg_before=$(kept '^xdg/')
+HOME="$home" XDG_DATA_HOME='' XDG_CACHE_HOME='' installer_shell remove_sign_ins
+expect "uninstall signs out in the standard and Flatpak data, keeps the consoles and settings" \
+    "home/.cache/delos/native/library.so home/.local/share/delos/shared_prefs/ps_consoles.json home/.local/share/delos/shared_prefs/xbox_settings.json home/.var/app/io.github.delos_stream.Delos/cache/delos/native/library.so home/.var/app/io.github.delos_stream.Delos/data/delos/shared_prefs/ps_consoles.json home/.var/app/io.github.delos_stream.Delos/data/delos/shared_prefs/xbox_settings.json " \
+    "$(kept '^home/')"
+expect "uninstall leaves another data directory alone" "$xdg_before" "$(kept '^xdg/')"
+HOME="$home" XDG_DATA_HOME="$fixtures/xdg" XDG_CACHE_HOME="$fixtures/xdg/cache" installer_shell remove_sign_ins
+expect "uninstall follows XDG_DATA_HOME and XDG_CACHE_HOME" \
+    "xdg/cache/delos/native/library.so xdg/delos/shared_prefs/ps_consoles.json xdg/delos/shared_prefs/xbox_settings.json " "$(kept '^xdg/')"
+HOME="$home" XDG_DATA_HOME='' XDG_CACHE_HOME='' installer_shell remove_sign_ins
 expect "nothing to sign out is no error" 0 "$?"
 
 # --- Flatpak update: a release's bundle replaces the installed one of the same branch ---------------------------------
