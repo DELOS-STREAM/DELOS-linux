@@ -17,6 +17,8 @@ import com.limelight.shell.xbox.XBOX_CLOUD_SUPPORTED
 import com.limelight.shell.xbox.XBOX_SUPPORTED
 import com.limelight.shell.xbox.XboxDebug
 import com.limelight.shell.xbox.xboxColors
+import com.limelight.xbox.XboxTransportFactory
+import com.limelight.xbox.XboxTransports
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -26,7 +28,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlatformSideTest {
-    @After fun off() { XboxDebug.on = false }
+    private val transport = XboxTransports.factory
+
+    @After fun off() {
+        XboxDebug.on = false
+        XboxTransports.factory = transport
+    }
 
     @Test fun theSwitchesDecideWhichSidesThereAre() {
         assertEquals(listOf(PC), PlatformSide.shown(playStation = false, xbox = false))
@@ -35,14 +42,17 @@ class PlatformSideTest {
         assertEquals(listOf(PC, PLAYSTATION, XBOX), PlatformSide.shown(playStation = true, xbox = true))
     }
 
-    /** A release offers XBOX wherever its transport loads (never on the JVM of the tests); a debug build follows the tester's switch. */
-    @Test fun inADebugBuildXboxIsOffUntilATesterTurnsItOn() {
+    /** A release offers XBOX wherever its transport loads; a debug build follows the tester's switch alone. */
+    @Test fun xboxIsThereWhereItsTransportLoadsAndInADebugBuildOnceATesterTurnsItOn() {
+        XboxTransports.factory = null
         assertFalse(XBOX_SUPPORTED)
         assertTrue("the Game Pass card", XBOX_CLOUD_SUPPORTED)
         val without = PlatformSide.shown
         assertFalse(XBOX in without)
+        XboxTransports.factory = XboxTransportFactory { _, _, _ -> null }
+        assertEquals(if (BuildConfig.DEBUG) without else without + XBOX, PlatformSide.shown)
+        XboxTransports.factory = null
         XboxDebug.on = true
-        // Only a debug build listens to the tester's switch
         assertEquals(if (BuildConfig.DEBUG) without + XBOX else without, PlatformSide.shown)
     }
 
