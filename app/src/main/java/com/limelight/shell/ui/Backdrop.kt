@@ -206,7 +206,10 @@ internal fun Modifier.smallBaked(alpha: () -> Float, blendMode: BlendMode = Blen
     val small = androidx.compose.ui.graphics.ImageBitmap(w, h)
     androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(small), Size(w.toFloat(), h.toFloat()), content)
     val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    onDrawBehind { drawImage(small, dstSize = target, alpha = alpha(), blendMode = blendMode, filterQuality = FilterQuality.Low) }
+    onDrawBehind {
+        val a = alpha()
+        if (a > 0f) drawImage(small, dstSize = target, alpha = a, blendMode = blendMode, filterQuality = FilterQuality.Low)
+    }
 }
 
 /**

@@ -67,6 +67,41 @@ class DockGeometryTest {
         }
     }
 
+    /** The pages that change the picture show it in its own brightness: no scrim, and the shade only behind the tiles and their labels. */
+    @Test
+    fun aPageThatChangesThePictureLeavesItBright() {
+        assertEquals(0f, StreamShade.scrim(1f, shade = 0f), 0f)
+        assertEquals(0f, StreamShade.gradient(1f, shade = 0f), 0f)
+        assertEquals(1f, StreamShade.sharpGradient(1f, shade = 0f), 0f)
+        // Any other page: the whole shade and nothing of the other
+        assertEquals(1f, StreamShade.scrim(1f, shade = 1f), 0f)
+        assertEquals(1f, StreamShade.gradient(1f, shade = 1f), 0f)
+        assertEquals(0f, StreamShade.sharpGradient(1f, shade = 1f), 0f)
+        // Between the two the shades cross over, and a closed menu shades nothing
+        for (shade in listOf(0f, .25f, .5f, 1f)) {
+            assertEquals(1f, StreamShade.gradient(1f, shade) + StreamShade.sharpGradient(1f, shade), .001f)
+            assertEquals(0f, StreamShade.gradient(0f, shade) + StreamShade.sharpGradient(0f, shade) + StreamShade.scrim(0f, shade), 0f)
+        }
+
+        /** The alpha of [stops] at the share [at] of the height. */
+        fun alpha(stops: List<Pair<Float, Float>>, at: Float): Float {
+            val next = stops.indexOfFirst { it.first >= at }
+            if (next <= 0) return stops.first().second
+            val (from, low) = stops[next - 1]
+            val (to, high) = stops[next]
+            return low + (high - low) * (at - from) / (to - from)
+        }
+        // Where the sunken dock of an open page stands
+        val tiles = c.DOCK_TOP + c.DOCK_SHIFT
+        val labels = (tiles + c.TILE + c.LABEL_GAP + c.LABEL_SIZE * .6f) / 1080f
+        // The picture above the focused tile's ring is free of it, where the other pages have more than half
+        val ring = (tiles - (c.RING - c.TILE) / 2f) / 1080f
+        assertTrue(alpha(c.GRADIENT_SHARP, ring) < .05f)
+        assertTrue(alpha(c.GRADIENT, ring) > .5f)
+        assertTrue("the labels keep a ground", alpha(c.GRADIENT_SHARP, labels) >= .5f)
+        for (at in 0..100) assertTrue(alpha(c.GRADIENT_SHARP, at / 100f) <= alpha(c.GRADIENT, at / 100f))
+    }
+
     /**
      * Standard and tall stages narrower than the prototype's 1920 (docs/HANDHELD_DEVICES.md, ShapeCatalog): the floor of 0.43 dp per
      * stage pixel makes the Retroid Pocket 5 1786 across, the Odin 2 Mini 1624 and the Retroid Pocket 4 Pro 1504.

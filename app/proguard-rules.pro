@@ -7,6 +7,9 @@
 # Called back from native code (latency_threads.c)
 -keep class com.limelight.binding.video.LatencyThreads {*;}
 
+# Called back from native code (xbox-transport/xs_jni.cpp)
+-keep class com.limelight.xbox.NativeXboxTransport {*;}
+
 # KeyMapper - keep all VK_* fields for reflection
 -keep class com.limelight.utils.KeyMapper {*;}
 

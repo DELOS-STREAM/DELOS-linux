@@ -159,7 +159,6 @@ internal object ScreenPreviews {
         com.limelight.shell.xbox.XboxDebug.demo = { XboxFakes("ready", walk = true) }
         com.limelight.shell.xbox.XboxWorld.previewServers = XboxFakes.servers("all")
         com.limelight.shell.xbox.XboxDebug.demoLibrary = { com.limelight.xbox.XboxLibraryFake(it, "ready") }
-        com.limelight.xbox.XboxTransports.factory = com.limelight.xbox.NativeXboxTransport.factory
         val name = intent.getStringExtra("preview_screen")
         if (name == null) {
             // A normal start of a debug build has the XBOX tab with the account, signed in or not (owner, 2026-12-29)

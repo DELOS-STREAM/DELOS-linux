@@ -12,7 +12,8 @@ release pages link here instead of repeating it. Updated with every release ([VE
 | Handheld | AYN Odin 2 Portal Max, Android 13 |
 | TV | TCL Smart TV Pro, MediaTek with Mali-G52 GPU, Android 14, 4K panel |
 | PC host | Vibepollo on Windows |
-| Console | One PS5 |
+| Console | One PS5, one XBOX Series X |
+| XBOX cloud gaming | One account with the Starter plan of Game Pass |
 
 There is no recorded test with Apollo, Sunshine or a Linux host.
 
@@ -34,7 +35,9 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Android TV remotes other than TCL's | No device | TCL remote; RayNeo Pocket TV Pro reported by a contributor |
 | PlayStation streams from a PS4, keeping a home stream going when Wi-Fi drops, and the data a metered network uses | No PS4; no Wi-Fi drop or metered network test | PS5 on the local network and over the internet; unit tests with stand-ins for PSN and the network |
 | The microphone of a PlayStation stream: whether others hear it, and what the console does when it is muted and unmuted | Not tried with a second person in a party; the console gets the state as chiaki-ng sends it | Unit tests of the messages to the console |
-| The microphone in an XBOX stream (development builds only) | Not yet tried in a real session, from a console or from the cloud | The transport against a stand-in for the console on the same computer; unit tests with a stand-in for the service |
+| XBOX streams from a console other than the Series X, and cloud gaming with the other Game Pass plans (1440p with Ultimate) | One console, one account | The Series X and the cloud on the AYN Odin 2 |
+| XBOX streams on 32-bit devices (many TVs) | No stream has run on one yet | The transport's own tests, built for 32-bit, on the AYN Odin 2 |
+| The microphone in an XBOX stream | Not yet tried in a real session, from a console or from the cloud | The transport against a stand-in for the console on the same computer; unit tests with a stand-in for the service |
 | Joy-Con rumble and interface haptics | No Joy-Cons | Not tested |
 | Low-latency audio (AAudio) actually lowering the delay | No device here grants a low-latency audio path; the TCL TV refuses it | On the TCL TV: the fallback to normal playback works |
 | Android 10, 11 and 12 | No device on these versions | Start, intro, profile and tutorial on an Android 10 emulator (1.6.2) |

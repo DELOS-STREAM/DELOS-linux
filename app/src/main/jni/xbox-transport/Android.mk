@@ -1,7 +1,6 @@
 # libxbox-transport.so: the secured transport of an Xbox stream (xs_transport.h), a library of its own beside moonlight-core. Built only
-# with DELOS_XBOX_TRANSPORT=1, which app/build.gradle sets for the debug build type, and only for the ABIs with prebuilt static
+# for the ABIs with prebuilt static
 # libraries (tools/xbox/build-transport-libs.sh, docs/THIRD_PARTY.md).
-ifeq ($(DELOS_XBOX_TRANSPORT),1)
 XS_PATH := $(call my-dir)
 ifneq ($(wildcard $(XS_PATH)/prebuilt/$(TARGET_ARCH_ABI)/libdatachannel.a),)
 
@@ -27,5 +26,4 @@ LOCAL_LDFLAGS := -Wl,--exclude-libs,ALL -Wl,--gc-sections
 LOCAL_BRANCH_PROTECTION := standard
 include $(BUILD_SHARED_LIBRARY)
 
-endif
 endif

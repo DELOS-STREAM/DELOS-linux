@@ -64,6 +64,9 @@ internal object SliderEdit {
     fun label(slider: RowValue.Slider, value: Int, locale: Locale): String =
         if (value == slider.min && slider.minText != null) slider.minText else numberText(slider, value, locale) + slider.unit
 
+    /** The texts one of which is as wide as [label] gets on [slider] (its two ends), so a row that keeps their room never cuts a value. */
+    fun longestLabels(slider: RowValue.Slider, locale: Locale): List<String> = listOf(label(slider, slider.min, locale), label(slider, slider.max, locale))
+
     /**
      * What the player typed ([text], in the readable unit: Mbit/s for the bitrate, a comma or a point for decimals) as the slider's value: validated,
      * rounded to the grid and clamped to the range, so typing 400 on a slider that ends at 150 applies 150. Null for text that is no number (empty,

@@ -955,7 +955,7 @@ private fun Header(
                 )
             }
             Spacer(Modifier.width((if (fit.compact) OverviewSize.COMPACT_COVER_GAP else OverviewSize.COVER_GAP).px))
-            // A compact header (C, C2) keeps the eyebrow, the title, the tags (C) and the buttons; the ratings and the stat row open the page
+            // A compact header (C, C2) keeps the eyebrow, the title, the tags (C), the ratings where they fit (C) and the buttons; the rest opens the page
             // as the glance strip ([GlanceSection])
             // A breathing column (Patterns): the gaps above and below Play and App settings open while either has the focus, so the
             // ratings, tags or title above and the stats below keep the focus air from them; its top stays
@@ -972,7 +972,7 @@ private fun Header(
                 if (fit.layout != OverviewHeaderLayout.C2) HeaderTags(pc, app, candidate, hdr, hue, Modifier.st(1)) { chip ->
                     Modifier.pop(tagsStart + chip * OverviewMotion.HEADER_STAGGER)
                 }
-                if (!fit.compact) HeaderRatings(details, ratings, controller.reduced, Modifier.st(2))
+                if (fit.ratings) HeaderRatings(details, ratings, controller.reduced, Modifier.st(2))
                 // The gap grows with the wider button, so Play's sweep band never reaches App settings (FocusSpacing)
                 FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP,
                     Modifier.st(OverviewMotion.BUTTONS_PART), anchor = BreathAnchor.START) {
@@ -1100,8 +1100,8 @@ private fun HeaderStats(playtime: Playtime, resumes: Int, hltbSeconds: Long?, mo
 }
 
 /**
- * The glance strip under a compact header (C, C2; audit P1 #9): the ratings and the stat row, the tags too on the shortest stages (C2).
- * The ratings are its focus stop, so the D-pad passes through it on the way from Play to About.
+ * The glance strip under a compact header (C, C2; audit P1 #9): the stat row, the ratings where the header has no room for them, the tags too on the shortest stages (C2).
+ * Its first row is its focus stop, so the D-pad passes through it on the way from Play to About.
  */
 @Composable
 private fun GlanceSection(
@@ -1113,9 +1113,10 @@ private fun GlanceSection(
     val section = OverviewModel.Section.GLANCE
     Column(Modifier.padding(horizontal = side().px).overviewSection(section.name), verticalArrangement = Arrangement.spacedBy(24.px)) {
         if (LocalOverviewLayout.current.layout == OverviewHeaderLayout.C2) HeaderTags(pc, app, candidate, hdr, colors.accentHue, Modifier)
-        HeaderRatings(details, ratings, reduced,
-            Modifier.part("glance", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f))
-        HeaderStats(playtime, resumes, hltbSeconds, Modifier)
+        val stop = Modifier.part("glance", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f)
+        val inHeader = LocalOverviewLayout.current.ratings
+        if (!inHeader) HeaderRatings(details, ratings, reduced, stop)
+        HeaderStats(playtime, resumes, hltbSeconds, if (inHeader) stop else Modifier)
     }
 }
 

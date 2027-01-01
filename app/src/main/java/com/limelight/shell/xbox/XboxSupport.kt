@@ -4,9 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.limelight.BuildConfig
+import com.limelight.xbox.XboxTransports
 
-/** Whether this version ships XBOX console play. While it is false, nothing in a release build shows, mentions or reaches it. */
-private const val XBOX_SHIPS = false
+/** Whether this version ships XBOX console play and its cloud (owner, 2026-12-27: from 1.8.0). While it is false, nothing in a release build shows, mentions or reaches it. */
+private const val XBOX_SHIPS = true
 
 /**
  * Whether this build contains XBOX console play at all: a constant for R8. Every place that leads into it asks for this or for [XBOX_SUPPORTED],
@@ -14,13 +15,16 @@ private const val XBOX_SHIPS = false
  */
 internal val XBOX_BUILT: Boolean get() = XBOX_SHIPS || BuildConfig.DEBUG
 
-/** Whether the app offers XBOX console play: [XBOX_SHIPS], or a debug build in which a tester turned it on ([XboxDebug]). */
-internal val XBOX_SUPPORTED: Boolean get() = XBOX_SHIPS || BuildConfig.DEBUG && XboxDebug.on
+/**
+ * Whether the app offers XBOX console play: a release that ships it ([XBOX_SHIPS]), on a device its transport loads on; in a debug build the
+ * tester's switch decides ([XboxDebug]).
+ */
+internal val XBOX_SUPPORTED: Boolean get() = if (BuildConfig.DEBUG) XboxDebug.on else XBOX_SHIPS && XboxTransports.factory != null
 
 /**
- * Whether the XBOX side has its Game Pass card. Only debug builds have it so far (owner, 2026-12-27); while this is false nothing mentions the cloud and its slot takes no room.
+ * Whether the XBOX side has its Game Pass card. While this is false nothing mentions the cloud and its slot takes no room.
  */
-internal val XBOX_CLOUD_SUPPORTED: Boolean get() = BuildConfig.DEBUG && XboxDebug.cloud
+internal val XBOX_CLOUD_SUPPORTED: Boolean get() = if (BuildConfig.DEBUG) XboxDebug.cloud else XBOX_SHIPS
 
 /** The extra of a stream's intent that makes it an XBOX stream: the console's id on the account. */
 const val XBOX_CONSOLE_EXTRA = "xbox_console"

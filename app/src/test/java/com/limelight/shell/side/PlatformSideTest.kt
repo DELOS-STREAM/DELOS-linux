@@ -22,6 +22,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlatformSideTest {
@@ -34,10 +35,10 @@ class PlatformSideTest {
         assertEquals(listOf(PC, PLAYSTATION, XBOX), PlatformSide.shown(playStation = true, xbox = true))
     }
 
-    /** A release that ships XBOX changes this on purpose. */
-    @Test fun xboxIsOffUntilATesterTurnsItOn() {
+    /** A release offers XBOX wherever its transport loads (never on the JVM of the tests); a debug build follows the tester's switch. */
+    @Test fun inADebugBuildXboxIsOffUntilATesterTurnsItOn() {
         assertFalse(XBOX_SUPPORTED)
-        assertEquals("the Game Pass card is for debug builds alone", BuildConfig.DEBUG, XBOX_CLOUD_SUPPORTED)
+        assertTrue("the Game Pass card", XBOX_CLOUD_SUPPORTED)
         val without = PlatformSide.shown
         assertFalse(XBOX in without)
         XboxDebug.on = true

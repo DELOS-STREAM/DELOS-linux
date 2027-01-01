@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -765,13 +766,19 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
         }
         value is RowValue.Slider -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
             val number = MenuSlider(value, focused)
-            val label = com.limelight.shell.ui.SliderEdit.label(value, number, LocalConfiguration.current.locales[0])
-            BasicText(
-                label,
-                style = text.copy(color = colors.text, textAlign = TextAlign.End),
-                maxLines = 1,
-                modifier = Modifier.width(L.NUMBER_MIN_WIDTH.px),
-            )
+            val locale = LocalConfiguration.current.locales[0]
+            val style = text.copy(color = colors.text, textAlign = TextAlign.End)
+            // As wide as the longest value the slider has ("1000 Mbps", "0 % (off)"): its unit is never cut, and the track stands still
+            // while the number changes
+            Box(Modifier.widthIn(min = L.NUMBER_MIN_WIDTH.px), contentAlignment = Alignment.CenterEnd) {
+                for (longest in com.limelight.shell.ui.SliderEdit.longestLabels(value, locale)) {
+                    BasicText(
+                        longest, style = style, maxLines = 1, softWrap = false,
+                        modifier = Modifier.clearAndSetSemantics {}.drawWithContent {},
+                    )
+                }
+                BasicText(com.limelight.shell.ui.SliderEdit.label(value, number, locale), style = style, maxLines = 1, softWrap = false)
+            }
         }
         value is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 28.fixedTpx, chevronColor)
         value is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {

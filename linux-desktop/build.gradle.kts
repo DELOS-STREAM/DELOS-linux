@@ -34,7 +34,13 @@ kotlin { jvmToolchain(17) }
 fun sharedList(name: String) = file("../shell-desktop/$name").readLines().map(String::trim)
     .filter { it.isNotEmpty() && !it.startsWith("#") }
 val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
+    // The filter below is no input by itself
+    inputs.file(buildFile)
     from("../app/src/main/java") { include(sharedList("shared-sources.txt")) }
+    // The one line of Android's own in them: the library lies in the jar here (XboxTransportLibrary.kt)
+    filesMatching("com/limelight/xbox/NativeXboxTransport.kt") {
+        filter { line -> line.replace("System.loadLibrary(\"xbox-transport\")", "loadXboxTransport()") }
+    }
     into(layout.buildDirectory.dir("generated/delos"))
 }
 // Desktop twins of Android-only shell files, kept in the Android repository with the list (Kotlin and the Java
@@ -87,10 +93,9 @@ val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
     // The filter below is no input by itself
     inputs.file(buildFile)
     from("../app/src/debug/java") {
-        include("com/limelight/xbox/NativeXboxTransport.kt", "com/limelight/xbox/XboxLibraryFake.kt", "com/limelight/shell/XboxFakes.kt")
+        include("com/limelight/xbox/XboxLibraryFake.kt", "com/limelight/shell/XboxFakes.kt")
         // The places that are Android's own; the invented games' pictures are drawn by XboxLibraryPictures.kt
         var drawing = false
-        val desktop = mapOf("System.loadLibrary(\"xbox-transport\")" to "loadXboxTransport()", "import android.os." to "import com.limelight.shell.platform.")
         filter { line ->
             val skipped = drawing
             if (line.startsWith("    private fun draw(")) drawing = true else if (line == "    }") drawing = false
@@ -99,7 +104,7 @@ val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
                 drawing -> "    private fun draw(file: File, address: String, kind: CloudPicture) = drawFakePicture(file, address, kind, NAMES)"
                 line.startsWith("import android.content.") -> line.replace("android.content.", "com.limelight.shell.platform.")
                 line.startsWith("import android.graphics.") || line.startsWith("import android.text.") -> ""
-                else -> desktop.entries.fold(line) { text, (android, here) -> text.replace(android, here) }
+                else -> line.replace("import android.os.", "import com.limelight.shell.platform.")
             }
         }
     }

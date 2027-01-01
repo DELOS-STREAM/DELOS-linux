@@ -1,7 +1,7 @@
 package com.limelight.xbox
 
 /**
- * [XboxTransport] over libxbox-transport.so (jni/xbox-transport), which only debug builds contain and only this class loads. Every call
+ * [XboxTransport] over libxbox-transport.so (jni/xbox-transport), which only this class loads. Every call
  * goes through one lock, so that nothing reaches the native side after [close]; the events do not need it.
  */
 internal class NativeXboxTransport private constructor(private val media: XboxMedia?, private val events: (XboxEvent) -> Unit) : XboxTransport {

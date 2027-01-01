@@ -103,8 +103,6 @@ android {
         debug {
             applicationIdSuffix ".debug"
             resValue "string", "app_label", "Delos Debug"
-            // libxbox-transport.so (jni/xbox-transport): only NativeXboxTransport of the debug build loads it
-            externalNativeBuild { ndkBuild { arguments 'DELOS_XBOX_TRANSPORT=1' } }
         }
         release {
             // The applicationId is set in defaultConfig above, so release builds need no suffix.

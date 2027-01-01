@@ -621,6 +621,7 @@ com/limelight/shell/xbox/XboxCloudWays.kt
 com/limelight/shell/xbox/XboxHalves.kt
 com/limelight/shell/xbox/XboxStreamHours.kt
 com/limelight/shell/xbox/XboxWorld.kt
+com/limelight/xbox/NativeXboxTransport.kt
 com/limelight/xbox/XboxAccount.kt
 com/limelight/xbox/XboxApi.kt
 com/limelight/xbox/XboxCatalog.kt

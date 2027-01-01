@@ -190,38 +190,44 @@ private val Backing = Color(0xFF05070F)
 
 /**
  * The soft gradient under the dock (`#grad`) and the extra scrim while a popover is open (`#scrim`): the only dimming
- * of the stream, there is no card behind the tiles. Both fill the whole area; their alphas are read while drawing.
+ * of the stream, there is no card behind the tiles. Both fill the whole area; their alphas are read while drawing. On the pages that
+ * change the picture itself ([StreamShade]: [shade] is 0) the scrim is gone and only the ground of the tiles and their labels keeps a
+ * shade, so the picture shows in its own brightness.
  */
 @Composable
-internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Float, modifier: Modifier = Modifier) {
+internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Float, shade: () -> Float, modifier: Modifier = Modifier) {
     val stageHeight = LocalStage.current.stageHeight
     val rise = L.gradientRise(stageHeight, stageHeight - LocalDockGeometry.current.dockHeight)
-    val gradient = remember(rise) {
-        Brush.verticalGradient(
-            0f to Color(4, 6, 14, 0),
-            .34f - rise to Color(4, 6, 14, 0),
-            .48f - rise to Color(4, 6, 14).copy(alpha = .22f),
-            .66f - rise to Color(4, 6, 14).copy(alpha = .55f),
-            .84f - rise to Color(4, 6, 14).copy(alpha = .80f),
-            1f to Color(4, 6, 14).copy(alpha = .90f),
-        )
-    }
-    // A TV draws the gradient once into a quarter-size bitmap and then only scales it (as the shell's backdrop does): the
+    val gradient = remember(rise) { shadeBrush(L.GRADIENT, rise) }
+    val low = remember(rise) { shadeBrush(L.GRADIENT_SHARP, rise) }
+    // A TV draws each gradient once into a quarter-size bitmap and then only scales it (as the shell's backdrop does): the
     // gradient shader per pixel over the whole screen cost its Mali GPU most of a frame on top of the 4K decode (docs/gui/PERFORMANCE.md)
     val tv = com.limelight.shell.ui.TvLook.on
     Box(
         modifier.fillMaxSize()
-            .then(if (tv) Modifier.smallBaked(gradientAlpha) { drawRect(gradient) } else Modifier)
+            .then(if (tv) Modifier.smallBaked({ StreamShade.gradient(gradientAlpha(), shade()) }) { drawRect(gradient) }
+                .smallBaked({ StreamShade.sharpGradient(gradientAlpha(), shade()) }) { drawRect(low) } else Modifier)
             .drawBehind {
                 if (!tv) {
-                    val g = gradientAlpha()
+                    val g = StreamShade.gradient(gradientAlpha(), shade())
                     if (g > 0f) drawRect(gradient, alpha = g)
+                    val l = StreamShade.sharpGradient(gradientAlpha(), shade())
+                    if (l > 0f) drawRect(low, alpha = l)
                 }
-                val s = scrimAlpha()
+                val s = StreamShade.scrim(scrimAlpha(), shade())
                 if (s > 0f) drawRect(Color(4, 6, 14).copy(alpha = L.SCRIM_POPOVER_ALPHA), alpha = s)
             }
     )
 }
+
+/** The menu's shade from [stops] ((share of the height, alpha), [StreamMenuLayout.GRADIENT]), all but the last moved up by [rise]. */
+private fun shadeBrush(stops: List<Pair<Float, Float>>, rise: Float): Brush = Brush.verticalGradient(
+    0f to Color(4, 6, 14, 0),
+    *Array(stops.size) { i ->
+        val (at, alpha) = stops[i]
+        (if (i == stops.lastIndex) at else at - rise) to Color(4, 6, 14).copy(alpha = alpha)
+    },
+)
 
 /**
  * The dock (docs/GUI.md, "Stream menu"): the game's name and the button hints above the row of nine glass tiles, one

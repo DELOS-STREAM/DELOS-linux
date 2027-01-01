@@ -528,21 +528,25 @@ internal fun <K : Any> SearchCircle(breath: FocusBreath, list: com.limelight.she
 /**
  * The previous / next hint beside a row of tabs for the button at [role]: named as the hint bar names it (the connected controller's
  * LB / RB, L1 / R1, L / R; the keyboard's [ and ]; a TV remote's Channel keys: [com.limelight.shell.ui.shoulderBadge]); its border sits
- * [SHOULDER_OUTSET] inside the room it takes. An input without a key for it keeps the badge's room, empty.
+ * [SHOULDER_OUTSET] inside the room it takes. An input without a key for it, and touch without a gamepad, keep the badge's room, empty,
+ * so the tabs stand still when the input changes.
  */
 @Composable
 internal fun ShoulderLabel(role: GlyphRole) {
     val colors = LocalDelosColors.current
     val badge = shoulderBadgeText(role)
-    BasicText(badge ?: ControllerGlyphs.family.shoulderName(role),
+    BasicText(shoulderRoomText(role),
         style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = SettingsLayout.TAB_SHOULDER.tpx),
         modifier = Modifier.padding(horizontal = SHOULDER_OUTSET.px).graphicsLayer { alpha = if (badge == null) 0f else 1f }
             .border(1.px, colors.line, RoundedCornerShape(12.px)).padding(horizontal = 14.px, vertical = 7.px))
 }
 
-/** The text of [ShoulderLabel] for [role] now (null: no key for it), read from the one glyph source. */
-internal fun shoulderBadgeText(role: GlyphRole): String? =
-    shoulderBadge(role, ControllerGlyphs.kind, ControllerGlyphs.family, ControllerGlyphs.remote)
+/** The text of [ShoulderLabel] for [role] now (null: nothing to press), read from the one glyph source. */
+private fun shoulderBadgeText(role: GlyphRole): String? =
+    shoulderBadge(role, ControllerGlyphs.kind, ControllerGlyphs.family, ControllerGlyphs.remote, ControllerGlyphs.padConnected)
+
+/** The text a [ShoulderLabel] is as wide as: its own, and while it shows nothing the button's name. */
+internal fun shoulderRoomText(role: GlyphRole): String = shoulderBadgeText(role) ?: ControllerGlyphs.family.shoulderName(role)
 
 /** The room outside the border of a [ShoulderLabel]: the visible ends of a tab row sit this far inside the row (stage px). */
 internal const val SHOULDER_OUTSET = 10f

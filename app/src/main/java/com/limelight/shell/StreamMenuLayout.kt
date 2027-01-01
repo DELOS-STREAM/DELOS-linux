@@ -44,7 +44,17 @@ internal fun MenuPage.parent(): MenuPage? = when (this) {
 }
 
 /**
- * The pages whose rows change the picture itself, so the menu's blur over the stream lifts while they show: the Upscaler, and
+ * What lies over the stream while the menu shows, as the alphas of [StreamMenuLayout.GRADIENT], [StreamMenuLayout.GRADIENT_SHARP] and the
+ * scrim of an open page. [shade] is 1 on most pages and 0 on those that change the picture itself ([showsStreamSharp]; owner, 2027-01-01).
+ */
+internal object StreamShade {
+    fun gradient(shown: Float, shade: Float): Float = shown * shade
+    fun sharpGradient(shown: Float, shade: Float): Float = shown * (1f - shade)
+    fun scrim(shown: Float, shade: Float): Float = shown * shade
+}
+
+/**
+ * The pages whose rows change the picture itself, so the menu's blur and its shade over the stream lift while they show: the Upscaler, and
  * Visuals with Ambient mode's bars (#174; DELOS for Apple `MenuPage.showsVideoSharp`).
  */
 internal val MenuPage.showsStreamSharp: Boolean get() = this == MenuPage.UPSCALER || this == MenuPage.VISUALS || this == MenuPage.TOUCH || this == MenuPage.TOUCH_RUMBLE
@@ -378,6 +388,12 @@ internal object StreamMenuLayout {
      */
     fun gradientRise(stageHeight: Float, tilesTop: Float): Float =
         ((DOCK_TOP + LABEL_MIDDLE) / STAGE_HEIGHT - (tilesTop + LABEL_MIDDLE) / stageHeight).coerceIn(0f, .3f)
+
+    /** The menu's gradient over the stream, from the top down: (share of the height, alpha); [gradientRise] moves all but the last up. */
+    val GRADIENT = listOf(.34f to 0f, .48f to .22f, .66f to .55f, .84f to .80f, 1f to .90f)
+
+    /** The same on a page that changes the picture itself ([showsStreamSharp]): only the ground of the tiles and their labels. */
+    val GRADIENT_SHARP = listOf(.70f to 0f, .84f to .50f, 1f to .85f)
 
     /** The shade under the title block ([StreamMenuDock]'s head): how far it reaches past the block at the sides and above and below, and its strength. */
     const val HEAD_SHADE_X = 620f

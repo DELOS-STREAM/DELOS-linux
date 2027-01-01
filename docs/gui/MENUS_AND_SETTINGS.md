@@ -563,7 +563,7 @@ dies, reads "Unavailable" too, without the toast; on the PlayStation side its ro
 3. Left/Right inside rows is not affected.
 4. The tabs have no focus ring.
 5. A tap selects a tab (select cue, a short squeeze).
-6. L1 / R1 step through the tabs. The L1 / R1 labels stand beside the row. On a touch screen a clearly horizontal swipe over the
+6. L1 / R1 step through the tabs. The L1 / R1 labels stand beside the row; for touch without a gamepad they are hidden and keep their room. On a touch screen a clearly horizontal swipe over the
    content under the header does the same (L16, [Tab swipe](../DESIGN_SYSTEM.md#tab-swipe)): the content follows the finger, a fifth
    of its width or a flick turns the tab, a shorter drag springs back; a slider keeps its own drag.
 7. The selected state is shown only by the pill.

@@ -9,6 +9,11 @@ Delos, with the Moonlight and Artemis code it is built on | this build | GPL-3.0
 Native code
 OpenSSL (libcrypto) | 4.0.4 | Apache-2.0 | OpenSSL-Apache-2.0.txt
 Opus (libopus) | 1.6.1 | BSD-3-Clause | opus-BSD-3-Clause.txt
+libdatachannel | 0.25.0 | MPL-2.0 | libdatachannel-MPL-2.0.txt
+libjuice | 9924b454 | MPL-2.0 | libjuice-MPL-2.0.txt
+libSRTP | d33b8ffb | BSD-3-Clause | libsrtp-BSD-3-Clause.txt
+usrsctp | 6a768c46 | BSD-3-Clause | usrsctp-BSD-3-Clause.txt
+plog | 94899e0b | MIT | plog-MIT.txt
 ENet | cgutman/enet 98dbb897 | MIT | ENet-MIT.txt
 nanors | sleepybishop/nanors a9b1636f | MIT | nanors-MIT.txt
 PyroWave | Themaister/pyrowave 186f0393 with Nonary/moonlight-qt patches | MIT | PyroWave-MIT.txt

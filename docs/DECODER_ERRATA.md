@@ -108,7 +108,7 @@ If the decoder refuses all the same, the start goes on once more in a lower mode
 with the new mode in a new session (`NvConnection.startOnce`), a PlayStation gets a new session (`PsConnection.startAgain`). After three
 such steps the start fails as before.
 
-An XBOX (off in releases) sends H.264 alone, so only the frame rate and the size can go down. It changes its size inside a session, so the session stays
+An XBOX sends H.264 alone, so only the frame rate and the size can go down. It changes its size inside a session, so the session stays
 (`XboxConnection.refused`): it is asked for the lower mode, and `XboxVideo` lets go every larger picture until one that fits comes, for 10 seconds
 at most. The console begins with its own size before it takes the one asked for, so a refusal of a picture larger than that size is not
 counted. "Automatic" is judged as 2560 × 1440, the most a console sends by itself.

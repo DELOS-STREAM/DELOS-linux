@@ -11,7 +11,8 @@ import kotlin.math.min
  * The game overview's header (audit P1 #9, owner 2026-12-15: prototype `build/audit-protos/overview` variant C "essentials first").
  * [TODAY]: the cover beside the eyebrow, title, tags, ratings, Play + App settings and the stat row, 150 px from the sides. [C]: sides
  * 72; the cover (scaled, L7) beside eyebrow, title, tags and Play + App settings, the whole header and the cue in the first screen; the
- * ratings and the stat row open the page as the glance strip. [C2]: the shortest stages; the tags move to the glance strip too, no cue.
+ * stat row opens the page as the glance strip, and so do the ratings unless the first screen has room for them over the buttons (owner,
+ * 2027-01-01: [OverviewHeaderFit.ratings]). [C2]: the shortest stages; the tags move to the glance strip too, no cue.
  * [TABLET] (owner, 2026-12-18, #306; prototype `build/tablet-proto/gameinfo.html`, B "Header and gallery"): today's header with the cover
  * grown by the room share, then About and the launch trailer side by side on the first page ([OverviewBand]); the Screenshots and videos
  * section stays on the page under them (owner, 2026-12-19).
@@ -46,6 +47,8 @@ internal data class OverviewHeaderFit(
     val layout: OverviewHeaderLayout, val side: Float, val cover: Float, val coverHeight: Float, val column: Float, val roundSettings: Boolean,
     /** The tablet's band of About and the launch trailer; null in every other layout. */
     val band: OverviewBand? = null,
+    /** The ratings row stands in the header, over the buttons; else it opens the page in the glance strip. */
+    val ratings: Boolean = true,
 ) {
     /** The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C. */
     val compact: Boolean get() = layout == OverviewHeaderLayout.C || layout == OverviewHeaderLayout.C2
@@ -63,6 +66,8 @@ internal object OverviewSize {
     const val COVER_H = 510f
     const val COVER_GAP = 72f
     const val COMPACT_COVER_GAP = 40f
+    /** The ratings row with the gap under it: the rings' height and [OverviewGaps.HEADER_GAP]. */
+    const val RATINGS_ROW = 104f + OverviewGaps.HEADER_GAP
     /** The cover's least scale on a compact stage (L7). */
     const val COVER_MIN = .45f
     /** C's column never gets narrower than this. */
@@ -108,7 +113,7 @@ internal fun overviewBand(stageWidth: Float, room: Float): OverviewBand? = with(
  * stage that is not [compact] with a content area clearly taller than the Odin's, [RoomShare.tablet]) where its column holds the buttons,
  * the ratings row and the title's longest word and its band fits under the header ([overviewBand]); then today while its column (the stage
  * less the sides, the cover and the gap) holds the buttons, the ratings row and the title's longest word and its header fits the area;
- * else C, then C2 (with the round App settings where Play and App settings do not fit side by side). The column fits with the gaps
+ * else C with the ratings over the buttons where its column holds their row and the header still fits, then C without them, then C2 (with the round App settings where Play and App settings do not fit side by side). The column fits with the gaps
  * around the focused buttons open ([OverviewGaps.HEADER_BREATH]: today above and below them, in C and C2 above them, the column's last part).
  */
 internal fun overviewHeaderFit(stageWidth: Float, areaHeight: Float, need: OverviewHeaderNeed, compact: Boolean = false): OverviewHeaderFit = with(OverviewSize) {
@@ -131,20 +136,21 @@ internal fun overviewHeaderFit(stageWidth: Float, areaHeight: Float, need: Overv
         return OverviewHeaderFit.Today.copy(column = todayColumn)
     }
     val width = stageWidth - 2 * COMPACT_SIDE
-    fun build(layout: OverviewHeaderLayout): Pair<OverviewHeaderFit, Boolean> {
+    fun build(layout: OverviewHeaderLayout, ratings: Boolean = false): Pair<OverviewHeaderFit, Boolean> {
         val c2 = layout == OverviewHeaderLayout.C2
         val cueRoom = if (c2) 0f else need.cue
         // The cover: as tall as the first screen allows and the column needs, the column at least as wide as its widest row
         val most = max(COVER_H * COVER_MIN, min(COVER_H, areaHeight - cueRoom))
         val coverWidth = max(COVER_W * COVER_MIN, min(most * COVER_W / COVER_H, width - COMPACT_COVER_GAP - max(max(need.titleWord, need.buttons), COLUMN_MIN)))
         val column = width - coverWidth - COMPACT_COVER_GAP
-        val columnHeight = if (c2) need.columnC2(column) else need.columnC(column)
+        val columnHeight = if (c2) need.columnC2(column) else need.columnC(column) + (if (ratings) RATINGS_ROW else 0f)
         val coverHeight = max(COVER_H * COVER_MIN, min(coverWidth * COVER_H / COVER_W, columnHeight))
         val round = c2 && column < need.buttons
         val buttonsFit = column >= (if (round) need.buttonsRoundSettings else need.buttons)
-        val fits = max(coverHeight, columnHeight + breath) + cueRoom <= areaHeight + .5f && buttonsFit
-        return OverviewHeaderFit(layout, COMPACT_SIDE, coverHeight * COVER_W / COVER_H, coverHeight, column, round) to fits
+        val fits = max(coverHeight, columnHeight + breath) + cueRoom <= areaHeight + .5f && buttonsFit && (!ratings || column >= need.ratings)
+        return OverviewHeaderFit(layout, COMPACT_SIDE, coverHeight * COVER_W / COVER_H, coverHeight, column, round, ratings = ratings) to fits
     }
+    build(OverviewHeaderLayout.C, ratings = true).let { if (it.second) return it.first }
     val c = build(OverviewHeaderLayout.C)
     if (c.second) return c.first
     return build(OverviewHeaderLayout.C2).first

@@ -17,7 +17,7 @@ import com.limelight.shell.screens.SettingsLayout
 import com.limelight.shell.screens.ShoulderLabel
 import com.limelight.shell.screens.TabPill
 import com.limelight.shell.screens.TabRow
-import com.limelight.shell.screens.shoulderBadgeText
+import com.limelight.shell.screens.shoulderRoomText
 import com.limelight.shell.ui.BarZoom
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.GlyphRole
@@ -50,8 +50,8 @@ internal fun SideSwitch(sides: List<PlatformSide>, current: PlatformSide, onPick
     if (onBar && bar != null) {
         fun width(text: String, style: TextStyle) = measurer.measure(text, style).size.width / k
         val names = labels.map { width(it, tabStyle) }
-        // The wider of the two badges as they are named now (the badges follow the controller: LB / RB, L1 / R1, [ / ])
-        val shoulder = listOf(GlyphRole.LEFT_SHOULDER, GlyphRole.RIGHT_SHOULDER).maxOf { role -> width(shoulderBadgeText(role) ?: "", shoulderStyle) }
+        // The wider of the two badges as they are named now (the badges follow the controller: LB / RB, L1 / R1, [ / ]); hidden ones keep their room
+        val shoulder = listOf(GlyphRole.LEFT_SHOULDER, GlyphRole.RIGHT_SHOULDER).maxOf { role -> width(shoulderRoomText(role), shoulderStyle) }
         val need = HeaderTabs(SideSwitchWidth.row(names, shoulder) * k, SideSwitchWidth.icons(names, shoulder) * k, SideSwitchWidth.icons(names, null) * k, gap * k,
             last = if (sides.size > 2) HeaderStep.entries.last() else HeaderStep.ICONS)
         SideEffect { bar.tabs = need }

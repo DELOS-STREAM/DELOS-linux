@@ -627,7 +627,7 @@ internal fun StreamMenuRoot(
             // The whole stage, not only the dock's box: the title and its hints reach past it on compact stages
             Box(Modifier.fillMaxSize().blurUnder({ hintGlass }, backdrop)) {
                 if (streamGlass != null) StreamPictureSource(streamGlass, backdrop, streamBlur)
-                StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value },
+                StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value }, shade = { sharp.value },
                     modifier = streamGlass?.let { Modifier.hazeSource(it, zIndex = StreamGlassZ.BACKDROP) } ?: Modifier)
                 // The dock and the popover are a glass source too: a row picker's glass over them sees them (their own glass sees only
                 // the sources below)

@@ -142,6 +142,27 @@ class OverviewHeaderFitTest {
     }
 
     @Test
+    fun theRatingsStandInACompactHeaderOnlyWhereTheyFit() {
+        // A large phone at the reference size: 2048 × 943 less 133 on both sides and 45 at the bottom (its insets)
+        val n = need()
+        val phone = Shape("phone", 1782f, 898f, true)
+        val f = fit(phone)
+        assertEquals(OverviewHeaderLayout.C, f.layout)
+        assertTrue("column ${f.column}, needs ${n.columnC(f.column) + OverviewSize.RATINGS_ROW + OverviewGaps.HEADER_BREATH + n.cue} of ${area(phone)}", f.ratings)
+        for (shape in compactStages + phone) {
+            val c = fit(shape)
+            if (!c.ratings) continue
+            assertEquals(shape.name, OverviewHeaderLayout.C, c.layout)
+            assertTrue(shape.name, c.column >= n.ratings)
+            val header = maxOf(c.coverHeight, n.columnC(c.column) + OverviewSize.RATINGS_ROW + OverviewGaps.HEADER_BREATH)
+            assertTrue(shape.name, header + n.cue <= area(shape) + .5f)
+        }
+        // The shortest stages never have them there, the header of a standard shape always
+        assertFalse(fit(micro).ratings)
+        assertTrue(fit(shape(TestPanels.ODIN)).ratings)
+    }
+
+    @Test
     fun coversAndColumnsKeepTheirLeast() {
         for (shape in compactStages) {
             val f = fit(shape)

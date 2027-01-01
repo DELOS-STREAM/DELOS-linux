@@ -190,10 +190,11 @@ fun PadFamily.shoulderName(role: GlyphRole): String {
 /**
  * The text of the shoulder badge for [role] beside a tab row (`ShoulderLabel`), from the same glyph source as the hint bar
  * ([Glyph.forKind], [GlyphButton]): the keyboard's [ and ] ([Glyph.keyCap]), a TV remote's Channel − / + ([RemoteKeys.forRole]), else
- * the name of the button on the controller used last ([shoulderName]; also for touch and the mouse, which keep the badges as they are).
- * Null: the input has no key for it (a keyboard's trigger, a remote without Channel); the badge keeps its room, empty.
+ * the name of the button on the controller used last ([shoulderName]; also for the mouse, and for touch while a gamepad is connected, [pad]).
+ * Null: there is nothing to press (a keyboard's trigger, a remote without Channel, touch without a gamepad); the badge keeps its room, empty.
  */
-fun shoulderBadge(role: GlyphRole, kind: InputKind, family: PadFamily, remote: RemoteKeys?): String? = when {
+fun shoulderBadge(role: GlyphRole, kind: InputKind, family: PadFamily, remote: RemoteKeys?, pad: Boolean): String? = when {
+    kind == InputKind.TOUCH && !pad -> null
     kind == InputKind.KEYBOARD -> Glyph.Pad(role).keyCap()?.let { if (it == InputCap.LEFT_BRACKET) "[" else "]" }
     kind == InputKind.CONTROLLER && remote != null -> when (remote.forRole(role)) {
         RemoteKey.CHANNEL_DOWN -> "CH\u2212"

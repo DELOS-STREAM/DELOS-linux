@@ -293,7 +293,7 @@ The design is "Console tiles" (prototype B, approved):
   [#102](https://github.com/DELOS-STREAM/DELOS-android/issues/102)). It concerns the Back **key** of a handheld or a controller:
   - PC: a tap is a short Guide pulse, a hold Task View, always (owner, 2026-12-30: no setting; an earlier `checkbox_back_game_bar` in a profile is not read).
     `GuideTapHold` decides, `ControllerHandler` keeps one per button and the hold timer.
-  - PlayStation and XBOX (off in releases): the PS or XBOX button itself, down with the press and up with the release.
+  - PlayStation and XBOX: the PS or XBOX button itself, down with the press and up with the release.
   - A handheld whose Back is an input device of its own counts too (`ControllerHandler.isHandheldBack`); a TV's internal Back does not.
   - The Back that Android delivers as a system key (`onBackPressed`: a phone's gesture or navigation bar, a TV remote) opens the menu on every
     stream: a remote or a phone without a controller has no Select + Start.
@@ -358,9 +358,9 @@ opens the Statistics page (1.4). Brightness, Bitrate, Upscaler, Frame generation
 Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 
 The last tile ends a console's stream without a question (`ConsoleConnection.rest`). A PlayStation gets the command as the stream ends. An XBOX
-(off in releases) gets it over the internet first (`XboxCommands`): the stream is left once the service accepted it, and goes on with a toast when it did
+gets it over the internet first (`XboxCommands`): the stream is left once the service accepted it, and goes on with a toast when it did
 not. "Turn off" means sleep there only while the console's power mode is Sleep; the tile's help says so.
-A title from XBOX's cloud (debug builds) has no such tile: there is no console (`ConsoleConnection.restAvailable`).
+A title from XBOX's cloud has no such tile: there is no console (`ConsoleConnection.restAvailable`).
 
 | Element | Value |
 |---|---|

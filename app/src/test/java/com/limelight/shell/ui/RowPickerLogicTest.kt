@@ -51,6 +51,22 @@ class RowPickerLogicTest {
         assertFalse(SliderEdit.logScale(RowValue.Slider(20_000, 2_000, 100_000, 1_000, " Mbps", 1_000) {}))
     }
 
+    // ---- the value's room ----
+
+    @Test fun noValueOfASliderIsLongerThanTheRoomItsRowKeeps() {
+        assertEquals(listOf("1 Mbps", "1000 Mbps"), SliderEdit.longestLabels(pcBitrate, Locale.ENGLISH))
+        // A lowest value with words of its own is the longest one
+        val smoothing = RowValue.Slider(40, 0, 100, 5, " %", minText = "0 % (off)") {}
+        assertEquals("0 % (off)", SliderEdit.longestLabels(smoothing, Locale.ENGLISH).maxBy { it.length })
+        for (slider in listOf(pcBitrate, bitrate, percent, smoothing, RowValue.Slider(0, -200, 200, 10, " ms") {})) {
+            val room = SliderEdit.longestLabels(slider, Locale.ENGLISH).maxOf { it.length }
+            for (value in slider.min..slider.max step slider.step) {
+                val label = SliderEdit.label(slider, value, Locale.ENGLISH)
+                assertTrue("$label in a room of $room", label.length <= room)
+            }
+        }
+    }
+
     // ---- stepping ----
 
     @Test fun stepMovesOneGridStepEitherWay() {

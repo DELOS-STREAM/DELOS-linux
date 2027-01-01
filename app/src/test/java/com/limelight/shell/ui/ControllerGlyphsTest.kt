@@ -18,22 +18,28 @@ class ControllerGlyphsTest {
         val l = GlyphRole.LEFT_SHOULDER
         val r = GlyphRole.RIGHT_SHOULDER
         // An AYN handheld's caps are Xbox's (fontSymbol), so its badges say LB / RB as its hint bar does, never L1 / R1
-        assertEquals("LB", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.AYN, null))
-        assertEquals("RB", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.XBOX, null))
-        assertEquals("L1", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.DUALSENSE, null))
-        assertEquals("R", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.NINTENDO, null))
-        assertEquals("ZL", shoulderBadge(GlyphRole.LEFT_TRIGGER, InputKind.CONTROLLER, PadFamily.NINTENDO, null))
-        assertEquals("RT", shoulderBadge(GlyphRole.RIGHT_TRIGGER, InputKind.TOUCH, PadFamily.XBOX, null))
-        assertEquals("L1", shoulderBadge(l, InputKind.TOUCH, PadFamily.GENERIC, null))
+        assertEquals("LB", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.AYN, null, pad = true))
+        assertEquals("RB", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.XBOX, null, pad = true))
+        assertEquals("L1", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.DUALSENSE, null, pad = true))
+        assertEquals("R", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.NINTENDO, null, pad = true))
+        assertEquals("ZL", shoulderBadge(GlyphRole.LEFT_TRIGGER, InputKind.CONTROLLER, PadFamily.NINTENDO, null, pad = true))
         // The keyboard's [ and ] (the hint bar's keys); a trigger has no key
-        assertEquals("[", shoulderBadge(l, InputKind.KEYBOARD, PadFamily.XBOX, null))
-        assertEquals("]", shoulderBadge(r, InputKind.KEYBOARD, PadFamily.XBOX, null))
-        assertEquals(null, shoulderBadge(GlyphRole.LEFT_TRIGGER, InputKind.KEYBOARD, PadFamily.XBOX, null))
+        assertEquals("[", shoulderBadge(l, InputKind.KEYBOARD, PadFamily.XBOX, null, pad = false))
+        assertEquals("]", shoulderBadge(r, InputKind.KEYBOARD, PadFamily.XBOX, null, pad = true))
+        assertEquals(null, shoulderBadge(GlyphRole.LEFT_TRIGGER, InputKind.KEYBOARD, PadFamily.XBOX, null, pad = false))
         // A TV remote's Channel keys, only where it has them
         val channel = RemoteKeys(setOf(RemoteKey.OK, RemoteKey.BACK, RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN))
-        assertEquals("CH\u2212", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.GENERIC, channel))
-        assertEquals("CH+", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.GENERIC, channel))
-        assertEquals(null, shoulderBadge(r, InputKind.CONTROLLER, PadFamily.GENERIC, RemoteKeys(setOf(RemoteKey.OK, RemoteKey.BACK))))
+        assertEquals("CH\u2212", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.GENERIC, channel, pad = false))
+        assertEquals("CH+", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.GENERIC, channel, pad = false))
+        assertEquals(null, shoulderBadge(r, InputKind.CONTROLLER, PadFamily.GENERIC, RemoteKeys(setOf(RemoteKey.OK, RemoteKey.BACK)), pad = false))
+    }
+
+    @Test fun `touch shows the shoulder badges only while a gamepad is connected`() {
+        val badges = listOf(GlyphRole.LEFT_SHOULDER, GlyphRole.RIGHT_SHOULDER, GlyphRole.LEFT_TRIGGER, GlyphRole.RIGHT_TRIGGER)
+        for (role in badges) assertEquals(null, shoulderBadge(role, InputKind.TOUCH, PadFamily.GENERIC, null, pad = false))
+        assertEquals(listOf("LB", "RB", "LT", "RT"), badges.map { shoulderBadge(it, InputKind.TOUCH, PadFamily.XBOX, null, pad = true) })
+        // The mouse keeps them, with or without a gamepad
+        for (pad in listOf(false, true)) assertEquals("L1", shoulderBadge(GlyphRole.LEFT_SHOULDER, InputKind.POINTER, PadFamily.GENERIC, null, pad))
     }
 
     @Test fun `vendor picks the family`() {

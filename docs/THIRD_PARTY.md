@@ -21,7 +21,7 @@ retention evidence. This does not replace the last full dependency and binary re
 ## 1. Prebuilt native libraries: OpenSSL and opus
 
 Eight static libraries under `app/src/main/jni/moonlight-core/`, 48.4 MB together, plus their headers
-(`openssl/include/openssl/`, `opus/include/`). The other prebuilt machine code is the XBOX transport of debug builds (section 1a).
+(`openssl/include/openssl/`, `opus/include/`). The other prebuilt machine code is the XBOX transport (section 1a).
 
 | File | Bytes | SHA-256 |
 |---|---:|---|
@@ -88,13 +88,12 @@ Eight static libraries under `app/src/main/jni/moonlight-core/`, 48.4 MB togethe
   ([#290](https://github.com/DELOS-STREAM/DELOS-android/issues/290)). OpenSSL 4.0.4 checks both bits itself; the guard stays until
   the app has started on that emulator without it.
 
-## 1a. Prebuilt native libraries: the XBOX transport (debug builds only)
+## 1a. Prebuilt native libraries: the XBOX transport
 
 Five static libraries for each ABI the app has, under `app/src/main/jni/xbox-transport/prebuilt/` (`arm64-v8a` 10.4 MB, `armeabi-v7a` 9.0 MB), and libdatachannel's headers in
 `prebuilt/include/rtc/`. `xbox-transport/Android.mk` links them with the shipped `libcrypto.a` of section 1 into `libxbox-transport.so`,
-a library of its own beside `libmoonlight-core.so`. Only the `debug` build type builds it (`DELOS_XBOX_TRANSPORT=1`,
-`app/build.gradle`) and only `NativeXboxTransport` of the debug build loads it, for every XBOX stream and the test screen; release and bench builds
-contain neither. On a device it does not load on there is no XBOX side.
+a library of its own beside `libmoonlight-core.so`. Every build type contains it (from 1.8.0) and only
+`NativeXboxTransport` loads it. On a device it does not load on there is no XBOX side.
 
 | File | Bytes | SHA-256 |
 |---|---:|---|
@@ -126,8 +125,7 @@ contain neither. On a device it does not load on there is no XBOX side.
 - **OpenSSL version:** libssl and the shipped libcrypto must have the same version; the script refuses anything else. 4.0.4 contains the
   fixes for the DTLS advisories CVE-2026-84782 (High) and CVE-2026-75806 and the X.509 advisory CVE-2026-84783, which concern this library.
 - **ABIs:** the script takes `arm64-v8a`, `armeabi-v7a` (built once, 2026-12-29) and `x86_64`; `Android.mk` builds the library for every ABI that has a `prebuilt/<abi>/`.
-- **Licence texts:** `app/src/debug/assets/licenses/`, packaged with the debug build. They move to `app/src/main/assets/licenses/` and its
-  `INDEX.txt` when a release contains the library. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3); neither library
+- **Licence texts:** `app/src/main/assets/licenses/` and its `INDEX.txt`. MPL-2.0 files may be combined with GPL-3.0 code (MPL-2.0, 3.3); neither library
   carries the "Incompatible With Secondary Licenses" notice. No source of the MPL libraries is changed.
 - **Tests:** `sh tools/xbox/build-transport-libs.sh host`, then `sh tools/xbox/test-transport.sh`; `sh tools/xbox/fuzz-transport.sh` throws broken input at it.
   Its `rtp`, `input`, `media` and `loop` tests, built for `armeabi-v7a` against these libraries, passed on an AYN Odin (2026-12-29); no stream has run on a 32-bit device yet.
@@ -376,7 +374,7 @@ The files are packaged into the APK. The app does not show them on a screen yet.
 Stated plainly, so nobody has to find them:
 
 1. **OpenSSL 4.0.4 is the newest 4.0 release** (checked 2026-12-27); 4.1.1 is the newest of all. The 30 advisories fixed in 4.0.3 and 4.0.4
-   (highest: CVE-2026-84782, High, DTLS) are in TLS, DTLS, QUIC, ECH and DANE (`libssl`, which only debug builds contain, at 4.0.4: section 1a), X.509, CRL, PEM, CMS and CMP,
+   (highest: CVE-2026-84782, High, DTLS) are in TLS, DTLS, QUIC, ECH and DANE (`libssl`, which only the XBOX transport contains, at 4.0.4: section 1a), X.509, CRL, PEM, CMS and CMP,
    EC and SM2 arithmetic, and the AES-SIV and AES-GCM-SIV ciphers. DELOS calls only `EVP_aes_128_gcm`, `EVP_aes_128_cbc`, the
    `EVP_Encrypt*`/`EVP_Decrypt*`/`EVP_CIPHER_CTX_*` functions and `RAND_bytes`, so **none of them affects code DELOS uses**. That comes from a
    search of the source for OpenSSL calls, not from a linker map of the shipped library.

@@ -125,6 +125,9 @@ pointer, touch) is what the hints and the input-dependent controls are drawn for
   label (44 high, 24 at the sides; it cross-fades into the hint with `Motion.ROW_IN`, reduced motion a fade), and a tap runs
   `HintBar(onTap)`, which opens the filters exactly like Y (`GlobalKeys.canFilter` / `onFilter`). For the keyboard it is a
   hint with its key (F). The Artwork screen has its own Filter pill.
+- **The L1 / R1 and L2 / R2 badges** beside a row of tabs (`ShoulderLabel`, `shoulderBadge`) show what there is to press: the gamepad's
+  button, the keyboard's [ and ], a TV remote's Channel keys; for touch the gamepad's button while one is connected, without one nothing
+  (owner, 2027-01-01). A badge that shows nothing keeps its room, so the tabs stand still when the input changes.
 - **Pills a finger can press** keep working for every kind. The button glyph on them (`PillButton(glyph = ...)`, drawn by
   `PillGlyph`: the update and problem cards, the artwork search, filter and sheet pills) shows only for a kind that has that
   button (a key cap on the keyboard: O for X, F for Y) and gives way like `InputKindVisibility`, the pill narrowing with it.
