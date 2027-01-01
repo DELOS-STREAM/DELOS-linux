@@ -103,9 +103,10 @@ curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/latest/download/
 # remove DELOS:                 ... | bash -s -- --uninstall
 ```
 
-Removing DELOS keeps your settings and paired PCs and consoles in your home folder, but signs DELOS out of PSN: Play over
-the internet asks for a new sign-in after a reinstall. Remove it with the installer (or `uninstall-user.sh`); `pacman -R`
-or `flatpak uninstall` alone leave the sign-in, so use Sign out of PSN in the PlayStation settings first.
+Removing DELOS keeps your settings and paired PCs and PlayStation consoles in your home folder, but signs DELOS out of PSN
+and XBOX: Play over the internet and the XBOX side ask for a new sign-in after a reinstall. Remove it with the installer (or
+`uninstall-user.sh`); `pacman -R` or `flatpak uninstall` alone leave the sign-ins, so use Sign out of PSN in the PlayStation
+settings and Sign out in the XBOX settings first.
 
 | Package | For | What it is |
 |---|---|---|
