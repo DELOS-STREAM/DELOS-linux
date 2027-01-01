@@ -31,11 +31,12 @@ fun main(args: Array<String>) {
     }
     if ("--bundle-smoke" in args) {
         check(NativeMoonlightCore.loadBundled()) { "Bundled DELOS Moonlight libraries failed to load from the XDG cache" }
+        checkNotNull(com.limelight.xbox.XboxTransports.factory) { "Bundled XBOX transport failed to load from the XDG cache" }
         check(SdlController.initializeBundled()) { "Bundled SDL controller adapter failed to load or initialize" }
         try {
             val probe = NativeMoonlightCore.probe()
             repeat(3) { SdlController.poll() }
-            println("PASS: packaged JNI bridge loaded its adjacent Moonlight core; ${probe.stages.size} core stages available; SDL initialized with ${SdlController.connectedControllers()} controller(s)")
+            println("PASS: packaged JNI bridge loaded its adjacent Moonlight core; ${probe.stages.size} core stages available; XBOX transport loaded; SDL initialized with ${SdlController.connectedControllers()} controller(s)")
         } finally { SdlController.close() }
         return
     }

@@ -8,7 +8,6 @@ import com.limelight.console.ConsoleConnection
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativePsMedia
 import com.limelight.preferences.PreferenceConfiguration
-import com.limelight.shell.XboxFakes
 import com.limelight.shell.companion.FlowLoader
 import com.limelight.shell.data.PlaytimeTracker
 import com.limelight.shell.platform.Context
@@ -16,38 +15,25 @@ import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.xbox.XBOX_CONSOLE_EXTRA
 import com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA
-import com.limelight.shell.xbox.XboxDebug
 import com.limelight.shell.xbox.XboxDesktopStreams
-import com.limelight.shell.xbox.XboxWorld
-import com.limelight.xbox.NativeXboxTransport
 import com.limelight.xbox.XboxConnection
 import com.limelight.xbox.XboxHours
 import com.limelight.xbox.XboxLeftSessions
-import com.limelight.xbox.XboxLibraryFake
 import com.limelight.xbox.XboxPlayed
 import com.limelight.xbox.XboxPrefs
 import com.limelight.xbox.XboxService
-import com.limelight.xbox.XboxTransports
 
 /**
- * XBOX in a debug build (`-PdelosDebug`): the shared XboxConnection over the native transport, behind the in-process stream window
- * ([NativeStream] with an XBOX intent). Every other build has the empty half in src/release instead, and nothing of com.limelight.xbox.
+ * XBOX on the desktop: the shared XboxConnection over the native transport, behind the in-process stream window ([NativeStream] with an
+ * XBOX intent).
  */
 internal object XboxStreams {
-    /**
-     * As a normal start of Android's debug build (ScreenPreviews.from): the XBOX tab is there with the account, signed in or not, and the
-     * demo of Settings → About is at hand; the streams start through [app]'s stream requests, as Android's launchXboxStream starts DelosStreamActivity.
-     */
+    /** The streams start through [app]'s stream requests, as Android's launchXboxStream starts DelosStreamActivity. */
     @OptIn(InternalComposeUiApi::class)
     fun install(app: Context) {
-        XboxTransports.factory = NativeXboxTransport.factory
         XboxDesktopStreams.launch = { target, name, product -> app.startActivity(intent(app, target, name, product)) }
-        XboxDebug.demo = { XboxFakes("ready", walk = true) }
-        XboxDebug.demoLibrary = { XboxLibraryFake(it, "ready") }
-        XboxWorld.previewServers = XboxFakes.servers("all")
-        XboxDebug.on = XboxTransports.factory != null
-        XboxDebug.begin()
-        // The invented player has a drawn picture, and the shell is made before its window
+        XboxTester.install()
+        // The player's kept picture is read before the shell has its window
         registerSkikoComposeImplementation()
         XboxLeftSessions.endAtStart(XboxService.get(app))
     }

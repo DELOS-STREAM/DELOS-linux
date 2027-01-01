@@ -23,8 +23,8 @@ val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
 }
 version = appVersion
 // A debug build (Android's debug build type): -PdelosDebug. BuildConfig.DEBUG is true and BUILD_TYPE "debug" as in Android's debug
-// build (the debug log level, verbose host logging, Debug info's test crash), and it carries
-// Android's debug assets; the release workflow and the release packages never pass it.
+// build (the debug log level, verbose host logging, Debug info's test crash), and it has the XBOX side's
+// demo; the release workflow and the release packages never pass it.
 val delosDebug = providers.gradleProperty("delosDebug").map { it != "false" }.orElse(false)
 
 kotlin { jvmToolchain(17) }
@@ -71,7 +71,6 @@ val syncAndroidResources = tasks.register<Sync>("syncAndroidResources") {
     from("../app/src/main/res/raw") { include("*.wav"); into("raw") }
     from("../app/src/main/res/xml") { include("preferences.xml"); into("xml") }
     from("../app/src/main/assets") { into("assets") }
-    if (delosDebug.get()) from("../app/src/debug/assets") { into("assets") }
 }
 sourceSets.main { resources.srcDir(syncAndroidResources.map { it.destinationDir.parentFile }) }
 // R and the text tables of the ten languages for ShellText, generated from the Android strings (as in shell-desktop).
@@ -87,9 +86,8 @@ sourceSets.main { resources.srcDir(generateStrings.map { generatedStrings.get().
 kotlin.sourceSets.main { kotlin.srcDir(syncDelosSources.map { it.destinationDir }) }
 sourceSets.main { java.srcDir(syncDelosSources.map { it.destinationDir }) }
 tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
-// XBOX is in debug builds alone (XBOX_SHIPS): they have its half of the stream window in src/debug, with the transport's binding and the
-// invented consoles of Android's debug sources; every other build has the empty half in src/release.
-val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
+// The invented consoles and games of Android's debug sources: a debug build's demo (src/debug), and the XBOX side's tests in every build.
+val syncXboxFakes = tasks.register<Sync>("syncXboxFakes") {
     // The filter below is no input by itself
     inputs.file(buildFile)
     from("../app/src/debug/java") {
@@ -108,7 +106,7 @@ val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
             }
         }
     }
-    into(layout.buildDirectory.dir("generated/xboxDebug"))
+    into(layout.buildDirectory.dir("generated/xboxFakes"))
 }
 // The invented PCs and games of Android's screen previews, for the tests that draw a library (FilmWorldTest)
 val syncPreviewFixtures = tasks.register<Sync>("syncPreviewFixtures") {
@@ -128,8 +126,10 @@ val syncPreviewFixtures = tasks.register<Sync>("syncPreviewFixtures") {
     }
     into(layout.buildDirectory.dir("generated/previewFixtures"))
 }
+val xboxFakes = if (delosDebug.get()) kotlin.sourceSets.main else kotlin.sourceSets.test
+xboxFakes { kotlin.srcDir("src/fakes/kotlin"); kotlin.srcDir(syncXboxFakes.map { it.destinationDir }) }
 if (delosDebug.get()) {
-    kotlin.sourceSets.main { kotlin.srcDir("src/debug/kotlin"); kotlin.srcDir(syncXboxDebugSources.map { it.destinationDir }) }
+    kotlin.sourceSets.main { kotlin.srcDir("src/debug/kotlin") }
     kotlin.sourceSets.test { kotlin.srcDir("src/testDebug/kotlin"); kotlin.srcDir(syncPreviewFixtures.map { it.destinationDir }) }
 } else {
     kotlin.sourceSets.main { kotlin.srcDir("src/release/kotlin") }
@@ -148,9 +148,7 @@ val syncAndroidXboxTests = tasks.register<Sync>("syncAndroidXboxTests") {
     // The filter below is no input by itself
     inputs.file(buildFile)
     from("../app/src/test/java") {
-        include(listOf("Account", "Connection", "Consoles", "Library", "Servers", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + listOf("State", "Ways").map { "com/limelight/shell/xbox/XboxCloud${it}Test.kt" } + "com/limelight/ps/PsMicrophoneTest.kt")
-        // What the settings say with the cloud, which only a debug build has
-        if (delosDebug.get()) include("com/limelight/xbox/XboxPlanPictureTest.kt")
+        include(listOf("Account", "Connection", "Consoles", "Library", "PlanPicture", "Servers", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + listOf("State", "Ways").map { "com/limelight/shell/xbox/XboxCloud${it}Test.kt" } + "com/limelight/ps/PsMicrophoneTest.kt")
         val androidOnly = Regex("^(import (androidx\\.test|org\\.robolectric|org\\.mockito|org\\.junit\\.runner)\\.|@RunWith|@Config).*")
         filter { line ->
             if (androidOnly.matches(line)) "" else line.replace("import android.", "import com.limelight.shell.platform.")
@@ -198,8 +196,6 @@ dependencies {
     javafxModules.forEach { module -> implementation("org.openjfx:javafx-$module:$javafxVersion:linux") { isTransitive = false } }
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
-    // Reads the public jar's code (PublicJarReach)
-    testImplementation("org.ow2.asm:asm-tree:9.9.1")
 }
 
 // The third-party libraries a portable release carries beside the natives (DELOS-STREAM/DELOS-linux#18): `-PlinuxNativeBundle=DIR`
@@ -237,48 +233,17 @@ tasks.test {
     testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
-// The public build has nothing of XBOX (XBOX_SHIPS), as Android's R8 leaves it out there: neither the protocol nor the screens nor their
-// texts. What stays is what every start asks: the switches, the side's colours in PlatformSide, the side menu's question and the
-// empty holders behind the start screen's pager and the hint bar. PublicJarTest runs the shell from this jar.
-if (!delosDebug.get()) tasks.jar {
-    exclude("com/limelight/xbox/**", "com/limelight/shell/companion/CompanionXbox*", "com/limelight/shell/companion/Xbox*")
-    exclude { element ->
-        element.path.startsWith("com/limelight/shell/xbox/") && !element.isDirectory &&
-            element.name.removeSuffix(".class").substringBefore('$') !in
-            listOf("XboxSupportKt", "XboxColorsKt", "XboxSideMenuKt", "XboxStart", "XboxCloudBar", "XboxCloudSheet", "CloudNote")
-    }
-    val texts = listOf("strings_xbox.xml", "strings_xbox_cloud.xml").map { file("../app/src/main/res/values/$it") }
-    // The rule below is no input by itself
-    inputs.files(texts, buildFile)
-    filesMatching("delos/strings/*.json") {
-        // Its own file's, and the few beside others, which all name it (the first stream's hint, the menu's tour, a settings section)
-        val own = Regex("name=\"([a-z0-9_]+)\"").findAll(texts.joinToString { it.readText() }).map { it.groupValues[1] }.toSet()
-        val named = Regex("[a-z0-9_]*xbox[a-z0-9_]*")
-        fun isIts(name: Any?) = name in own || name is String && named.matches(name)
-        // ids.json keeps its places, since an id is a place; the tables lose the texts. One that is asked for all the same (the shell makes its
-        // menus' labels ahead) is empty
-        filter { line ->
-            val table = groovy.json.JsonSlurper().parseText(line) as Map<*, *>
-            fun without(value: Any?): Any? = when (value) {
-                is Map<*, *> -> value.filterKeys { !isIts(it) }.mapValues { without(it.value) } +
-                    (if (value.any { (name, text) -> isIts(name) && text is String }) mapOf("-" to "") else emptyMap())
-                is List<*> -> value.map { if (isIts(it)) "-" else it }
-                else -> value
-            }
-            groovy.json.JsonOutput.toJson(without(table))
-        }
-    }
-}
-val publicJarTest = tasks.register<Test>("publicJarTest") {
+// The shell from the jar a release ships (ReleaseJarTest): a debug build's jar is another one
+val releaseJarTest = tasks.register<Test>("releaseJarTest") {
     onlyIf { !delosDebug.get() }
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = files(tasks.jar) + sourceSets.test.get().output + (sourceSets.test.get().runtimeClasspath - sourceSets.main.get().output)
-    filter { includeTestsMatching("com.limelight.desktop.PublicJarTest") }
+    filter { includeTestsMatching("com.limelight.desktop.ReleaseJarTest") }
     maxHeapSize = "768m"
     systemProperty("java.awt.headless", "true")
-    systemProperty("delos.publicJar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
+    systemProperty("delos.releaseJar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
 }
-tasks.named("test") { dependsOn(publicJarTest) }
+tasks.named("test") { dependsOn(releaseJarTest) }
 
 val nativeBuildDirectory = layout.buildDirectory.dir("native-build")
 val nativeLibraryDirectory = layout.buildDirectory.dir("native")
@@ -304,17 +269,18 @@ val buildMoonlightCore = tasks.register<Exec>("buildMoonlightCore") {
     inputs.property("nativeBuildType", "Release")
     outputs.file(moonlightCoreLibrary)
 }
-// The XBOX transport, in a debug build alone (Android: DELOS_XBOX_TRANSPORT=1): its libraries from the pinned sources, then the tests of
-// its C code. Any other build neither fetches nor compiles anything of it.
+// The XBOX transport: its libraries from the pinned sources, then the tests of its C code. Only Linux builds it; a Mac compiles the
+// Kotlin code alone.
 val xboxTransportDirectory = file("../build/xbox-transport")
+val onLinux = System.getProperty("os.name") == "Linux"
 val buildXboxTransportLibraries = tasks.register<Exec>("buildXboxTransportLibraries") {
-    onlyIf { delosDebug.get() }
+    onlyIf { onLinux }
     workingDir("..")
     environment("XBOX_BUILD_DIR", xboxTransportDirectory.absolutePath)
     commandLine("sh", "tools/linux/build-xbox-transport-libs.sh")
 }
 val xboxTransportTest = tasks.register<Exec>("xboxTransportTest") {
-    onlyIf { delosDebug.get() }
+    onlyIf { onLinux }
     dependsOn(buildXboxTransportLibraries)
     workingDir("..")
     environment("XBOX_BUILD_DIR", xboxTransportDirectory.absolutePath)
@@ -324,13 +290,13 @@ val xboxTransportTest = tasks.register<Exec>("xboxTransportTest") {
         "../tools/xbox/build-transport-libs.sh", "../tools/linux/build-xbox-transport-libs.sh")
     outputs.dir(xboxTransportDirectory.resolve("tests"))
 }
-if (delosDebug.get()) tasks.named("test") { dependsOn(xboxTransportTest) }
+tasks.named("test") { dependsOn(xboxTransportTest) }
 val configureSdlController = tasks.register<Exec>("configureSdlController") {
     dependsOn(buildMoonlightCore, buildXboxTransportLibraries)
     workingDir(projectDir)
     commandLine("cmake", "-S", "src/native", "-B", nativeBuildDirectory.get().asFile.absolutePath,
         "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeLibraryDirectory.get().asFile.absolutePath}",
-        "-DDELOS_XBOX_LIBS=${if (delosDebug.get()) xboxTransportDirectory.absolutePath else ""}")
+        "-DDELOS_XBOX_LIBS=${xboxTransportDirectory.absolutePath}")
 }
 val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     dependsOn(configureSdlController)
@@ -344,11 +310,7 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     inputs.files(fileTree("../app/src/main/jni/pyrowave"), fileTree("../app/src/main/jni/pyrowave-renderer") {
         include("pyrowaveframing.*", "shaders_spv.h")
     })
-    inputs.property("delosDebug", delosDebug)
-    if (delosDebug.get()) {
-        inputs.files(fileTree("../app/src/main/jni/xbox-transport") { include("*.c", "*.cpp", "*.h") })
-        outputs.file(nativeLibraryDirectory.map { it.file("libdelos-xbox-transport.so") })
-    }
+    inputs.files(fileTree("../app/src/main/jni/xbox-transport") { include("*.c", "*.cpp", "*.h") })
     outputs.files(
         nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },
@@ -356,6 +318,7 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
         nativeLibraryDirectory.map { it.file("libdelos-volume.so") },
         nativeLibraryDirectory.map { it.file("libdelos-hdr.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-fallback.so") },
+        nativeLibraryDirectory.map { it.file("libdelos-xbox-transport.so") },
     )
 }
 tasks.register("buildSdlController") { dependsOn(buildNativeAdapters) }
@@ -420,9 +383,7 @@ val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") 
     from(moonlightCoreLibrary)
     from(nativeLibraryDirectory) {
         include("libdelos-core-bridge.so", "libdelos-core-fallback.so", "libdelos-sdl-controller.so", "libdelos-trailer.so",
-            "libdelos-volume.so", "libdelos-hdr.so")
-        // A debug build before this one may have left it in the folder
-        if (delosDebug.get()) include("libdelos-xbox-transport.so")
+            "libdelos-volume.so", "libdelos-hdr.so", "libdelos-xbox-transport.so")
     }
     linuxNativeBundle?.let { bundle -> from(bundle.resolve("lib")) }
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))

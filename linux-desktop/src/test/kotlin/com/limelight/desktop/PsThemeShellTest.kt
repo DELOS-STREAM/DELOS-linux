@@ -70,12 +70,12 @@ class PsThemeShellTest : ShellSceneTest() {
         }
     }
 
-    /** What a player of a normal build can reach: the sides that have shipped (a debug build's start: XboxShellTest). */
-    @Test fun theStartScreenHasThePcAndPlayStationSidesOnly() {
+    /** The PlayStation side is there once its streams have a window (the XBOX side: XboxShellTest). */
+    @Test fun theStartScreenHasThePlayStationSideWithItsStreams() {
         PsDesktopStreams.launch = { _, _, _ -> }
         assertEquals(System.getProperty("delos.debugBuild") == "true", BuildConfig.DEBUG)
-        assertEquals(listOf(PlatformSide.PC, PlatformSide.PLAYSTATION), PlatformSide.shown)
+        assertEquals(listOf(PlatformSide.PC, PlatformSide.PLAYSTATION), PlatformSide.shown - PlatformSide.XBOX)
         PsDesktopStreams.launch = null
-        assertEquals(listOf(PlatformSide.PC), PlatformSide.shown)
+        assertEquals(listOf(PlatformSide.PC), PlatformSide.shown - PlatformSide.XBOX)
     }
 }

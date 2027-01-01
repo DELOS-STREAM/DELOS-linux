@@ -11,17 +11,27 @@ import com.limelight.shell.xbox.XboxDesktopStreams
 import com.limelight.shell.xbox.XboxStep
 import com.limelight.shell.xbox.XboxWant
 import com.limelight.shell.xbox.XboxWorld
+import com.limelight.xbox.XboxLibraryFake
 import com.limelight.xbox.XboxTransports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The XBOX side of the real shell in both themes, which only a debug build has. */
+/** The XBOX side of the real shell in both themes, with the invented consoles and games of Android's previews. */
 class XboxShellTest : ShellSceneTest() {
-    @Before fun install() = XboxStreams.install(app)
+    private val transport = XboxTransports.factory
+
+    @Before fun install() {
+        assumeTrue("the transport is Linux's", transport != null)
+        XboxStreams.install(app)
+        XboxDebug.demo = { XboxFakes("ready", walk = true) }
+        XboxDebug.demoLibrary = { XboxLibraryFake(it, "ready") }
+        XboxWorld.previewServers = XboxFakes.servers("all")
+    }
 
     override fun close() {
         XboxDebug.showDemo(false)
@@ -29,19 +39,20 @@ class XboxShellTest : ShellSceneTest() {
         XboxDebug.demo = null
         XboxDebug.demoLibrary = null
         XboxWorld.preview = null
+        XboxWorld.previewServers = null
         XboxDesktopStreams.launch = null
-        XboxTransports.factory = null
+        XboxTransports.factory = transport
         super.close()
     }
 
-    /** ScreenPreviews.from: a normal start of a debug build has the tab, with the account, signed in or not; the demo when a tester asks. */
-    @Test fun aDebugBuildStartsWithTheXboxSideAndItsTransport() {
+    @Test fun theStartHasTheXboxSideWhereItsTransportLoads() {
         assertEquals(PlatformSide.XBOX, PlatformSide.shown.last())
-        assertNull(XboxWorld.preview)
-        XboxDebug.showDemo(true)
-        assertNotNull(XboxWorld.preview)
-        assertNotNull(XboxTransports.factory)
+        assertNull("the account, not the demo", XboxWorld.preview)
         assertNotNull(XboxDesktopStreams.launch)
+        // A computer the library does not load on has no such side
+        XboxTransports.factory = null
+        XboxStreams.install(app)
+        assertTrue(PlatformSide.XBOX !in PlatformSide.shown)
     }
 
     @Test fun theStartSideAndItsSettingsFollowTheTheme() {

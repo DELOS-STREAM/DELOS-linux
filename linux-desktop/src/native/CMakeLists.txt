@@ -141,28 +141,26 @@ set_target_properties(delos-volume PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
-# The secured transport of an XBOX stream (xs_transport.h), Android's libxbox-transport.so: only a debug build (-PdelosDebug) has it, from
-# the libraries of tools/linux/build-xbox-transport-libs.sh in DELOS_XBOX_LIBS. OpenSSL is the system's, as the stream core's.
-set(DELOS_XBOX_LIBS "" CACHE PATH "The XBOX transport's build directory; empty: this build has no XBOX transport")
-if(DELOS_XBOX_LIBS)
-    pkg_check_modules(OPENSSL_XBOX REQUIRED IMPORTED_TARGET libssl libcrypto)
-    set(XBOX_TRANSPORT_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/xbox-transport")
-    add_library(delos-xbox-transport SHARED "${XBOX_TRANSPORT_SOURCE}/xs_rtp.c" "${XBOX_TRANSPORT_SOURCE}/xs_h264.c" "${XBOX_TRANSPORT_SOURCE}/xs_rate.c"
-        "${XBOX_TRANSPORT_SOURCE}/xs_input.c" "${XBOX_TRANSPORT_SOURCE}/xs_transport_ldc.cpp" "${XBOX_TRANSPORT_SOURCE}/xs_jni.cpp")
-    target_compile_features(delos-xbox-transport PRIVATE c_std_11 cxx_std_17)
-    target_compile_definitions(delos-xbox-transport PRIVATE _GNU_SOURCE RTC_STATIC RTC_ENABLE_WEBSOCKET=0 RTC_ENABLE_MEDIA=1)
-    target_compile_options(delos-xbox-transport PRIVATE -O2 -Wall -Wextra -ffunction-sections -fdata-sections)
-    target_include_directories(delos-xbox-transport PRIVATE ${JNI_INCLUDE_DIRS} "${DELOS_XBOX_LIBS}/libdatachannel/include")
-    target_link_libraries(delos-xbox-transport PRIVATE "${DELOS_XBOX_LIBS}/out/host/lib/libdatachannel.a" "${DELOS_XBOX_LIBS}/out/host/lib/libjuice.a"
-        "${DELOS_XBOX_LIBS}/out/host/lib/libsrtp2.a" "${DELOS_XBOX_LIBS}/out/host/lib/libusrsctp.a" PkgConfig::OPENSSL_XBOX Threads::Threads)
-    target_link_options(delos-xbox-transport PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL -Wl,--gc-sections)
-    set_target_properties(delos-xbox-transport PROPERTIES
-        C_VISIBILITY_PRESET hidden
-        CXX_VISIBILITY_PRESET hidden
-        BUILD_RPATH "$ORIGIN"
-        INSTALL_RPATH "$ORIGIN"
-        BUILD_WITH_INSTALL_RPATH TRUE)
-endif()
+# The secured transport of an XBOX stream (xs_transport.h), Android's libxbox-transport.so, from the
+# libraries of tools/linux/build-xbox-transport-libs.sh in DELOS_XBOX_LIBS. OpenSSL is the one pkg-config names, as the stream core's.
+set(DELOS_XBOX_LIBS "${DELOS_REPO_ROOT}/build/xbox-transport" CACHE PATH "The XBOX transport's build directory")
+pkg_check_modules(OPENSSL_XBOX REQUIRED IMPORTED_TARGET libssl libcrypto)
+set(XBOX_TRANSPORT_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/xbox-transport")
+add_library(delos-xbox-transport SHARED "${XBOX_TRANSPORT_SOURCE}/xs_rtp.c" "${XBOX_TRANSPORT_SOURCE}/xs_h264.c" "${XBOX_TRANSPORT_SOURCE}/xs_rate.c"
+    "${XBOX_TRANSPORT_SOURCE}/xs_input.c" "${XBOX_TRANSPORT_SOURCE}/xs_transport_ldc.cpp" "${XBOX_TRANSPORT_SOURCE}/xs_jni.cpp")
+target_compile_features(delos-xbox-transport PRIVATE c_std_11 cxx_std_17)
+target_compile_definitions(delos-xbox-transport PRIVATE _GNU_SOURCE RTC_STATIC RTC_ENABLE_WEBSOCKET=0 RTC_ENABLE_MEDIA=1)
+target_compile_options(delos-xbox-transport PRIVATE -O2 -Wall -Wextra -ffunction-sections -fdata-sections)
+target_include_directories(delos-xbox-transport PRIVATE ${JNI_INCLUDE_DIRS} "${DELOS_XBOX_LIBS}/libdatachannel/include")
+target_link_libraries(delos-xbox-transport PRIVATE "${DELOS_XBOX_LIBS}/out/host/lib/libdatachannel.a" "${DELOS_XBOX_LIBS}/out/host/lib/libjuice.a"
+    "${DELOS_XBOX_LIBS}/out/host/lib/libsrtp2.a" "${DELOS_XBOX_LIBS}/out/host/lib/libusrsctp.a" PkgConfig::OPENSSL_XBOX Threads::Threads)
+target_link_options(delos-xbox-transport PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL -Wl,--gc-sections)
+set_target_properties(delos-xbox-transport PROPERTIES
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE)
 
 # MoonBridge's init alone, for a system where the stream core cannot load (NativeMoonlightCore.loadFallback, DELOS-linux#18): it
 # needs nothing but libc, so the shell keeps working and the stream start reports the missing library.

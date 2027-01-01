@@ -425,8 +425,6 @@ trademarks or trademarks of Sony Interactive Entertainment Inc. Delos uses these
 
 ## 8. XBOX console play: trademarks and origin
 
-The feature is being developed and off in every release (`XBOX_SUPPORTED`).
-
 **No affiliation.** The XBOX support is an unofficial, community-made feature. DELOS and its authors are not affiliated with,
 endorsed, sponsored or approved by Microsoft Corporation or any of its affiliates. Microsoft does not support this feature and may
 change its consoles or services so that it stops working.
@@ -453,12 +451,14 @@ Upstream artifact `9833932661` (`moonlight-android-deps.zip`) is downloaded agai
 Comparison with `cmp` finds all eight `.a` files byte-identical to the libraries tracked then (OpenSSL 4.0.2 and opus 1.6.1). The owner keeps copies
 outside the repository. This preserves the upstream artifact comparison, not a source rebuild or build attestation.
 
-## The XBOX transport on Linux (debug builds)
+## The XBOX transport on Linux
 
-A debug build of DELOS for Linux (`-PdelosDebug`) builds `libdelos-xbox-transport.so` from `app/src/main/jni/xbox-transport` and
+Every build of DELOS for Linux makes `libdelos-xbox-transport.so` from `app/src/main/jni/xbox-transport` and
 libdatachannel with its bundled libjuice, libsrtp2 and usrsctp. `tools/linux/build-xbox-transport-libs.sh` takes the tag, the commits and
-the archive's SHA-256 from Android's `tools/xbox/build-transport-libs.sh` and refuses anything else; OpenSSL is the system's. No binary of it
-is tracked, and no other build fetches, compiles or packs any of it. The licences are the ones of Android's debug build (`app/src/debug/assets/licenses`).
+the archive's SHA-256 from Android's `tools/xbox/build-transport-libs.sh` and refuses anything else; OpenSSL is the package's: the system's,
+or the bundled one of the portable package. No binary of it is tracked. One line of
+libdatachannel is compiled changed, for GCC 10: `random_seed()` in `src/impl/utils.cpp` calls its constructor with parentheses (the script makes the
+change and says why). The licences lie in the package under `licenses/upstream` (`app/src/main/assets/licenses`).
 
 ## Local Linux SteamOS test bundle dependencies
 
