@@ -6,6 +6,7 @@ import com.limelight.shell.Screen
 import com.limelight.shell.XboxFakes
 import com.limelight.shell.settings.ThemeChoice
 import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.xbox.XboxCloudPictures
 import com.limelight.shell.xbox.XboxDebug
 import com.limelight.shell.xbox.XboxDesktopStreams
 import com.limelight.shell.xbox.XboxStep
@@ -35,6 +36,7 @@ class XboxShellTest : ShellSceneTest() {
 
     override fun close() {
         XboxDebug.showDemo(false)
+        XboxCloudPictures.release()
         XboxDebug.on = false
         XboxDebug.demo = null
         XboxDebug.demoLibrary = null

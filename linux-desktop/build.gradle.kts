@@ -226,7 +226,8 @@ tasks.processResources {
 }
 
 tasks.test {
-    maxHeapSize = "768m"
+    // AudioCatchUpTest alone holds 640 MB of sound; beside the shell's scenes 768 MB were at times too little
+    maxHeapSize = "1g"
     maxParallelForks = 1
     systemProperty("java.awt.headless", "true")
     systemProperty("delos.debugBuild", delosDebug.get())
