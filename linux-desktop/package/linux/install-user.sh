@@ -32,8 +32,18 @@ exec 9>"$install_root.install.lock"
 flock -n 9 || { printf 'Another DELOS installation is active\n' >&2; exit 75; }
 [[ ! -L $install_root && ! -L $journal ]] || { printf 'Refusing an installation or journal symlink\n' >&2; exit 2; }
 [[ ! -e $rollback_link || -L $rollback_link ]] || { printf 'The rollback pointer is not an installer symlink\n' >&2; exit 2; }
+# The DELOS that started this install: its own update (Settings, the offer card) or the installer window, which run from the installed
+# bundle themselves. It keeps its open files over the exchange and starts again after it. Any other running DELOS refuses the install.
+ancestors=' '
+ancestor=$$
+while [[ $ancestor =~ ^[0-9]+$ ]] && (( ancestor > 1 )); do
+    ancestors+="$ancestor "
+    ancestor=$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$ancestor/status" 2>/dev/null || true)
+done
 # Inspect executable identities only; do not stop DELOS or inspect other apps' arguments.
 for process in /proc/[0-9]*/exe; do
+    pid=${process#/proc/}
+    [[ $ancestors != *" ${pid%/exe} "* ]] || continue
     executable=$(readlink "$process" 2>/dev/null || true)
     if [[ $executable == "$install_root/"* ]]; then
         printf 'Close DELOS before installing or rolling back\n' >&2; exit 1

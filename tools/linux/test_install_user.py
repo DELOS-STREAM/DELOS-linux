@@ -7,6 +7,7 @@ import fcntl
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -207,6 +208,34 @@ class PortableTransactionTest(InstallerFixture):
             self.assertFalse(self.desktop.exists())
             self.assertEqual('{"preserve": "configuration"}\n', self.config.read_text())
             self.assertEqual('synthetic pairing fixture\n', self.pairing.read_text())
+
+    def running_delos(self, *command):
+        """A DELOS of the installed bundle, its runtime a real program (the test's Python), that runs [command] as a child and ends with it."""
+        # A copy of the interpreter itself: /proc's exe names the file that runs, which a script's would not be
+        java = self.install / 'lib/runtime/bin/java'
+        java.unlink()
+        shutil.copy2(os.path.realpath(sys.executable), java)
+        return subprocess.Popen([str(java), '-c', 'import subprocess, sys; sys.stdin.read(1) if len(sys.argv) < 2 else None; '
+                                 'sys.exit(subprocess.run(sys.argv[1:]).returncode if len(sys.argv) > 1 else 0)', *map(str, command)],
+                                env=dict(self.environment, PYTHONHOME=sys.base_prefix), text=True,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    @unittest.skipUnless(Path('/proc/self/exe').exists(), 'needs /proc')
+    def test_a_running_delos_updates_itself_and_another_running_one_refuses(self):
+        self.run_installer(self.old)
+        # The way of the in-app update (LinuxInstall.Standard): a shell of the running DELOS becomes the new package's installer
+        update = self.running_delos('bash', '-c', 'exec bash "$1" --no-steam "$2" </dev/null', 'install', INSTALLER, self.new)
+        output, _ = update.communicate(timeout=25)
+        self.assertEqual(0, update.returncode, output)
+        self.installed('candidate')
+        # Another DELOS, which did not start the install, still refuses it
+        other = self.running_delos()
+        try:
+            result = self.run_installer(self.old, success=False)
+            self.assertIn('Close DELOS before installing', result.stdout)
+            self.installed('candidate')
+        finally:
+            other.communicate('x', timeout=25)
 
     def test_app_image_without_bin_java_installs_and_one_without_a_runtime_does_not(self):
         # jpackage's app image (createDistributable): its launcher loads libjli.so, the runtime has no bin/java

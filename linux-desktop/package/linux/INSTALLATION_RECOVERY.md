@@ -11,8 +11,10 @@ An existing installation is exchanged atomically with the staged directory using
 Linux `renameat2(RENAME_EXCHANGE)`. Python 3 and flock are required. If the
 filesystem cannot exchange directories, the upgrade fails with the existing
 installation retained. No system configuration or package installation is needed.
-Close DELOS first. Installer, rollback and portable removal share a nonblocking
-lock; a concurrent operation is refused.
+A running DELOS refuses an installation or a rollback, except the one that started it:
+DELOS's own update and the installer window run from the installed bundle themselves,
+keep their open files over the exchange, and the new DELOS starts after it. Installer,
+rollback and portable removal share a nonblocking lock; a concurrent operation is refused.
 
 The previous complete application remains in a version directory. Its location
 is recorded by `delos-linux.rollback`. A recovery receipt restores the prior
