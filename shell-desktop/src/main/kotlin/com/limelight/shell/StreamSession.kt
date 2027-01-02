@@ -74,8 +74,11 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** Stops sending input to the PC: the stream is being left. */
     abstract fun blockInput()
 
-    /** The player chose to leave; the portal plays before the stream is stopped (DelosStreamActivity.playerLeaves). */
-    open fun playerLeaves() = blockInput()
+    /**
+     * The player chose to leave; the portal plays before the stream is stopped (DelosStreamActivity.playerLeaves). [quit]: the game is quit on
+     * the PC too, which counts from now on: a stream that ends before the portal has played quits it as well.
+     */
+    open fun playerLeaves(quit: Boolean) = blockInput()
 
     /** Presses and releases Guide on the host (the stream menu's XBOX button; DelosStreamActivity.tapGuide). */
     open fun tapGuide() {}

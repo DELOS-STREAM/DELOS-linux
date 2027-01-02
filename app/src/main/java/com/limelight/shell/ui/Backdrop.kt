@@ -538,7 +538,7 @@ private class BackgroundClock {
 private const val STILL_BACKGROUND_T = 14f
 
 /** With a game background over it the animated background is a faint light under the hero: it repaints at 30 Hz at most (a 4th of the 120 Hz frames). */
-private const val MIN_REDRAW_NANOS_UNDER_HERO = 31_000_000L
+private const val MIN_REDRAW_NANOS_UNDER_HERO = EffectPace.SLOW_NANOS
 
 /** Per-frame smoothing factor k (the prototype's per-frame lerps at 60 fps) converted to elapsed time. */
 private fun smoothing(k: Float, dt: Float) = 1f - (1f - k).pow(dt * 60f)
@@ -740,8 +740,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
             return@LaunchedEffect
         }
         var last = 0L
-        var lastDrawn = 0L
-        inEffectFrames { while (true) {
+        inEffectFrames(every = { redrawNanos }) { while (true) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else min((now - last) / 1e9f, .1f)
                 last = now
@@ -757,10 +756,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
                     }
                 }
                 clock.baseAlpha = if (clock.baseAlpha.isNaN()) baseTarget else clock.baseAlpha + (baseTarget - clock.baseAlpha) * smoothing(.05f, dt)
-                if (now - lastDrawn >= redrawNanos) {
-                    lastDrawn = now
-                    clock.tick++
-                }
+                clock.tick++
             }
         } }
     }

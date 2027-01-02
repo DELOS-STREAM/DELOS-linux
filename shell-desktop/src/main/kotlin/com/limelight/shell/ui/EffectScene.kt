@@ -17,7 +17,7 @@ import kotlin.math.roundToLong
  * window's effects wake together and draw in the same frame. While the interface moves they take their own steps, awake, as on Android:
  * it draws every frame anyway.
  *
- * The step is whole frames of the display ([EffectPace.STEP_NANOS]), whose length is measured while effects are awake
+ * The step is whole frames of the display ([EffectPace.step]), whose length is measured while effects are awake
  * ([FrameLength]): in gamescope the display's reported rate is not to be trusted. The steps stand on a grid that starts at a frame of the
  * display, so a late wake does not move the ones after it. The DELOS window draws as soon as it is asked while it stands still, so its
  * effects wake at the step. The HDR stream window draws only at the ticks of its clock; where the frames keep coming long after the wake,
@@ -26,8 +26,17 @@ import kotlin.math.roundToLong
 internal class EffectScene(
     private val pace: EffectPace = EffectPace(input = EffectPace.shared),
     private val nanoTime: () -> Long = System::nanoTime,
+    private val frames: FrameLength = FrameLength(),
 ) {
-    private val frames = FrameLength()
+    private val half by lazy { EffectScene(EffectPace(input = EffectPace.shared, step = EffectPace.SLOW_NANOS), nanoTime, frames) }
+
+    /**
+     * The scene of an effect that draws about 30 times a second. On a display no faster than effects draw (60 Hz) the others stay awake, and it
+     * would ask for every frame to draw in every second one: there it has steps of its own and sleeps between them. On a faster display
+     * it stays with the others, whose steps it takes some of: with its own it would wake the window between theirs.
+     */
+    fun slower(): EffectScene = if (frames.nanos == 0L || ceil(EffectPace.STEP_NANOS / frames.nanos.toDouble()) >= 2) this else half
+
     private var lastFrame = 0L
     /** The next step's time and the steps' distance; 0: the effects are awake. */
     private var next = 0L
@@ -67,7 +76,7 @@ internal class EffectScene(
         }
         if (next == 0L) {
             frame = frames.nanos
-            val count = if (frame == 0L) 1 else ceil(EffectPace.STEP_NANOS / frame.toDouble()).toInt()
+            val count = if (frame == 0L) 1 else ceil(pace.step / frame.toDouble()).toInt()
             if (count < 2) return
             step = frame * count
             next = lastFrame + step

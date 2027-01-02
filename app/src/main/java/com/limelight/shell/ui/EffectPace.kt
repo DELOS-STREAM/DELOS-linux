@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 internal class EffectPace(
     /** The pace that hears the input, where every window has its own: the interface moves in all of them. */
     private val input: EffectPace? = null,
-    private val step: Long = STEP_NANOS,
+    val step: Long = STEP_NANOS,
 ) {
     private var last = Long.MIN_VALUE
     private var drawn = Long.MIN_VALUE
@@ -80,14 +80,19 @@ internal class EffectPace(
 
 /**
  * The display's frames in which one effect draws ([EffectPace]), as a frame clock: an animation or a frame loop on it ([inEffectFrames])
- * runs in no other; [pace]: a slower one of its own ([EffectPace.slow]), null where it has no say. What a window's effects share, and whether they sleep between their frames, is the platform's [EffectScene].
+ * runs in no other; [pace]: a slower one of its own ([EffectPace.slow]), null where it has no say; [every]: of these frames only those at least so many
+ * nanoseconds apart ([EffectPace.SLOW_NANOS] or 0: all), which are also the only ones it asks for where that matters ([EffectScene.slower]). What a window's effects share, and whether they sleep between their frames, is the platform's [EffectScene].
  */
-internal class EffectFrames(private val display: MonotonicFrameClock, private val pace: ((frameNanos: Long, own: Long) -> Boolean?)? = null) : MonotonicFrameClock {
+internal class EffectFrames(private val display: MonotonicFrameClock, private val pace: ((frameNanos: Long, own: Long) -> Boolean?)? = null,
+    private val every: () -> Long = { 0L }) : MonotonicFrameClock {
     private val scene = EffectScene.of(display)
     private var own = Long.MIN_VALUE
+    private var drawn = Long.MIN_VALUE
 
     override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R {
         while (true) {
+            val apart = every()
+            val scene = if (apart > 0L) this.scene.slower() else this.scene
             scene.sleep()
             var draws = false
             val result = display.withFrameNanos { now ->
@@ -95,9 +100,14 @@ internal class EffectFrames(private val display: MonotonicFrameClock, private va
                 val shared = scene.draws(now, own)
                 if (!(pace?.invoke(now, own) ?: shared)) null
                 else {
-                    draws = true
                     own = now
-                    onFrame(now)
+                    // A slower scene's frames are that far apart already
+                    if (apart > 0L && scene === this.scene && drawn != Long.MIN_VALUE && now - drawn in 0 until apart) null
+                    else {
+                        draws = true
+                        drawn = now
+                        onFrame(now)
+                    }
                 }
             }
             @Suppress("UNCHECKED_CAST")
@@ -107,8 +117,8 @@ internal class EffectFrames(private val display: MonotonicFrameClock, private va
 }
 
 /** Runs [block]'s animations and frame loops in an effect's own frames ([EffectFrames]). */
-internal suspend fun <T> inEffectFrames(pace: ((frameNanos: Long, own: Long) -> Boolean?)? = null, block: suspend CoroutineScope.() -> T): T =
-    withContext(EffectFrames(checkNotNull(currentCoroutineContext()[MonotonicFrameClock]), pace), block)
+internal suspend fun <T> inEffectFrames(pace: ((frameNanos: Long, own: Long) -> Boolean?)? = null, every: () -> Long = { 0L }, block: suspend CoroutineScope.() -> T): T =
+    withContext(EffectFrames(checkNotNull(currentCoroutineContext()[MonotonicFrameClock]), pace, every), block)
 
 /** An effect's endless animation from [from] to [to], in the frames effects draw in ([EffectPace]); [slow]: with the page's slow ones ([EffectPace.slowAtRest]). */
 @Composable

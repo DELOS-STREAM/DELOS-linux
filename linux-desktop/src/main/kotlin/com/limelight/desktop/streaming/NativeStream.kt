@@ -1149,8 +1149,12 @@ internal class NativeStream(
     /** The player chose to leave; the portal plays before the stream is stopped. UI thread. */
     private var playerLeaving = false
 
-    override fun playerLeaves() {
+    override fun playerLeaves(quit: Boolean) {
         playerLeaving = true
+        if (quit) {
+            quitOnStop = true
+            StreamExit.quitStarted(this)
+        }
         blockInput()
     }
 

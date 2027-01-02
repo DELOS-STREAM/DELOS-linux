@@ -353,7 +353,7 @@ class NativeStreamLinuxTest {
                     .putExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE, "console")) {}
                 NativeStream::class.java.getDeclaredField("console").apply { isAccessible = true }.set(stream, session)
                 EventQueue.invokeAndWait {
-                    if (leaving) stream.playerLeaves()
+                    if (leaving) stream.playerLeaves(quit = false)
                     stream.park()
                 }
                 StreamStops.awaitIdle { true }
@@ -361,6 +361,22 @@ class NativeStreamLinuxTest {
             }
             assertTrue(keptInTheBackground(leaving = false))
             assertFalse(keptInTheBackground(leaving = true))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** Quit game chosen: it counts at once, so DELOS closing before the exit portal has played quits the game on the PC too. */
+    @Test fun quitGameCountsBeforeThePortalHasPlayed() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-quit").toFile()
+        try {
+            val stream = NativeStream(Context(root, root, ShellText("en")), Intent()) {}
+            EventQueue.invokeAndWait { stream.playerLeaves(quit = true) }
+            assertTrue(com.limelight.shell.StreamExit.quitting)
+            EventQueue.invokeAndWait { stream.finish() }
+            StreamStops.awaitIdle { true }
+            assertFalse(com.limelight.shell.StreamExit.quitting)
         } finally {
             root.deleteRecursively()
         }
