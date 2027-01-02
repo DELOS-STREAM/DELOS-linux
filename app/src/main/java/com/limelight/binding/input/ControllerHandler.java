@@ -207,6 +207,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private volatile boolean inputSuspended = false;
     /** Whether the USB driver claims a wired DualSense for this stream ([setUsbClaimsDualSense]); null until set. */
     private volatile Boolean usbClaimsDualSense;
+    /** The names of the USB devices the driver claims but does not drive ([deviceLeftToAndroid]). */
+    private final java.util.Set<String> leftToAndroid = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private final PreferenceConfiguration prefConfig;
     // The stream menu switches the rumble preset live, so the rumble playback follows
@@ -1762,7 +1764,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
      * rumble when pressed during the loader, or a third controller) stays the one games use, while the real controller
      * becomes another player. Some firmwares keep a copy of it under their own ids (the AYN Odin as 2020:0111), so it is
      * matched by the USB device's name ("Sony Interactive Entertainment DualSense Wireless Controller"), which is also the
-     * name Linux gives a USB HID controller; a Bluetooth DualSense has a different name and stays a player.
+     * name Linux gives a USB HID controller; a Bluetooth DualSense has a different name and stays a player. Until the player has
+     * answered Android's USB prompt it plays nothing; a controller the driver did not get is an ordinary one of Android's.
      */
     private boolean isTakenByUsbDriver(InputDeviceContext context) {
         if (context.takenByUsbDriver != null) {
@@ -1773,6 +1776,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             UsbManager usbManager = (UsbManager) activityContext.getSystemService(Context.USB_SERVICE);
             if (usbManager != null) {
                 for (UsbDevice dev : usbManager.getDeviceList().values()) {
+                    if (leftToAndroid.contains(dev.getDeviceName())) continue;
                     String usbName = (dev.getManufacturerName() == null ? "" : dev.getManufacturerName().trim() + " ")
                             + (dev.getProductName() == null ? "" : dev.getProductName().trim());
                     if (usbName.equals(context.name) && UsbDriverService.shouldClaimDevice(dev, prefConfig.bindAllUsb, usbClaimsDualSense)) {
@@ -4005,6 +4009,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         UsbDeviceContext context = createUsbDeviceContextForDevice(controller);
         usbDeviceContexts.put(context);
         mainThreadHandler.post(this::controllersMoved);
+    }
+
+    @Override
+    public void deviceLeftToAndroid(String usbName) {
+        LimeLog.info("The USB driver does not run " + usbName + ": Android's controller plays");
+        leftToAndroid.add(usbName);
+        for (InputDeviceContext context : inputDeviceContexts.all()) context.takenByUsbDriver = null;
     }
 
     class GenericControllerContext {

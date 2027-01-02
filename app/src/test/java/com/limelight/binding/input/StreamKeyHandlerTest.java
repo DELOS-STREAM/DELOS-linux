@@ -9,8 +9,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 import android.content.Context;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.widget.FrameLayout;
 
@@ -421,5 +425,69 @@ public class StreamKeyHandlerTest {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private boolean press(KeyEvent event) { return handler.handleKeyEvent(event); }
+
+    private static KeyEvent from(int action, int keyCode, int repeat, int flags, int source) {
+        return new KeyEvent(0, 0, action, keyCode, repeat, 0, 3, 0, flags, source);
+    }
+
+    @Test
+    public void aKeyGoesDownOnceAndUpOnceOnTheHost() {
+        int keyboard = InputDevice.SOURCE_KEYBOARD;
+        assertTrue(press(from(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, 0, 0, keyboard)));
+        assertTrue("the PC repeats it itself", press(from(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, 1, 0, keyboard)));
+        assertTrue(press(from(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_W, 0, 0, keyboard)));
+        InOrder order = inOrder(conn);
+        order.verify(conn).sendKeyboardInput(vk(KeyEvent.KEYCODE_W), KeyboardPacket.KEY_DOWN, NONE, RAW);
+        order.verify(conn).sendKeyboardInput(vk(KeyEvent.KEYCODE_W), UP, NONE, RAW);
+        order.verifyNoMoreInteractions();
+    }
+
+    @Test
+    public void androidsOwnKeysAndUngrabbedOnesStayOnThisDevice() {
+        int keyboard = InputDevice.SOURCE_KEYBOARD;
+        for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+            assertFalse(press(from(action, KeyEvent.KEYCODE_BACK, 0, KeyEvent.FLAG_VIRTUAL_HARD_KEY, keyboard)));
+        }
+        host.grabbed = false;
+        for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) assertFalse(press(from(action, KeyEvent.KEYCODE_W, 0, 0, keyboard)));
+        host.grabbed = true;
+        prefs.ignoreSynthEvents = true;
+        for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) assertFalse(press(new KeyEvent(action, KeyEvent.KEYCODE_W)));
+        verifyNoInteractions(conn);
+    }
+
+    @Test
+    public void aRightClickThatAndroidTurnsIntoBackIsTheRightButtonAgain() {
+        for (int source : new int[] {InputDevice.SOURCE_MOUSE, InputDevice.SOURCE_MOUSE_RELATIVE}) {
+            assertTrue(press(from(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0, 0, source)));
+            assertTrue(press(from(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0, 0, source)));
+        }
+        verify(conn, times(2)).sendMouseButtonDown(com.limelight.nvstream.input.MouseButtonPacket.BUTTON_RIGHT);
+        verify(conn, times(2)).sendMouseButtonUp(com.limelight.nvstream.input.MouseButtonPacket.BUTTON_RIGHT);
+        // With the side buttons on, the mouse's own event carries it: neither sends twice nor leaves the stream
+        clearInvocations(conn);
+        prefs.mouseNavButtons = true;
+        for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) assertTrue(press(from(action, KeyEvent.KEYCODE_BACK, 0, 0, InputDevice.SOURCE_MOUSE)));
+        verifyNoInteractions(conn);
+    }
+
+    @Test
+    public void textOfAnInputMethodArrivesAsText() {
+        assertTrue(press(new KeyEvent(0, "ř", -1, 0)));
+        verify(conn).sendUtf8Text("ř");
+        // Any other repeated key is left to come again as single ones
+        assertFalse(press(new KeyEvent(0, 0, KeyEvent.ACTION_MULTIPLE, KeyEvent.KEYCODE_A, 3)));
+    }
+
+    @Test
+    public void aKeyThePadTakesNeverReachesTheKeyboard() {
+        when(controllers.handleButtonDown(any())).thenReturn(true);
+        when(controllers.handleButtonUp(any())).thenReturn(true);
+        assertTrue(press(from(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A, 0, 0, InputDevice.SOURCE_GAMEPAD)));
+        assertTrue(press(from(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A, 0, 0, InputDevice.SOURCE_GAMEPAD)));
+        verifyNoInteractions(conn);
     }
 }

@@ -275,6 +275,13 @@ DELOS only as Steam Input's virtual pad (its path is no USB device) has no voice
 Hardware behavior across USB controllers, host waveform sources and trigger effects is not verified
 by this document; these statements describe the routing in code.
 
+## Wired Switch Pro Controller
+
+`binding/input/driver/ProConController.java` sends the strong motor as the low band of both sides and the weak one as the high band of
+the right side. The pad's strength steps are logarithmic and end at the step its actuators take safely (`strengthCode`); they follow
+the table of dekuNukem's Nintendo_Switch_Reverse_Engineering, which Linux's `hid-nintendo` uses too. Tested in `SwitchProControllerTest`,
+not on a pad.
+
 ## Razer Kishi haptics
 
 The Razer Kishi V3 Pro (1532:0724) and V3 Pro XL (1532:0729 on Android and Linux, 1532:0728 on an Apple host) have no

@@ -154,3 +154,7 @@ internal fun launchPsStream(context: Context, consoleId: String, name: String, f
 /** Desktop audio devices do not require the Android runtime permission. */
 @Composable
 internal fun rememberPsMicrophone(enable: () -> Unit): () -> Unit = enable
+
+/** Desktop audio devices do not require the Android runtime permission. */
+@Composable
+internal fun rememberMicrophonePermitted(): Boolean = true

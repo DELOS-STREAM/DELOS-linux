@@ -389,8 +389,8 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     /** Disconnect or Quit game: back into the new UI through the portal. [askHost]: the game has to be quit there, the end of the stream does not. */
     private fun leave(quit: Boolean, askHost: Boolean = quit) {
-        val end = if (askHost) Runnable { game.quitWithoutAsking() } else Runnable { game.disconnect() }
-        game.playerLeaves()
+        val end = if (askHost) Runnable { game.finish() } else Runnable { game.disconnect() }
+        game.playerLeaves(askHost)
         StreamExit.play(game, quit, end)
     }
 

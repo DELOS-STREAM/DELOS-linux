@@ -23,6 +23,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import com.limelight.shell.StreamSwitch;
 import com.limelight.shell.side.PlatformSide;
 import com.limelight.shell.side.PlatformSideKt;
 import com.limelight.utils.DelosToast;
@@ -172,6 +173,15 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         }
 
         initViews();
+    }
+
+    /** Another game was started while this screen controls a stream: the stream ends and this whole start runs anew. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Intent next = IntentCompat.getParcelableExtra(intent, EXTRA_LAUNCH_INTENT, Intent.class);
+        DelosStreamActivity game = DelosStreamActivity.instance;
+        if (next != null && game != null && StreamSwitch.isOther(game.getIntent(), next)) game.switchTo(intent);
     }
 
     private void initViews() {

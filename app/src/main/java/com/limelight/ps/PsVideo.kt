@@ -105,6 +105,9 @@ class PsFrameAssembler {
             if (flushedShort) lateUnits.incrementAndGet()
             return out
         }
+        // Of a frame before the newest one: it is out or given up, and its index would read as 65,000 lost frames
+        val newest = if (frameIndex >= 0) frameIndex else flushedIndex
+        if (newest >= 0 && ((p.frameIndex - newest) and 0xFFFF) >= 0x8000) { lateUnits.incrementAndGet(); return out }
         if (p.frameIndex != frameIndex) {
             if (frameIndex >= 0 && received > 0) { flushedShort = received < sources; flush()?.let { out += it } }
             begin(p)
@@ -136,12 +139,17 @@ class PsFrameAssembler {
         adaptive = p.adaptiveIndex
         if (previous >= 0 && ((frameIndex - previous) and 0xFFFF) > 1) {
             pendingLoss = ((previous + 1) and 0xFFFF) to ((frameIndex - 1) and 0xFFFF)
-            // Whole frames missing, each counted with this frame's size
-            visibleLoss.addAndGet((((frameIndex - previous) and 0xFFFF) - 1) * p.unitsInFrame)
+            // Whole frames missing, each counted with this frame's size; one that came in part was counted as it was given up
+            neverCame = ((frameIndex - flushedIndex) and 0xFFFF) - 1
+            visibleLoss.addAndGet(neverCame * p.unitsInFrame)
         }
     }
 
     private var pendingLoss: Pair<Int, Int>? = null
+
+    /** How many frames of the range [takeLoss] gives never came at all: the others were a [Result.Lost] already. */
+    var neverCame = 0
+        private set
 
     private fun flush(): Result? {
         if (frameIndex < 0) return null

@@ -25,6 +25,8 @@ import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.hardware.input.InputManager;
 import android.hardware.lights.LightsManager;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.os.Vibrator;
@@ -71,9 +73,11 @@ public class PadSequencesTest extends PadOnAStream {
     /** An activity whose input devices are the test's. */
     public static class Device extends Activity {
         static InputManager inputs;
+        static UsbManager usb;
 
         @Override
         public Object getSystemService(String name) {
+            if (usb != null && Context.USB_SERVICE.equals(name)) return usb;
             return inputs != null && Context.INPUT_SERVICE.equals(name) ? inputs : super.getSystemService(name);
         }
     }
@@ -83,6 +87,7 @@ public class PadSequencesTest extends PadOnAStream {
     @After
     public void forgetDevices() {
         Device.inputs = null;
+        Device.usb = null;
     }
 
     /** A stream with a gamepad Android drives, and with the setting of its battery report. */
@@ -220,6 +225,28 @@ public class PadSequencesTest extends PadOnAStream {
         handler.handleButtonDown(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_START, 0, 0, 0, 0));
         handler.handleButtonUp(new KeyEvent(now, now + 2000, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_START, 0, 0, 0, 0));
         assertTrue("the player's own release does", pad.mouseEmulationActive);
+    }
+
+    // ---- A wired DualSense the USB driver claims ----
+
+    @Test
+    public void aWiredDualSenseThePlayerDidNotGiveToTheDriverPlaysThroughAndroid() throws Exception {
+        UsbDevice dualSense = mock(UsbDevice.class);
+        when(dualSense.getDeviceName()).thenReturn("/dev/bus/usb/001/002");
+        when(dualSense.getProductName()).thenReturn("Pad");
+        when(dualSense.getVendorId()).thenReturn(0x054c);
+        when(dualSense.getProductId()).thenReturn(0x0ce6);
+        Device.usb = mock(UsbManager.class);
+        when(Device.usb.getDeviceList()).thenReturn(new java.util.HashMap<>(Map.of("/dev/bus/usb/001/002", dualSense)));
+        startWithPad(NvConnection.class);
+        prefs.usbDriver = true;
+        handler.setUsbClaimsDualSense(true);
+        padKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A);
+        padKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A);
+        assertEquals("the driver's own controller would be a second player", List.of(), told());
+        handler.deviceLeftToAndroid(dualSense.getDeviceName());
+        padKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A);
+        assertEquals(A, state[0]);
     }
 
     // ---- A controller over USB and the stream menu ----

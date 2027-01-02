@@ -18,8 +18,6 @@ import java.util.Locale;
 public class ProConController extends AbstractController {
 
     private static final int PACKET_SIZE = 64;
-    private static final byte[] RUMBLE_NEUTRAL = {0x00, 0x01, 0x40, 0x40};
-    private static final byte[] RUMBLE = {0x74, (byte) 0xBE, (byte) 0xBD, 0x6F};
     private static final int FACTORY_IMU_CALIBRATION_OFFSET = 0x6020;
     private static final int FACTORY_LS_CALIBRATION_OFFSET = 0x603D;
     private static final int FACTORY_RS_CALIBRATION_OFFSET = 0x6046;
@@ -259,6 +257,40 @@ public class ProConController extends AbstractController {
     }
 
 
+    /**
+     * One side's four bytes: the high band's frequency (9 bits) and strength, then the low band's (dekuNukem's
+     * Nintendo_Switch_Reverse_Engineering, rumble_data_table.md; hid-nintendo's joycon_encode_rumble). Without any strength they are
+     * the neutral 00 01 40 40. The stronger a band, the lower its tone: 226 to 164 Hz, and 587 to 415 Hz.
+     */
+    static void encodeRumble(byte[] data, int at, int low, int high) {
+        int highTone = high == 0 ? 0x00 : 0x70 - (high >> 10) & ~3;
+        int lowTone = low == 0 ? 0x40 : 0x50 - (low >> 12);
+        int lowStrength = strengthCode(low);
+        data[at] = (byte) highTone;
+        // The tone's ninth bit is the strength's lowest, which every strength leaves free
+        data[at + 1] = (byte) (strengthCode(high) * 2 | 0x01);
+        // The low band's strength has its lowest bit in the tone's byte
+        data[at + 2] = (byte) (lowTone | (lowStrength & 1) << 7);
+        data[at + 3] = (byte) (0x40 + lowStrength / 2);
+    }
+
+    /**
+     * A motor's strength (0 to 0xFFFF) as the pad's step, 0 to 100, the most that is safe for its actuators. The steps are
+     * logarithmic: 32 for a doubling of the strength at the top, 16 below 0.23 and 4 below 0.1125, as in the table's 101 rows.
+     */
+    static int strengthCode(int strength) {
+        if (strength == 0) return 0;
+        double amplitude = strength / 65535.0;
+        double step = amplitude > 0.2256 ? 32 * log2(amplitude * 8.7)
+                : amplitude > 0.1125 ? 16 * log2(amplitude * 17)
+                : 15 + 4 * log2(amplitude / 0.1125);
+        return Math.max(1, Math.min(100, (int) Math.round(step)));
+    }
+
+    private static double log2(double value) {
+        return Math.log(value) / Math.log(2);
+    }
+
     @Override
     public void rumble(short lowFreqMotor, short highFreqMotor) {
         byte[] data = new byte[10];
@@ -268,21 +300,8 @@ public class ProConController extends AbstractController {
             sendPacketCount = 0;
         }
 
-        if (lowFreqMotor != 0) {
-            data[4] = data[8] = (byte)(0x50 - (lowFreqMotor & 0xFFFF >> 12));
-            data[5] = data[9] = (byte)((((lowFreqMotor & 0xFFFF) >> 8) / 5) + 0x40);
-        }
-        if (highFreqMotor != 0) {
-            data[6] = (byte)((0x70 - ((highFreqMotor & 0xFFFF) >> 10) & -0x04));
-            data[7] = (byte)(((highFreqMotor & 0xFFFF) >> 8) * 0xC8 / 0xFF);
-        }
-
-        data[2] |= 0x00;
-        data[3] |= 0x01;
-        data[5] |= 0x40;
-        data[6] |= 0x00;
-        data[7] |= 0x01;
-        data[9] |= 0x40;
+        encodeRumble(data, 2, lowFreqMotor & 0xFFFF, 0);
+        encodeRumble(data, 6, lowFreqMotor & 0xFFFF, highFreqMotor & 0xFFFF);
 
         sendData(data, data.length);
     }

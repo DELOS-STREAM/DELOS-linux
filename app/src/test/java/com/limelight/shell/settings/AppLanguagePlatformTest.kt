@@ -59,6 +59,20 @@ class AppLanguagePlatformTest {
         assertEquals(AppLanguage.SYSTEM, AppLanguage.selected(context))
     }
 
+    /** Toasts and the connection's messages use the application's resources, formats and XBOX the process's language. */
+    @Test
+    @Config(sdk = [29])
+    fun goingBackToTheSystemLanguageOnAndroid10To12ReachesTheApplicationToo() {
+        val system = context.resources.configuration.locales[0]
+        AppLanguage.choose(context, "ja")
+        assertEquals("ja", context.resources.configuration.locales[0].language)
+
+        AppLanguage.choose(context, AppLanguage.SYSTEM)
+
+        assertEquals(system, context.resources.configuration.locales[0])
+        assertEquals(system, Locale.getDefault())
+    }
+
     @Test
     fun anUnsupportedChoiceFollowsTheSystem() {
         AppLanguage.choose(context, "cs")

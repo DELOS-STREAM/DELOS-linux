@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">Micro</string>
     <string name="ps_settings_microphone_description">Envoie le micro de l’appareil à la console pour le chat vocal. Demande l’accès au micro la première fois ; coupez-le dans le menu du stream.</string>
+    <string name="ps_microphone_not_allowed">Android ne permet pas à DELOS d’utiliser le micro. Autorisez-le dans les réglages de l’application sur Android.</string>
     <string name="ps_settings_visible_loss_title">Ignorer les pertes réparées</string>
     <string name="ps_settings_visible_loss_description">Le débit automatique ne baisse que pour les pertes que la correction d’erreurs n’a pas pu réparer : quelques paquets perdus en Wi-Fi ne coûtent pas de qualité.</string>
     <string name="ps_settings_gyro_aim_title">Visée gyroscopique</string>

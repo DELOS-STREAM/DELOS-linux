@@ -89,12 +89,12 @@ class EdgeDissolveSceneTest {
         }
     }
 
-    /** Strong (σ 16) still blurs smoothly: one tap per pixel, so no stripe survives between taps anywhere in the outer fade. */
+    /** Strong (σ 16) still blurs smoothly: every pixel counts, so no stripe survives between taps in any column of the outer fade. */
     @Test
     fun `strong has no banding`() {
         blur.floatValue = EdgeBlur.STRONG.sigma
         assertTrue(contrastAt(150, columns = true) > .95f, "sharp row")
-        for (columns in listOf(true, false)) for (x in 340..375 step 5) {
+        for (columns in listOf(true, false)) for (x in 340..384) {
             val c = contrastAt(x, columns)
             assertTrue(c < .05f, "x $x ($columns): $c")
         }

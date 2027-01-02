@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config;
  * the VK_* constants of the Windows API (winuser.h), written out here as the second source.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {33, 36}, application = Application.class)
+@Config(sdk = {33, 36}, application = Application.class, shadows = com.limelight.shadows.ShadowInputDevices.class)
 public class KeyboardTranslatorTest {
     private KeyboardTranslator translator;
 
@@ -178,5 +178,44 @@ public class KeyboardTranslatorTest {
         translator.onInputDeviceChanged(7);
         translator.onInputDeviceAdded(7);
         assertEquals('A', vk(KeyEvent.KEYCODE_A));
+    }
+
+    /** A French keyboard: the key where a US one has Q types A, and the other way round. */
+    private static android.view.InputDevice azerty(int id) {
+        android.view.InputDevice device = com.limelight.shadows.Pads.INSTANCE.keyboard(id);
+        org.mockito.Mockito.when(device.getKeyCodeForKeyLocation(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call -> {
+            int place = call.getArgument(0);
+            return place == KeyEvent.KEYCODE_Q ? KeyEvent.KEYCODE_A : place == KeyEvent.KEYCODE_A ? KeyEvent.KEYCODE_Q
+                    : place == KeyEvent.KEYCODE_W ? KeyEvent.KEYCODE_W : KeyEvent.KEYCODE_UNKNOWN;
+        });
+        return device;
+    }
+
+    private int from(int device, int keyCode) { return translator.translate(keyCode, 0, device) & 0xFF; }
+
+    @Test
+    public void aGameGetsTheKeyByItsPlaceAndTheLayoutOnlyWhenAskedFor() {
+        PreferenceConfiguration prefs = new PreferenceConfiguration();
+        try {
+            azerty(1);
+            translator = new KeyboardTranslator(prefs);
+            prefs.forceQwerty = true;
+            assertEquals("the key in Q's place, whatever is printed on it", 'Q', from(1, KeyEvent.KEYCODE_A));
+            assertEquals("a key the layout does not place keeps its name", 'B', from(1, KeyEvent.KEYCODE_B));
+            prefs.forceQwerty = false;
+            assertEquals("the player's own layout", 'A', from(1, KeyEvent.KEYCODE_A));
+            prefs.forceQwerty = true;
+            // Plugged in later, changed and taken out again
+            azerty(2);
+            assertEquals('A', from(2, KeyEvent.KEYCODE_A));
+            translator.onInputDeviceAdded(2);
+            assertEquals('Q', from(2, KeyEvent.KEYCODE_A));
+            translator.onInputDeviceChanged(2);
+            assertEquals('Q', from(2, KeyEvent.KEYCODE_A));
+            translator.onInputDeviceRemoved(2);
+            assertEquals('A', from(2, KeyEvent.KEYCODE_A));
+        } finally {
+            com.limelight.shadows.ShadowInputDevices.CONNECTED.clear();
+        }
     }
 }

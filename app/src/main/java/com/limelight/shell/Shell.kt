@@ -166,6 +166,7 @@ import com.limelight.shell.ui.ProblemOfferCard
 import com.limelight.shell.ui.UpdateOfferCard
 import com.limelight.update.UpdateSchedule
 import com.limelight.update.UpdateState
+import com.limelight.update.leavable
 import com.limelight.update.Updates
 import com.limelight.diag.ProblemMonitor
 import com.limelight.diag.ProblemReporter
@@ -844,7 +845,7 @@ fun Shell(
     }
 
     // B on the update card is Later (Cancel while downloading), registered after the report card's so the report wins while both could show
-    BackHandler(enabled = updateShown && updateState !is UpdateState.Verified && updateState !is UpdateState.Installing) { updateBack() }
+    BackHandler(enabled = updateShown && updateState.leavable) { updateBack() }
 
     // The filter modal belongs to a ready library: a PC that goes offline takes it down with it
     LaunchedEffect(shell.layer, library is Library.Ready) {

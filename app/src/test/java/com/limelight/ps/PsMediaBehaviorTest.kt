@@ -46,6 +46,28 @@ class PsMediaBehaviorTest {
         assertNull(a.takeLoss())
     }
 
+    @Test fun aFrameThatCameInPartIsCountedAsLostOnce() {
+        val a = PsFrameAssembler()
+        val unit = byteArrayOf(0, 0, 42)
+        a.add(packet(1, 0, 1, 0, unit))
+        a.add(packet(2, 0, 4, 1, unit)) // three of its four never come, and a whole frame after it
+        assertEquals(1, a.add(packet(4, 0, 1, 0, unit)).count { it is PsFrameAssembler.Result.Lost })
+        assertEquals("all since the last whole frame", 2 to 3, a.takeLoss())
+        assertEquals("only the third one never came at all", 1, a.neverCame)
+        // The console lowers its bitrate by this figure
+        assertEquals(3 + 1, a.visibleLoss.get())
+    }
+
+    @Test fun aLateUnitOfAnOldFrameIsNoLoss() {
+        val a = PsFrameAssembler()
+        val unit = byteArrayOf(0, 0, 42)
+        for (index in listOf(65535, 0, 1)) a.add(packet(index, 0, 2, 1, unit))
+        assertTrue("the parity of a frame two before", a.add(packet(65535, 1, 2, 1, unit)).isEmpty())
+        assertEquals(2, (a.add(packet(2, 0, 2, 1, unit)).single() as PsFrameAssembler.Result.Frame).index)
+        assertNull(a.takeLoss())
+        assertEquals(0, a.visibleLoss.get())
+    }
+
     @Test fun reorderedAudioPlaysAcrossWrapWithExactlyOneConcealedUnit() {
         val queue = linkedMapOf(1 to 4, 65535 to 2, 65534 to 1, 2 to 5)
         var next = ConsoleAudioOrder.oldest(queue.keys)

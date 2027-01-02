@@ -92,7 +92,8 @@ object AppLanguage {
         val tags = tagsFor(wanted)
         if (!setPlatformAppLocales(context, tags)) {
             prefs(context).edit().putString(KEY_TAG, tags.firstOrNull().orEmpty()).apply()
-            applyToApplication(context.applicationContext)
+            // Back to the system's: what the earlier choice did to the application is undone, so its toasts and formats follow too
+            if (tags.isEmpty()) applySystemLocales(context.applicationContext) else applyToApplication(context.applicationContext)
             recreateActivity(context)
         }
     }

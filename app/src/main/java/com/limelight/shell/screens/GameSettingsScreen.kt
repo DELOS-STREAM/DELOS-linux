@@ -359,7 +359,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                             modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                                 .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
                             verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
-                            val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size, 0)
+                            val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size, rows.indexOfFirst { it.row == landing })
                             // The global settings' section headings, over the first row of each section
                             SettingsRows(paged, { it.row }, { spec -> heading(spec.row) },
                                 place.advanced, laidOut, { focusedKey }) { spec, at ->

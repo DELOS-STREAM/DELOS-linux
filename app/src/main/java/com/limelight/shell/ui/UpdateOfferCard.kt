@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.em
 import com.limelight.R
 import com.limelight.update.UpdateFailure
 import com.limelight.update.UpdateState
+import com.limelight.update.leavable
 import dev.chrisbanes.haze.HazeState
 
 /** The sentence under the title of a failed update. */
@@ -140,7 +141,7 @@ fun UpdateOfferCard(
                 },
                 footerGap = 32f,
             ) {
-                if (primary != UpdateCardPrimary.NONE || s is UpdateState.Failed) {
+                if (s.leavable) {
                     FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, anchor = BreathAnchor.START) {
                         when (primary) {
                             UpdateCardPrimary.UPDATE -> PillButton(res.getString(R.string.update_card_update), Symbols.DOWNLOAD, onUpdate, Modifier.focusRequester(first), primary = true, compact = true)

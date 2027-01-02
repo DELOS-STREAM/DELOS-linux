@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">マイク</string>
     <string name="ps_settings_microphone_description">端末のマイクをボイスチャット用にコンソールへ送ります。初回はマイクへのアクセスを求めます。ミュートはストリームメニューで。</string>
+    <string name="ps_microphone_not_allowed">Android が DELOS のマイク使用を許可していません。Android のアプリ設定で許可してください。</string>
     <string name="ps_settings_visible_loss_title">修復済みのパケットロスを無視</string>
     <string name="ps_settings_visible_loss_description">自動ビットレートは、誤り訂正で修復できなかった損失のときだけ下がります。Wi-Fi で少しパケットが失われても画質は落ちません。</string>
     <string name="ps_settings_gyro_aim_title">ジャイロエイム</string>

@@ -7,6 +7,7 @@ import com.limelight.shell.platform.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.util.AndroidRuntimeException
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.limelight.R
+import com.limelight.diag.DiagLog
 import com.limelight.ps.PsOAuth
 import com.limelight.ps.remote.PsnAuth
 import com.limelight.ps.remote.PsnTokenStore
@@ -49,7 +52,15 @@ class PsSignInActivity : Activity() {
         val look = AppearanceStore { ProfileStore.currentSettings(this) }.appearance.value
         val ground = if (look.dark) Color.BLACK else playStationColors(dark = false).bg.toArgb()
         if (!look.dark) window.setBackgroundDrawable(ColorDrawable(ground))
-        val view = WebView(this).apply {
+        val view = try {
+            WebView(this)
+        } catch (e: AndroidRuntimeException) {
+            // No WebView on this device, or a disabled one
+            DiagLog.w("PlayStation", "no page for the sign-in: ${e.message}")
+            setResult(RESULT_OK, Intent().putExtra(EXTRA_ERROR, getString(R.string.settings_native_no_browser_toast)))
+            finish()
+            return
+        }.apply {
             setBackgroundColor(ground)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true

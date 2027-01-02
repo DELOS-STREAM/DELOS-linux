@@ -64,6 +64,20 @@ class PsStunAndCtrlTransportTest {
         assertNull(PsStun.increment(listOf(5000, 5003), listOf(0, 2)))
     }
 
+    @Test fun aStunAnswerThatIsNoAnswerIsIgnored() {
+        val id = ByteArray(12) { it.toByte() }
+        val right = stunAnswer(PsStun.request(id), InetSocketAddress("203.0.113.9", 4000), xor = true)
+        assertEquals(4000, PsStun.parse(right, right.size, id)?.port)
+        fun changed(at: Int, value: Int) = right.copyOf().also { it[at] = value.toByte() }
+        assertNull("cut short", PsStun.parse(right, 19, id))
+        assertNull("an error answer", PsStun.parse(changed(1, 0x11), right.size, id))
+        assertNull("no STUN at all", PsStun.parse(changed(4, 0), right.size, id))
+        assertNull("another question's", PsStun.parse(right, right.size, ByteArray(12)))
+        assertNull("it claims more than it has", PsStun.parse(changed(3, right.size), right.size, id))
+        assertNull("IPv6, which the console does not have", PsStun.parse(changed(right.size - 11, 2), right.size, id))
+        assertNull("its attribute ends outside", PsStun.parse(changed(right.size - 13, 200), right.size, id))
+    }
+
     @Test fun serversOnOneAddressCountOnce() {
         // A NAT maps one destination alike even when it is symmetric: the port step needs distinct addresses
         val servers = PsStun.resolve(listOf("192.0.2.1" to 3478, "192.0.2.1" to 19302, "198.51.100.7" to 3478))

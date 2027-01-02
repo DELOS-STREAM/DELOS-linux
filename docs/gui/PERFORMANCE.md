@@ -80,11 +80,12 @@ gradients, clips, big pictures and work done on every focus move are for the rev
 | 24 | A text or row that is too long scrolls once and rests at its start (`MarqueeContent`); it scrolls again for another game or when it is focused again. An endless scroll of Home's badges drew the whole screen 40 frames a second at rest, under an open menu too (Android 10 emulator, 2026-12-24). | TV |
 | 25 | A held direction steps every 150 ms (`HoldPace.STEP_MS`; owner, 2026-12-24), not at the system's 50 ms: twenty covers a second are more than anybody reads and more than a TV lays out. Single presses are never dropped; a held Left or Right on a slider keeps the system's pace, as does the cursor of a text field. | everywhere |
 | 26 | While a direction is held (`HoldPace.holding`), nothing is looked up, decoded, blurred or laid out for the games passed: Home shows quiet bars (`heldBlocks`) in place of the logo, the info row, the description and the ratings, and the released game enters. What waits for a rested focus asks `holding`, never a time: a wait shorter than the pace runs out at every step. | everywhere |
-| 27 | A settings list lays out its rows over several frames (`stagedRows`): down to the focused one first, one more a frame until the screen is full, the rest after the screen has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. | TV (facts: everywhere) |
+| 27 | A settings list lays out its rows over several frames (`stagedRows`): the first row in the first frame, one more in each, as they enter one after the other anyway. All at once, a tab held the Thor for 80 to 90 ms. A list opened further down (from the search) starts with that row and the screen under it; a TV starts with the rows down to the focused one and lays out what lies under its first screen after it has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. | everywhere |
 | 28 | What is soft, slow and as large as the screen shares one clock of about 30 frames a second while the interface rests (`EffectPace.slow`, `slowAtRest`): the PlayStation's dust, XBOX's wave, the change of the game over the wave, and on those two sides the charging battery. Each alone at 60 had the whole page and every glass on it drawn twice as often. The PC's side stays at 60: its own background draws at that. While the interface moves they take their own steps again: with shared ones the GPU's clock fell between them and a fast scroll lost frames. | everywhere |
 | 29 | A page with much on it composes its parts in a frame each at its first opening (`CloudDashboard`, `PARTS`), in the order in which they enter. | everywhere |
 | 30 | The liquid focus border (`ui/FocusWave.kt`; owner, 2026-12-30) is one mesh of up to about 10,000 vertices without a blur, a shader or an offscreen layer, its buffers shared by all borders. It has one clock in the effects' shared frames, which runs only while a border is drawn and stops a few frames after the last. A border draws in a layer of its own, so a frame of it draws neither its element nor a glow again. It stands still under another level, over a running stream, with reduced motion and in Battery Saver. | off on a TV |
 | 31 | One blur per open window: the scrim under it only dims (`WindowDim`), the window's own glass blurs. Until 2026-12-30 the scrim blurred the whole screen a second time, in every frame the background moved. | everywhere with live glass |
+| 32 | Compose builds and compares its whole semantics tree for accessibility only while a service follows what stands on the screen (`QuietAccessibility`): touch exploration is on, or a service that may read windows asks for an event of a view or its content. A launcher or game assistant that only watches which app is in front asks for none. A service that connects or changes what it asks for while DELOS is in front is heard at once (Android 13 and later; before, when its setting changes). On the Thor such a service took a quarter of the main thread while the library moved. Both displays' windows do this. | everywhere |
 
 Two rules apply everywhere: a blurred shadow is blurred once per shape, size and shadow and only tinted while drawing (`GlowMasks` in
 `ui/Focus.kt`; DELOS for Linux's shadow painter blurred the focused cover's glow again, in software, on every draw, a sixth of its UI
@@ -152,6 +153,11 @@ the list of every setting (7 ms a move on the Odin).
   `adb install --no-incremental`; the status is `verify` as after an update, and `speed-profile` once compiled from a used app's profile.
 - **Composition on screen**: `dumpsys SurfaceFlinger` shows the shell's layer composed by the display hardware (`DEVICE`), which
   scales 1920×1080 to the 4K panel; the GPU time in the frame stats is the app's own.
+- **A handheld with its lid closed** sends its panels to sleep again. `scrcpy --new-display=1080x1920/<its dpi> --no-power-on --no-control
+  --capture-orientation=@90 --record=<file>` gives it a display of its own on the real GPU while the panels stay dark; start the shell with `am start --display <id> … --ez
+  com.limelight.shell.PLACED true` and send every `input` with `-d <id>`. That display takes 60 frames a second and the GPU stays at its lowest clocks, so it
+  compares two builds and says nothing of lost frames at 120 Hz. DELOS lowers the profile's frame rate to what that display shows: save the
+  app's data before, and put the value back.
 - **Input**: drive scenarios with key events only. A tap switches the shell to pointer input, after which D-pad keys move nothing
   (game info did not scroll). Close the TV's own screensaver with Back before a run.
 
@@ -235,6 +241,24 @@ whole pages over each other while they fade; composing takes 13 ms at most.
 
 In the first table, the glass is most of what is left: without it the same scroll had p95 15 ms and no frame over 33 ms. Tried and not kept: the edge fade as two
 strips (slower than the mask), glass at half the resolution (a little faster, another look).
+
+AYN Thor, the owner's look (Edge blur Strong, app background with blur 5, Contour, the game's colours), release speed (`speed`), on a display of its own
+(see [Measuring](#measuring)), old and new by turns in one build, 2027-01-02. The main thread's work per frame is without its wait for the render thread; one trace
+each. The GPU's is its busy share times its clock, the median of three runs:
+
+| Scenario | Work per frame, p95 / longest, before | after | Main thread, ms a second | GPU, MHz |
+|---|---|---|---|---|
+| library, flings | 6.0 / 11.3 ms | 4.3 / 12.1 ms | 323 → **230** | 96 → 90 |
+| library, a slow finger | 6.7 / 7.3 ms | 4.6 / 7.9 ms | 322 → **235** | 96 → 90 |
+| library, D-pad 0.45 s apart | 7.7 / 19.1 ms | 8.4 / 16.9 ms | 529 → **335** | 123 → 112 |
+| Settings, flings | 6.3 / 8.0 ms | 3.2 / 6.1 ms | 216 → **141** | 122 → 116 |
+| Settings, D-pad | 7.4 / 10.8 ms | 6.8 / 10.5 ms | 518 → **287** | 139 → 129 |
+| Settings, L1 / R1 | 10.1 / **103** ms | 16.2 / **42** ms | 524 → 490 | 114 → 115 |
+| Settings, opening and closing | 8.5 / **90** ms | 11.8 / **48** ms | 362 → 319 | 133 → 119 |
+| start screen, L1 / R1 | 9.6 / 37.8 ms | 10.0 / 38.2 ms | 370 → 307 | 87 → 87 |
+
+Rows laid out one a frame make more frames of 8 to 16 ms in place of the long one. The edge blur was measured with 16 taps a side; since
+`EdgeDissolve.TAPS` 24, each over two pixels, every pixel counts again (at most 49 samples a pixel and pass, 97 before, 33 measured), which was not measured. What is left of a tab's first frame is mostly taking the old rows down (14 ms).
 
 ## Unverified
 

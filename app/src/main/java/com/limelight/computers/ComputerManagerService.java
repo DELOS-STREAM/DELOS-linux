@@ -6,6 +6,7 @@ import java.io.StringReader;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -171,6 +172,21 @@ public class ComputerManagerService extends Service {
         if (current != null) {
             current.notifyComputerUpdated(computer);
         }
+    }
+
+    /**
+     * Gives every PC this state. The listener hears of it without the lock of the polling tuples: it takes a lock of its own, which
+     * startPolling's and stopPolling's caller holds while it waits for that one.
+     */
+    void setStateOfAll(ComputerDetails.State state) {
+        List<ComputerDetails> computers = new ArrayList<>();
+        synchronized (pollingTuples) {
+            for (PollingTuple tuple : pollingTuples) {
+                tuple.computer.state = state;
+                computers.add(tuple.computer);
+            }
+        }
+        for (ComputerDetails computer : computers) notifyUpdated(computer);
     }
 
     private Thread createPollingThread(final PollingTuple tuple) {
@@ -853,23 +869,13 @@ public class ComputerManagerService extends Service {
                 @Override
                 public void onAvailable(Network network) {
                     LimeLog.info("Resetting PC state for new available network");
-                    synchronized (pollingTuples) {
-                        for (PollingTuple tuple : pollingTuples) {
-                            tuple.computer.state = ComputerDetails.State.UNKNOWN;
-                            notifyUpdated(tuple.computer);
-                        }
-                    }
+                    setStateOfAll(ComputerDetails.State.UNKNOWN);
                 }
 
                 @Override
                 public void onLost(Network network) {
                     LimeLog.info("Offlining PCs due to network loss");
-                    synchronized (pollingTuples) {
-                        for (PollingTuple tuple : pollingTuples) {
-                            tuple.computer.state = ComputerDetails.State.OFFLINE;
-                            notifyUpdated(tuple.computer);
-                        }
-                    }
+                    setStateOfAll(ComputerDetails.State.OFFLINE);
                 }
             };
 

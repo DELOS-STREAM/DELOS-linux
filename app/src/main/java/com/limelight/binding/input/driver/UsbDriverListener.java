@@ -9,4 +9,7 @@ public interface UsbDriverListener {
 
     void deviceRemoved(AbstractController controller);
     void deviceAdded(AbstractController controller);
+
+    /** The driver claims the USB device of this name (UsbDevice.getDeviceName) but does not drive it (the player refused it, or it could not be opened): it stays with Android. */
+    default void deviceLeftToAndroid(String usbName) {}
 }

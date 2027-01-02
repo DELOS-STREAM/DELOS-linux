@@ -6,14 +6,24 @@ import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.limelight.DelosStreamActivity
+import com.limelight.R
 import com.limelight.display.DualScreen
 import com.limelight.ps.PsConnection
+import com.limelight.ps.microphonePermitted
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.Feedback
+import com.limelight.utils.DelosToast
+import com.limelight.utils.ToastKind
 
 /** Whether the platform has PlayStation Remote Play: Android has the stream host and the sign-in (desktop: PsPlatform.kt). */
 internal const val PLAYSTATION_SUPPORTED = true
@@ -71,15 +81,35 @@ internal fun launchPsStream(context: Context, consoleId: String, name: String, f
     context.startActivity(intent, options)
 }
 
+/** Whether DELOS may record audio, read again whenever the screen is back in front (the permission is changed in Android's settings). */
+@Composable
+internal fun rememberMicrophonePermitted(): Boolean {
+    val context = com.limelight.shell.platform.LocalContext.current
+    var permitted by remember { mutableStateOf(microphonePermitted(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permitted = microphonePermitted(context) }
+    return permitted
+}
+
+/** Android asks no more once the microphone was refused for good: a press would do nothing, so DELOS says where to allow it. */
+internal fun saysWhereToAllow(granted: Boolean, asksAgain: Boolean): Boolean = !granted && !asksAgain
+
+/** Turns the microphone on ([enable]), once Android permits it. */
 @Composable
 internal fun rememberPsMicrophone(enable: () -> Unit): () -> Unit {
     val context = com.limelight.shell.platform.LocalContext.current
     val permission = android.Manifest.permission.RECORD_AUDIO
     val launcher = rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) enable() }
+    ) { granted ->
+        var activity: Context? = context
+        while (activity is ContextWrapper && activity !is Activity) activity = activity.baseContext
+        if (granted) enable()
+        else if (saysWhereToAllow(granted, (activity as? Activity)?.shouldShowRequestPermissionRationale(permission) == true)) {
+            DelosToast.show(context, context.getString(R.string.ps_microphone_not_allowed), DelosToast.LONG, ToastKind.WARNING)
+        }
+    }
     return {
-        if (context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) enable()
+        if (microphonePermitted(context)) enable()
         else launcher.launch(permission)
     }
 }

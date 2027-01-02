@@ -1493,6 +1493,30 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (com.limelight.shell.StreamSwitch.isOther(getIntent(), intent)) switchTo(intent);
+    }
+
+    /** The stream to start once this one is destroyed ([switchTo]). */
+    private Intent nextStream;
+
+    /**
+     * The player started another game while this stream ran (Picture-in-Picture, an external display): ends this one, as Disconnect
+     * does, and starts [next]. The new stream waits for this one's stop (StreamStops).
+     */
+    public void switchTo(Intent next) {
+        DiagLog.i("Stream", "Another stream is started: this one ends");
+        playerLeaves(false);
+        endedWithResult = true;
+        stopConnection();
+        finish();
+        // The control screen of an external display starts its stream only while none is there
+        if (onExternalDisplay) nextStream = next;
+        else startActivity(next);
+    }
+
+    @Override
     protected void onDestroy() {
         endPlaytime();
         if (ambientLayer != null) ambientLayer.release();
@@ -1543,6 +1567,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         // Destroy the capture provider
         inputCaptureProvider.destroy();
+
+        if (nextStream != null) getApplicationContext().startActivity(nextStream.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     @Override
@@ -1559,7 +1585,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         // Going to the background without the user leaving the stream: a console session is kept for a while (PsSessionPark, #121)
         if (conn instanceof ConsoleConnection) {
-            ((ConsoleConnection) conn).setParkOnStop(!isFinishing());
+            ((ConsoleConnection) conn).setParkOnStop(!isFinishing() && !playerLeaving);
             ((ConsoleConnection) conn).setInFront(false);
         }
         super.onPause();
@@ -2568,8 +2594,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     // Delos: the player chose to leave; the portal plays before the stream is stopped
     private boolean playerLeaving = false;
 
-    public void playerLeaves() {
+    /**
+     * [quit]: the game is quit on the PC too, and the choice in the stream menu is the confirmation (no dialog). It counts from now on:
+     * the screen going off or Home ends the stream before the portal has played.
+     */
+    public void playerLeaves(boolean quit) {
         playerLeaving = true;
+        if (quit) {
+            quitOnStop = true;
+            com.limelight.shell.StreamExit.INSTANCE.quitStarted(this);
+        }
         blockInput();
     }
 
@@ -2626,13 +2660,6 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         ControllerGlyphs.INSTANCE.motion(event);
         if (inputBlocked) return true;
         return (streamMenu != null && streamMenu.onExternalMotion(event)) || onGenericMotionEvent(event);
-    }
-
-    // Delos: "Quit game" in the Delos stream menu is the confirmation (no dialog)
-    public void quitWithoutAsking() {
-        quitOnStop = true;
-        com.limelight.shell.StreamExit.INSTANCE.quitStarted(this);
-        finish();
     }
 
     @Override

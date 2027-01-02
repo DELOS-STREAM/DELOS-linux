@@ -22,6 +22,8 @@ class PackageApkInstaller(context: Context) : ApkInstaller {
 
     override fun canInstall(): Boolean = app.packageManager.canRequestPackageInstalls()
 
+    override val mayStaySilent: Boolean get() = true
+
     override fun openPermissionSettings() {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {

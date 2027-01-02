@@ -69,8 +69,11 @@ class PsConnectionStopTest {
         override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {}
     }
 
-    private val listener = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(NvConnectionListener::class.java)) { _, method, _ ->
+    private val rumbles = CopyOnWriteArrayList<List<Any?>>()
+
+    private val listener = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(NvConnectionListener::class.java)) { _, method, arguments ->
         calls += method.name
+        if (method.name == "rumble") rumbles += arguments.toList()
         when (method.returnType) { Boolean::class.javaPrimitiveType -> false; else -> null }
     } as NvConnectionListener
 
@@ -102,6 +105,9 @@ class PsConnectionStopTest {
         val loopback = InetAddress.getLoopbackAddress()
         val stream = PsStream(loopback, PsTarget.PS5_1, "session", RpCrypt.session(PsTarget.PS5_1, nonce, console.morning), PsStreamRequest(),
             object : PsStreamListener {}, connected = DatagramSocket(0, loopback).apply { connect(loopback, 9) })
+        // The return waits for a packet not older than a second, by a limit on the clock that stands still here: on a busy machine the
+        // stream was older than that by then, and the test never ended
+        PsStream::class.java.getDeclaredField("lastReceiveNs").apply { isAccessible = true }.setLong(stream, System.nanoTime() + TimeUnit.MINUTES.toNanos(5))
         val info = PsStreamInfo(1280, 720, byteArrayOf(0, 0, 0, 1, 0x40, 1), null)
         PsSessionPark.park("no-console", stream, ctrl, PsStreamRequest(), info, false, network, muted)
         return stream
@@ -110,7 +116,7 @@ class PsConnectionStopTest {
     @After fun nothingStaysParked() = PsSessionPark.closeAny()
 
     /** Home again while the decoder is set up for the return: the session waits for the next return, as after any other Home. */
-    @Test fun aReturnLeftAgainKeepsTheSession() {
+    @Test(timeout = 60_000) fun aReturnLeftAgainKeepsTheSession() {
         val stream = park()
         start()
         val returns = thread { resume() }
@@ -131,7 +137,7 @@ class PsConnectionStopTest {
     }
 
     /** The parked session's console may still have the mute of before; the microphone of the return is on. */
-    @Test fun aReturnTellsTheConsoleTheMicrophonesState() {
+    @Test(timeout = 60_000) fun aReturnTellsTheConsoleTheMicrophonesState() {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         shadowOf(context).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         connection.settings.edit().putBoolean(PsPrefs.MICROPHONE, true).commit()
@@ -147,7 +153,7 @@ class PsConnectionStopTest {
     }
 
     /** Muted, Home and back: nobody hears the player before he turns the microphone on himself; leaving again keeps it so. */
-    @Test fun aMutedMicrophoneStaysMutedAfterAReturn() {
+    @Test(timeout = 60_000) fun aMutedMicrophoneStaysMutedAfterAReturn() {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         shadowOf(context).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         connection.settings.edit().putBoolean(PsPrefs.MICROPHONE, true).commit()
@@ -167,7 +173,7 @@ class PsConnectionStopTest {
     }
 
     /** The microphone turned on again before Home is on after the return. */
-    @Test fun leavingKeepsWhatThePlayerChoseLast() {
+    @Test(timeout = 60_000) fun leavingKeepsWhatThePlayerChoseLast() {
         park(muted = true)
         goOn.countDown()
         start()
@@ -185,7 +191,7 @@ class PsConnectionStopTest {
         RpCrypt.session(PsTarget.PS5_1, nonce, console.morning).decrypt(counter, message.copyOfRange(8, message.size))[2].toInt()
 
     /** The new session's keyframe may be through before the reconnect ends: it is not waited for once more. */
-    @Test fun aReconnectKeepsTheKeyframeThatCameAlready() {
+    @Test(timeout = 60_000) fun aReconnectKeepsTheKeyframeThatCameAlready() {
         goOn.countDown()
         start()
         val stream = listenerFor(PsStreamRequest(codec = PsCodec.H264))
@@ -198,7 +204,44 @@ class PsConnectionStopTest {
         connection.stop()
     }
 
-    @Test fun aStreamLeftWhileItsDecoderIsSetUpLeavesNoDecoderBehind() {
+    /** The new session's frames count from the start again: no gap of tens of thousands, and no picture before its own keyframe. */
+    @Test(timeout = 60_000) fun aNewSessionsFramesFollowTheOldOnesAndWaitForItsKeyframe() {
+        goOn.countDown()
+        start()
+        val keyframe = byteArrayOf(0, 0, 0, 1, 0x65, 0x88.toByte(), 1)
+        val predicted = byteArrayOf(0, 0, 0, 1, 0x41, 0xC0.toByte(), 1)
+        val old = listenerFor(PsStreamRequest(codec = PsCodec.H264))
+        old.onStreamInfo(1280, 720, ByteArray(0), null)
+        old.onVideoFrame(keyframe, 5000, 0)
+        assertEquals(1, pictures.poll(WAIT_S, TimeUnit.SECONDS))
+        val new = listenerFor(PsStreamRequest(codec = PsCodec.H264))
+        new.onStreamInfo(1280, 720, ByteArray(0), null)
+        new.onVideoFrame(predicted, 1, 0)
+        assertEquals("nothing to predict from", null, pictures.poll(300, TimeUnit.MILLISECONDS))
+        new.onVideoFrame(keyframe, 2, 0)
+        assertEquals("the frame after the one that was dropped", 3, pictures.poll(WAIT_S, TimeUnit.SECONDS))
+        connection.stop()
+    }
+
+    /** A PS4's motor command holds until the next one, which went to the session that was lost. */
+    @Test(timeout = 60_000) fun aReconnectEndsTheRumbleOfTheLostSession() {
+        val store = com.limelight.shell.ps.PsConsoleStore.get(ApplicationProvider.getApplicationContext())
+        store.add("PS5", "127.0.0.1", console)
+        val id = store.consoles.value.single { it.console.mac.contentEquals(console.mac) }.id
+        try {
+            val known = PsConnection(ApplicationProvider.getApplicationContext(), id, PreferenceConfiguration())
+            PsConnection::class.java.getDeclaredField("listener").apply { isAccessible = true }.set(known, listener)
+            val stream = PsConnection::class.java.getDeclaredMethod("streamListener", PsStreamRequest::class.java, Boolean::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(known, PsStreamRequest(), false) as PsStreamListener
+            stream.onRumble(200, 200)
+            // Not started: the lost session is given up, and no console is searched for
+            PsConnection::class.java.getDeclaredMethod("reconnect").apply { isAccessible = true }.invoke(known)
+            assertEquals(listOf<Any?>(0.toShort(), 0.toShort(), 0.toShort()), rumbles.last())
+            assertEquals(2, rumbles.size)
+        } finally { store.remove(id) }
+    }
+
+    @Test(timeout = 60_000) fun aStreamLeftWhileItsDecoderIsSetUpLeavesNoDecoderBehind() {
         start()
         val streamListener = listenerFor(PsStreamRequest())
         val arrives = thread { streamListener.onStreamInfo(1280, 720, byteArrayOf(0, 0, 0, 1, 0x40, 1), null) }
@@ -216,7 +259,7 @@ class PsConnectionStopTest {
     }
 
     /** Android ends a TCP write on the interface's thread with an exception, and the console never heard of the change. */
-    @Test fun mutingTellsTheConsoleOffTheCallersThreadAndInOrder() {
+    @Test(timeout = 60_000) fun mutingTellsTheConsoleOffTheCallersThreadAndInOrder() {
         ctrl.open()
         val counter = counter()
         field("ctrl").set(connection, ctrl)

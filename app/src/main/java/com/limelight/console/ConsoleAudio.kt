@@ -52,9 +52,10 @@ internal class ConsoleAudio(
     fun offer(packet: ByteArray, frameIndex: Int) {
         val index = frameIndex and 0xFFFF
         synchronized(queue) {
-            lastUnitMs = SystemClock.uptimeMillis()
-            // Behind the frame being played: too late
+            // Behind the frame being played: too late. It does not count as sound: units numbered anew behind the played ones would
+            // otherwise keep the buffer from starting over, silent until their numbers have caught up (minutes)
             if (next >= 0 && distance(index) > 0x8000) return
+            lastUnitMs = SystemClock.uptimeMillis()
             queue.putIfAbsent(index, packet)
             // Too deep (the console's clock runs ahead): the oldest units go
             while (queue.size > maxFrames) {

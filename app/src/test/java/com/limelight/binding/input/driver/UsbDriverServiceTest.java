@@ -64,4 +64,43 @@ public class UsbDriverServiceTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
         verify(usb).openDevice(any());
     }
+
+    /** Else the controller plays nothing for the whole stream: Android's device waits for the driver that never comes. */
+    @Test
+    public void aControllerThePlayerRefusesIsLeftToAndroid() throws ReflectiveOperationException {
+        when(usb.getDeviceList()).thenReturn(new HashMap<>());
+        field("usbManager").set(service, usb);
+        UsbDriverListener listener = mock(UsbDriverListener.class);
+        UsbDriverService.UsbDriverBinder binder = (UsbDriverService.UsbDriverBinder) service.onBind(null);
+        binder.setListener(listener);
+        binder.start();
+        UsbDevice dualSense = mock(UsbDevice.class);
+        when(dualSense.getDeviceName()).thenReturn("/dev/bus/usb/001/002");
+        answer(dualSense, true);
+        verify(listener, never()).deviceLeftToAndroid(any());
+        answer(dualSense, false);
+        verify(listener).deviceLeftToAndroid("/dev/bus/usb/001/002");
+    }
+
+    /** Permitted, but another app holds it, or the system does not open it. */
+    @Test
+    public void aControllerThatDoesNotOpenIsLeftToAndroid() throws ReflectiveOperationException {
+        when(usb.getDeviceList()).thenReturn(new HashMap<>());
+        field("usbManager").set(service, usb);
+        UsbDriverListener listener = mock(UsbDriverListener.class);
+        UsbDriverService.UsbDriverBinder binder = (UsbDriverService.UsbDriverBinder) service.onBind(null);
+        binder.setListener(listener);
+        binder.start();
+        plugIn();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+        verify(listener).deviceLeftToAndroid(any());
+    }
+
+    private void answer(UsbDevice device, boolean granted) throws ReflectiveOperationException {
+        Intent answer = mock(Intent.class);
+        when(answer.getAction()).thenReturn("com.limelight.USB_PERMISSION");
+        when(answer.getParcelableExtra(UsbManager.EXTRA_DEVICE)).thenReturn(device);
+        when(answer.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)).thenReturn(granted);
+        ((BroadcastReceiver) field("receiver").get(service)).onReceive(service, answer);
+    }
 }

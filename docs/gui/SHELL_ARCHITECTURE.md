@@ -152,7 +152,7 @@ This deliberate CAM16/Hct behavior is preserved. Wu quantization is not substitu
 
 | How the stream ends | Path |
 |---|---|
-| The player's own Disconnect / Quit app | Keeps the `StreamExit` portal. |
+| The player's own Disconnect / Quit app | Keeps the `StreamExit` portal. The choice counts from the press on (`DelosStreamActivity.playerLeaves`): the screen going off or Home during the portal still quits the game, and a console's session is not kept. |
 | The stream ends by itself | Goes through `StreamOutcome`. No classic error dialog is shown. |
 
 A stream that ends by itself runs this sequence:
@@ -294,6 +294,9 @@ The editor is specified in [FULL_KEYBOARD.md](FULL_KEYBOARD.md).
 3. Quitting stays the explicit "Quit X and start" choice in Delos' own game menu. The reason: `ShortcutTrampoline`
    cannot tell a pinned shortcut from an intent of another app.
 4. `art://launch` links keep their security prompt.
+5. Another game, PC or console started while a stream runs in Picture-in-Picture or on an external display reaches the running
+   stream activity (`onNewIntent`, `StreamSwitch`): that stream ends as with Disconnect and the chosen one starts, after the old
+   one's stop. Starting the same game again brings its stream back.
 
 ## 6. `DelosStreamActivity` structure
 

@@ -87,6 +87,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">Microphone</string>
     <string name="ps_settings_microphone_description">Sends the device microphone to the console for voice chat. Asks for microphone access the first time; mute it in the stream menu.</string>
+    <string name="ps_microphone_not_allowed">Android does not let DELOS use the microphone. Allow it in Android\'s settings for the app.</string>
     <string name="ps_settings_visible_loss_title">Ignore repaired packet loss</string>
     <string name="ps_settings_visible_loss_description">Automatic bitrate drops only for loss that error correction could not repair, so a few lost packets on Wi-Fi do not cost picture quality.</string>
     <string name="ps_settings_gyro_aim_title">Gyro aiming</string>

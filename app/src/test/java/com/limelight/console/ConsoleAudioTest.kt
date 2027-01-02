@@ -132,6 +132,23 @@ class ConsoleAudioTest {
         assertEquals(40, next()?.first)
     }
 
+    /** A console that numbers its sound anew, behind what was played: the rejected units must not keep the buffer from starting over. */
+    @Test fun soundNumberedAnewPlaysAfterAShortGap() {
+        val audio = audio(2 to 6)
+        audio.offer(byteArrayOf(1), 10_000)
+        audio.offer(byteArrayOf(2), 10_001)
+        assertEquals(1, next()?.first)
+        assertEquals(2, after())
+        audio.offer(10, 11)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+        audio.offer(12)
+        room.release()
+        assertNull("still the old numbers' turn, then an empty buffer", played.poll(300, TimeUnit.MILLISECONDS))
+        audio.offer(13, 14)
+        assertEquals(13, next()?.first)
+        assertEquals(14, after())
+    }
+
     @Test fun anOutputThatCannotStartIsAnErrorAndClosingEndsTheThread() {
         setupResult = -1
         assertThrows(IllegalStateException::class.java) { audio(1 to 2) }

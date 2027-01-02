@@ -2,6 +2,7 @@ package com.limelight.shell.settings
 
 import android.app.LocaleManager
 import android.content.ContextWrapper
+import android.content.res.Resources
 import android.os.Build
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.Configuration
@@ -44,6 +45,16 @@ internal fun localeContext(base: Context, locale: Locale): Context {
 internal fun applyLocale(app: Context, locale: Locale) {
     val configuration = Configuration(app.resources.configuration)
     configuration.setLocales(LocaleList(locale))
+    app.resources.updateConfiguration(configuration, app.resources.displayMetrics)
+}
+
+/** Puts the application context's resources and the process's default back to the system's own languages. */
+@Suppress("DEPRECATION")
+internal fun applySystemLocales(app: Context) {
+    val system = Resources.getSystem().configuration.locales
+    LocaleList.setDefault(system)
+    val configuration = Configuration(app.resources.configuration)
+    configuration.setLocales(system)
     app.resources.updateConfiguration(configuration, app.resources.displayMetrics)
 }
 

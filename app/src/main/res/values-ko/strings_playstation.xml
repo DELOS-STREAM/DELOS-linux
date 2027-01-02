@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">마이크</string>
     <string name="ps_settings_microphone_description">기기 마이크를 음성 채팅용으로 콘솔에 보내요. 처음에 마이크 권한을 요청하고, 음소거는 스트림 메뉴에서 해요.</string>
+    <string name="ps_microphone_not_allowed">Android에서 DELOS의 마이크 사용을 허용하지 않아요. Android의 앱 설정에서 허용해 주세요.</string>
     <string name="ps_settings_visible_loss_title">복구된 패킷 손실 무시</string>
     <string name="ps_settings_visible_loss_description">자동 비트레이트는 오류 정정으로 복구하지 못한 손실에서만 낮아져요. Wi-Fi에서 패킷이 조금 손실되어도 화질이 떨어지지 않아요.</string>
     <string name="ps_settings_gyro_aim_title">자이로 조준</string>

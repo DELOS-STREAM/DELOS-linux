@@ -30,11 +30,14 @@ sealed interface UpdateState {
     /** Downloaded and verified; waits for the shell to be in front before the system installer is started. */
     class Verified(val candidate: UpdateCandidate, val file: File) : UpdateState
 
-    /** The system installer has the file; its own prompt asks the user. */
-    class Installing(val candidate: UpdateCandidate) : UpdateState
+    /** The system installer has the file; its own prompt asks the user. [mayStaySilent]: it may never answer ([ApkInstaller.mayStaySilent]). */
+    class Installing(val candidate: UpdateCandidate, val mayStaySilent: Boolean = false) : UpdateState
 
     class Failed(val candidate: UpdateCandidate, val failure: UpdateFailure) : UpdateState
 }
+
+/** Whether the card can be put away in this state (Later, and B; Cancel while downloading). */
+val UpdateState.leavable: Boolean get() = this !is UpdateState.Verified && (this !is UpdateState.Installing || mayStaySilent)
 
 /** What the system installer reported for a session, reduced to what Delos tells the user. */
 enum class InstallOutcome {
@@ -69,6 +72,12 @@ interface ApkInstaller {
     /** Hands [apk] to the system installer; the result arrives through [UpdateController.onInstallResult]. */
     @Throws(IOException::class)
     fun install(apk: File)
+
+    /**
+     * Whether a result may never come: Android starts no prompt (and tells nobody) while DELOS is in the background, and a prompt left
+     * with Home stays unanswered.
+     */
+    val mayStaySilent: Boolean get() = false
 }
 
 /**
@@ -125,11 +134,11 @@ class UpdateController(
     private fun hiddenByLater(candidate: UpdateCandidate) =
         UpdateSchedule.hidden(clock(), candidate.tag, store.laterTag, store.laterUntil)
 
-    /** "Later" (and B on an offer, a failure or the permission note): hides this version for 3 days; a newer one shows at once. */
+    /** "Later" (and B on an offer, a failure, the permission note or an install that may never answer): hides this version for 3 days; a newer one shows at once. */
     fun later() {
         val current = mutableState.value
         val candidate = current.candidate() ?: return
-        if (current.busy()) return
+        if (current.busy() && !(current is UpdateState.Installing && current.mayStaySilent)) return
         store.later(candidate.tag, UpdateSchedule.laterUntil(clock()))
         mutableState.value = UpdateState.Idle
         mutableRequested.value = false
@@ -205,7 +214,8 @@ class UpdateController(
     /** The shell shows the card: hands the verified file to the system installer. Never called during a stream. */
     fun installVerified(): Job? {
         val verified = mutableState.value as? UpdateState.Verified ?: return null
-        mutableState.value = UpdateState.Installing(verified.candidate)
+        val installing = UpdateState.Installing(verified.candidate, installer.mayStaySilent)
+        mutableState.value = installing
         return scope.launch {
             try {
                 withContext(io) { installer.install(verified.file) }
@@ -213,10 +223,13 @@ class UpdateController(
             } catch (e: IOException) {
                 log("installer session failed: ${e.javaClass.simpleName} ${e.message}")
                 verified.file.delete()
-                mutableState.value = UpdateState.Failed(verified.candidate, UpdateFailure.INSTALL)
+                if (mutableState.value === installing) mutableState.value = UpdateState.Failed(verified.candidate, UpdateFailure.INSTALL)
             }
         }
     }
+
+    /** Whether the system's prompt may still show: not once the player put the card away, when a stream may be on screen. */
+    val awaitsInstall: Boolean get() = mutableState.value is UpdateState.Installing
 
     /** The system installer finished the session (from the install result receiver). */
     fun onInstallResult(outcome: InstallOutcome) {

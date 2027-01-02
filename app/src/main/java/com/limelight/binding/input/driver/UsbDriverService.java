@@ -119,6 +119,9 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                 if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
                     handleUsbDeviceState(device);
                 }
+                else {
+                    leaveToAndroid(device);
+                }
             }
         }
     }
@@ -151,6 +154,10 @@ public class UsbDriverService extends Service implements UsbDriverListener {
         public void stop() {
             UsbDriverService.this.stop();
         }
+    }
+
+    private void leaveToAndroid(UsbDevice device) {
+        if (device != null && listener != null) listener.deviceLeftToAndroid(device.getDeviceName());
     }
 
     private void handleUsbDeviceState(UsbDevice device) {
@@ -188,6 +195,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
                     if (stateListener != null) {
                         stateListener.onUsbPermissionPromptCompleted();
                     }
+                    leaveToAndroid(device);
                 }
                 return;
             }
@@ -196,6 +204,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             UsbDeviceConnection connection = usbManager.openDevice(device);
             if (connection == null) {
                 LimeLog.warning("Unable to open USB device: "+device.getDeviceName());
+                leaveToAndroid(device);
                 return;
             }
 
@@ -225,6 +234,7 @@ public class UsbDriverService extends Service implements UsbDriverListener {
             // Start the controller
             if (!controller.start()) {
                 connection.close();
+                leaveToAndroid(device);
                 return;
             }
 

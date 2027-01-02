@@ -279,7 +279,7 @@ class PsStream(
     // Locked against the ack: otherwise a resend that read an entry just before its ack put it back and sent it again
     private fun resend() = synchronized(unacked) {
         for ((tsn, entry) in unacked) {
-            if (entry.second >= 25) { unacked.remove(tsn); sentAtNs.remove(tsn); continue }
+            if (entry.second >= MAX_RESENDS) { unacked.remove(tsn); sentAtNs.remove(tsn); continue }
             unacked[tsn] = entry.first to entry.second + 1
             send(entry.first)
         }
@@ -431,8 +431,8 @@ class PsStream(
             }
             // Whole frames missing: CORRUPTFRAME tells the console not to reference them; with keyframe-on-loss it starts over
             assembler.takeLoss()?.let { (a, b) ->
-                framesLost += ((b - a) and 0xFFFF) + 1
-                lostTotal.addAndGet((((b - a) and 0xFFFF) + 1).toLong())
+                framesLost += assembler.neverCame
+                lostTotal.addAndGet(assembler.neverCame.toLong())
                 if (keyframeOnLoss) { requestIdr(a, b); listener.onVideoLost() } else corrupt(a, b)
             }
         } else if (packet.audioMarker == 2) {
@@ -583,6 +583,12 @@ class PsStream(
         private const val TAG = "PsStream"
         /** How long after BANG the console may take to describe the stream (STREAMINFO). */
         private const val STREAM_INFO_MS = 10_000L
+        /**
+         * How often an unacknowledged message goes out again, every 200 ms: 15 s. The console delivers messages in their order, so one
+         * that was given up holds back all after it, keyframe requests too. chiaki-ng gives up after 25; this lasts longer than the
+         * silence after which [PsConnection] opens a new session (10 s), and still ends for a console that acknowledges nothing.
+         */
+        internal const val MAX_RESENDS = 75
         /** Haptics PCM is quieter than a motor's full range: its mean level times this is the motor strength. */
         private const val HAPTIC_GAIN = 4L
         /** Motion-only controller state goes out at most this often. */

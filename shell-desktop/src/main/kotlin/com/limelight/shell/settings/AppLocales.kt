@@ -27,6 +27,13 @@ internal fun localeContext(base: Context, locale: Locale): Context = base
 @Suppress("UNUSED_PARAMETER")
 internal fun applyLocale(app: Context, locale: Locale) {}
 
+/** The JVM's language before a choice changed it: read with this file's first use, which every choice goes through. */
+private val startLocale: Locale = Locale.getDefault()
+
+/** The JVM's language is the system's again. */
+@Suppress("UNUSED_PARAMETER")
+internal fun applySystemLocales(app: Context) = Locale.setDefault(startLocale)
+
 /** Nothing to recreate: the window host replaces its texts when the app_language preferences change. */
 @Suppress("UNUSED_PARAMETER")
 internal fun recreateActivity(context: Context) {}

@@ -74,7 +74,7 @@ States of the card:
 | Offer | Title and notes | Update | Later |
 | Needs permission | One line: Android must allow Delos to install updates | Open settings | Later |
 | Downloading | Progress bar and percent | | Cancel (stops, deletes the partial file, back to the offer) |
-| Verified, installing | One line: Android is installing | | |
+| Verified, installing | One line: Android is installing | | Later once Android has the file, since its prompt may never answer (left with Home, or not started because DELOS was in the background); a prompt that comes after that is not shown. DELOS for Linux, whose install always ends, shows no button |
 | Failed | One sentence for the cause | Try again (not for a signature failure) | Later |
 
 The card does not appear on the companion screen of a dual-screen device.
@@ -201,6 +201,7 @@ The network is a fake `OkHttpClient` interceptor; no test makes a request.
 - Whether `USER_ACTION_NOT_REQUIRED` suppresses Android's prompt for a later update.
 - The status and message the system reports for an APK signed with another key (the mapping to the signature message is
   from the documented `INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
+- The card after Android's install prompt was left with Home, and after DELOS went to the background while the file was handed over.
 - The card on every screen shape and on the dual-screen device.
 - The `armeabi-v7a` asset, and updating over an APK installed by Obtainium.
 - DELOS for Linux: the Flatpak and the Arch package updates, the password window of pkexec on each desktop, and the restart in

@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">Mikrofon</string>
     <string name="ps_settings_microphone_description">Sendet das Mikrofon des Geräts für den Sprachchat an die Konsole. Fragt beim ersten Mal nach Mikrofonzugriff; stummschalten im Stream-Menü.</string>
+    <string name="ps_microphone_not_allowed">Android lässt DELOS nicht auf das Mikrofon zugreifen. Erlaube es in den Android-Einstellungen der App.</string>
     <string name="ps_settings_visible_loss_title">Reparierte Paketverluste ignorieren</string>
     <string name="ps_settings_visible_loss_description">Die automatische Bitrate sinkt nur bei Verlusten, die die Fehlerkorrektur nicht beheben konnte; ein paar verlorene Pakete im WLAN kosten keine Bildqualität.</string>
     <string name="ps_settings_gyro_aim_title">Gyro-Zielen</string>

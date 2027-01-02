@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">Mikrofon</string>
     <string name="ps_settings_microphone_description">Posílá mikrofon zařízení do konzole pro hlasový chat. Poprvé požádá o přístup k mikrofonu; ztlumit jde ve stream menu.</string>
+    <string name="ps_microphone_not_allowed">Android aplikaci DELOS nepouští k mikrofonu. Přístup povolíš v nastavení Androidu u této aplikace.</string>
     <string name="ps_settings_visible_loss_title">Ignorovat opravené ztráty paketů</string>
     <string name="ps_settings_visible_loss_description">Automatický bitrate se sníží jen kvůli ztrátám, které oprava chyb nedokázala opravit, takže pár ztracených paketů na Wi-Fi nesníží kvalitu obrazu.</string>
     <string name="ps_settings_gyro_aim_title">Míření gyroskopem</string>

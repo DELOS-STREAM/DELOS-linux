@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">Мікрофон</string>
     <string name="ps_settings_microphone_description">Надсилає мікрофон пристрою на консоль для голосового чату. Уперше просить доступ до мікрофона; вимкнути звук можна в меню трансляції.</string>
+    <string name="ps_microphone_not_allowed">Android не дозволяє DELOS використовувати мікрофон. Надайте доступ у налаштуваннях застосунку в Android.</string>
     <string name="ps_settings_visible_loss_title">Ігнорувати виправлені втрати пакетів</string>
     <string name="ps_settings_visible_loss_description">Автоматичний бітрейт знижується лише через втрати, які корекція помилок не змогла виправити, тож кілька втрачених пакетів у Wi-Fi не погіршують якість.</string>
     <string name="ps_settings_gyro_aim_title">Прицілювання гіроскопом</string>

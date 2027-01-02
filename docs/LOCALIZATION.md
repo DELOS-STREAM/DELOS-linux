@@ -92,6 +92,8 @@ One source of truth: the **Android per-app locale**, wrapped by `shell/settings/
 - The tag is kept in the `app_language` preference file.
 - `AppLanguage.wrap` applies it in `attachBaseContext` of every activity (shell, stream, help, shortcut trampoline,
   external display control, companion). `AppLanguage.initApplication` applies it for the application context.
+- Choosing the system language puts the application context and the process default back to the system's languages
+  (`applySystemLocales`).
 - Choosing a language recreates the foreground activity. The shell returns to its start screen, because its
   navigation state is not restored.
 - `AppCompatDelegate.setApplicationLocales` and its `AppLocalesMetadataHolderService` were considered and are not

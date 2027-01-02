@@ -241,6 +241,7 @@ private fun unlockBitrateRow(res: com.limelight.shell.platform.ShellText, on: Bo
 private fun ownRows(kind: ConsoleSettingsKind, values: Map<String, *>, prefs: SharedPreferences): List<SettingsItem> {
     val res = textResources()
     val askMicrophone = rememberPsMicrophone { prefs.edit().putBoolean(PsPrefs.MICROPHONE, true).apply() }
+    val microphonePermitted = rememberMicrophonePermitted()
     fun toggle(key: String, icon: String, @StringRes label: Int, @StringRes description: Int): SettingsItem {
         val on = values[key] as? Boolean ?: PsPrefs.DEFAULTS[key] == true
         return settingsItem(res, key, icon, res.getString(label), res.getString(description),
@@ -272,7 +273,7 @@ private fun ownRows(kind: ConsoleSettingsKind, values: Map<String, *>, prefs: Sh
             choice(PsPrefs.AUDIO_BUFFER, Symbols.TIMER, R.string.ps_settings_audio_buffer_title, R.string.ps_settings_audio_buffer_description),
             toggle(PsPrefs.SWAP_CHANNELS, Symbols.SWAP_HORIZ, R.string.ps_settings_swap_channels_title, R.string.ps_settings_swap_channels_description),
             run {
-                val on = values[PsPrefs.MICROPHONE] as? Boolean ?: false
+                val on = PsSettingsLogic.microphoneOn(values[PsPrefs.MICROPHONE], microphonePermitted)
                 val text = res.getString(R.string.ps_settings_microphone_description)
                 settingsItem(res, PsPrefs.MICROPHONE, Symbols.MICROPHONE, res.getString(R.string.ps_settings_microphone_title), text, RowValue.Toggle(on) { want ->
                     if (want) askMicrophone()
@@ -356,6 +357,9 @@ internal fun internetSignInScreen(ps5: Boolean) =
 
 /** Console-independent row values used by the screen for both PS4 and PS5. */
 internal object PsSettingsLogic {
+    /** Whether the Microphone row is on: the console hears nothing without Android's permission, which can be taken back. */
+    fun microphoneOn(stored: Any?, permitted: Boolean): Boolean = stored == true && permitted
+
     val allowed = mapOf(
         "list_resolution" to setOf("640x360", "1280x720", "1920x1080"),
         "list_fps" to setOf("30", "60"),

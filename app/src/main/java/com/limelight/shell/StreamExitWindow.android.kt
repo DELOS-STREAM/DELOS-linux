@@ -95,12 +95,13 @@ fun StreamExit.play(game: DelosStreamActivity, quit: Boolean, end: Runnable) {
             .setInterpolator(PathInterpolator(.16f, 1f, .3f, 1f)).start()
     }
     view.postDelayed({
+        feedback.release()
+        // Ended meanwhile, by itself or by the screen going off: what the player chose is done by the stream's own stop
         if (game.isFinishing) return@postDelayed
         arrive(StreamExit.Arrival(label, pcName))
         // As after any stream: on the main display after a stream on an external one, else a scale-up over the stream
         game.startActivity(StreamOutcome.homeIntent(game), StreamOutcome.homeOptions(game).toBundle())
         end.run()
-        feedback.release()
         // Gone with the stream window anyway; closed once the new UI has faded in over it
         view.postDelayed({ runCatching { dialog.dismiss() } }, StreamExit.CLOSE_AFTER_MS)
     }, if (appearance.reducedMotion) StreamExit.REDUCED_HAND_OVER_MS else StreamExit.HAND_OVER_MS)

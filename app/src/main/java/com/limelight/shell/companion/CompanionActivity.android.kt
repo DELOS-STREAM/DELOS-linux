@@ -107,6 +107,7 @@ class CompanionActivity : ComponentActivity() {
 @Composable
 private fun CompanionRoot() {
     val content by CompanionSession.content.collectAsState()
+    com.limelight.shell.ui.QuietAccessibility()
     content?.let { CompanionTheme(it.appearance) { CompanionContent(it.state(), inWindow = true) } }
 }
 

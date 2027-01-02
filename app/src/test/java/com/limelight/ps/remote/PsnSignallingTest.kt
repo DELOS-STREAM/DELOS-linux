@@ -99,6 +99,25 @@ class PsnSignallingTest {
         assertNull(PsnApi.customData1("!!"))
     }
 
+    /** PSN changes its answers without a word: what is missing or of another kind is left out, the rest stays usable. */
+    @Test fun damagedAnswersGiveWhatIsThere() {
+        fun consoles(json: String) = PsnApi.parseConsoles(JsonParser.parseString(json))
+        for (none in listOf("{}", "[]", "{\"clients\":{}}", "{\"clients\":[1,null,{}]}")) assertEquals(none, emptyList<PsnConsole>(), consoles(none))
+        assertEquals(emptyList<PsnConsole>(), PsnApi.parseConsoles(null))
+        assertEquals(listOf(PsnConsole("a", "", false), PsnConsole("b", "", false), PsnConsole("c", "Den", true)), consoles(
+            "{\"clients\":[{\"duid\":\"A\"},{\"duid\":\"B\",\"device\":7},{\"duid\":\"C\",\"device\":{\"name\":\"Den\",\"enabledFeatures\":[\"x\",\"remotePlay\"]}}]}"))
+
+        fun message(body: String) = PsnSessionMessage.parse("ver=1.0, type=text, body=$body")
+        for (none in listOf("", "[]", "{", "{\"reqId\":1}", "{\"action\":{}}")) assertNull(none, message(none))
+        assertEquals(PsnSessionMessage("OFFER", 0), message("{\"action\":\"OFFER\",\"connRequest\":[]}"))
+        val offer = message("{\"action\":\"OFFER\",\"reqId\":\"x\",\"error\":\"y\",\"connRequest\":{\"sid\":5,\"peerSid\":{},\"candidate\":[3," +
+            "{\"type\":\"UNKNOWN\",\"addr\":\"a\",\"port\":1},{\"type\":\"LOCAL\",\"addr\":\"192.168.1.2\",\"port\":9303}],\"localHashedId\":\"short\"}}")!!
+        assertEquals(listOf(PsCandidate(PsCandidate.Type.LOCAL, "192.168.1.2", 9303)), offer.candidates)
+        assertEquals(listOf(0, 0, 5, 0), listOf(offer.reqId, offer.error, offer.sid, offer.peerSid))
+        assertNull("no 20 bytes", offer.hashedId)
+        assertEquals(emptyList<PsCandidate>(), message("{\"action\":\"ACCEPT\",\"connRequest\":{\"candidate\":{}}}")!!.candidates)
+    }
+
     @Test fun tokens() {
         val duid = PsnAuth.newDuid(ByteArray(16) { 0xAB.toByte() })
         assertEquals(48, duid.length)

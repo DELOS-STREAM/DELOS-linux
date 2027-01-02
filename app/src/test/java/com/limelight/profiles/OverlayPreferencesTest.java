@@ -122,4 +122,21 @@ public class OverlayPreferencesTest {
         assertEquals(0.25f, cfg2.panOffsetX, 0.0001f);
         assertEquals(0.25f, cfg2.panOffsetY, 0.0001f);
     }
+
+    /** A backup reads everything at once: the profile's values over the base ones, and the base ones stay as they are. */
+    @Test
+    public void everythingAtOnceIsTheProfileOverTheBase() {
+        ProfilesManager pm = ProfilesManager.getInstance();
+        pm.load(ctx);
+        SharedPreferences base = android.preference.PreferenceManager.getDefaultSharedPreferences(ctx);
+        base.edit().putString("kept", "base").putString("changed", "base").commit();
+        SettingsProfile profile = new SettingsProfile(UUID.randomUUID(), "All", 0, 0, new java.util.HashMap<>(Map.of("changed", "profile", "added", "profile")));
+        pm.add(profile);
+        pm.setActive(profile.getUuid());
+        Map<String, ?> all = pm.getOverlayingSharedPreferences(ctx).getAll();
+        assertEquals("base", all.get("kept"));
+        assertEquals("profile", all.get("changed"));
+        assertEquals("profile", all.get("added"));
+        assertEquals("base", base.getString("changed", null));
+    }
 }

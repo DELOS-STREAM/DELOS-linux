@@ -86,6 +86,7 @@
     </string-array>
     <string name="ps_settings_microphone_title">Micrófono</string>
     <string name="ps_settings_microphone_description">Envía el micrófono del dispositivo a la consola para el chat de voz. Pide acceso la primera vez; se silencia en el menú del stream.</string>
+    <string name="ps_microphone_not_allowed">Android no permite que DELOS use el micrófono. Permítelo en los ajustes de la aplicación en Android.</string>
     <string name="ps_settings_visible_loss_title">Ignorar pérdidas reparadas</string>
     <string name="ps_settings_visible_loss_description">La tasa automática baja solo por pérdidas que la corrección de errores no pudo reparar, así unos pocos paquetes perdidos en Wi-Fi no restan calidad.</string>
     <string name="ps_settings_gyro_aim_title">Apuntado con giroscopio</string>

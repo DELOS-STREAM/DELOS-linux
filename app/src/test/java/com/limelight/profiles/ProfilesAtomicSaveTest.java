@@ -94,4 +94,53 @@ public class ProfilesAtomicSaveTest {
         assertEquals(1, names.length);
         assertEquals("profiles.json", names[0]);
     }
+
+    @Test
+    public void aDamagedFileLeavesTheProfilesThatAreThereAndTheNextSaveRepairsIt() throws Exception {
+        ProfilesManager manager = ProfilesManager.getInstance();
+        assertTrue(manager.load(context));
+        manager.add(profile("Handheld", null));
+        Files.write(file.toPath(), "{\"profiles\": [{".getBytes(StandardCharsets.UTF_8));
+        assertFalse(manager.load(context));
+        assertEquals("Handheld", manager.getProfiles().get(0).getName());
+        assertTrue(manager.save(context));
+
+        ProfilesManager.instance = null;
+        ProfilesManager fresh = ProfilesManager.getInstance();
+        assertTrue(fresh.load(context));
+        assertEquals("Handheld", fresh.getProfiles().get(0).getName());
+    }
+
+    @Test
+    public void withoutAPlaceForTheFileNothingIsPretendedToBeSaved() throws Exception {
+        ProfilesManager manager = ProfilesManager.getInstance();
+        assertTrue(manager.load(context));
+        assertFalse(manager.load(null));
+        assertFalse(manager.save(null));
+        File dir = file.getParentFile();
+        assertTrue(dir.delete());
+        // A file stands where the folder should be
+        assertTrue(dir.createNewFile());
+        try {
+            assertFalse(manager.save(context));
+        } finally {
+            assertTrue(dir.delete());
+            assertTrue(dir.mkdirs());
+        }
+    }
+
+    @Test
+    public void aFileThatCannotBeReadIsSaidSoAndKeepsTheProfiles() {
+        ProfilesManager manager = ProfilesManager.getInstance();
+        assertTrue(manager.load(context));
+        manager.add(profile("Handheld", null));
+        assertTrue(file.delete());
+        assertTrue(file.mkdir());
+        try {
+            assertFalse(manager.load(context));
+            assertEquals("Handheld", manager.getProfiles().get(0).getName());
+        } finally {
+            assertTrue(file.delete());
+        }
+    }
 }
