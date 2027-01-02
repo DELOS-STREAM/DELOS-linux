@@ -104,6 +104,9 @@ The state goes out with the touch that changes it and once per display frame whi
 change it is repeated three times, 25 ms apart, so a lost packet leaves nothing held. The stream menu, a lost window, Picture-in-Picture and a hidden overlay let
 everything go. The stream menu asks for each first finger whether it is its own (`GeranosControls.beginsMenuSwipe`) before the overlay sees it.
 
+The frames go on while a finger is down, for its deadlines; the picture is drawn again only when it changed (`redraw`): a control pressed, released or latched,
+a stick moved, or the controls on their way. A resting finger and a turn of the camera draw nothing. Test: `GeranosRedrawTest`.
+
 `GeranosControls.watch` tells where the visible controls stand, only when that changes (another layout or size, the drawer, a held extra button, shown or
 hidden, `makeRoom` for the statistics), never for a touch alone.
 
