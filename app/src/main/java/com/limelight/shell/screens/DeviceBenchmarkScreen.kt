@@ -715,7 +715,7 @@ private fun ResultLayout(fit: BenchmarkResultFit.Fit, above: Float, below: Float
     // C2: the groups' scroll; Run again keeps the focus and D-pad ↑ / ↓ scroll it (owner, 2026-12-14: no focus on the groups)
     val scroller = if (body != null) rememberScrollState() else null
     // Back from the device slide, and after a change between the stacked and the side by side layout (a new button), Run again has the focus
-    if (focus != null) InitialFocus(focus, key = layout == BenchmarkResultFit.Layout.W)
+    if (focus != null) InitialFocus(focus, key = layout.sideBySide)
     val enter: @Composable Modifier.(Int) -> Modifier = { if (measuring) this else staggerEntrance(it, baseDelay = 0, step = ENTRANCE_STEP) }
     val shownRange = if (layout.oneRange) range else if (table.twoRanges) TableRange.BOTH else TableRange.SDR
     val heading: @Composable (Boolean, Boolean) -> Unit = { start, withSwitch ->
@@ -743,29 +743,30 @@ private fun ResultLayout(fit: BenchmarkResultFit.Fit, above: Float, below: Float
             })
         }
     }
-    if (layout == BenchmarkResultFit.Layout.W) {
+    // A note stacked over the heat line beside Run again (1C: the full note; 2A2 and 2A beside the heading: the short one)
+    val footStack: @Composable (String) -> Unit = { note ->
+        Column(Modifier.enter(3), verticalArrangement = Arrangement.spacedBy(BenchmarkResultFit.FOOT_STACK.px)) {
+            BasicText(note, style = noteStyle(true), maxLines = 1, softWrap = false)
+            HeatLine(heat)
+        }
+    }
+    if (layout.sideBySide) {
         Row((if (slideHeight != null) Modifier.fillMaxWidth().heightIn(min = slideHeight) else Modifier),
             horizontalArrangement = Arrangement.spacedBy(BenchmarkResultFit.SPLIT_GAP.px, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.Start) {
-                heading(true, false)
+                if (layout == BenchmarkResultFit.Layout.W2A) ResultHeading(texts, noteMax, true, tabsWidth, frameRates, shown, onShown, measuring, small = true, note = false)
+                else heading(true, false)
                 Spacer(Modifier.height(BenchmarkResultFit.SPLIT_STACK.px))
                 again()
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 resultTable()
                 Spacer(Modifier.height(BenchmarkResultFit.HEAT_GAP.px))
-                heatLine()
+                if (layout == BenchmarkResultFit.Layout.W2A) footStack(texts.budget) else heatLine()
             }
         }
         return
-    }
-    // A note stacked over the heat line beside Run again (1C: the full note; 2A2: the short one)
-    val footStack: @Composable (String) -> Unit = { note ->
-        Column(Modifier.enter(3), verticalArrangement = Arrangement.spacedBy(BenchmarkResultFit.FOOT_STACK.px)) {
-            BasicText(note, style = noteStyle(true), maxLines = 1, softWrap = false)
-            HeatLine(heat)
-        }
     }
     // Stacked: the free height shared between the two gaps (as SpaceBetween), neither below its floor
     Column(if (measuring) Modifier else Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -12,6 +12,7 @@ import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +66,9 @@ class BenchmarkResultFitTest {
                     small + BenchmarkResultFit.TITLE_NOTE + note + BenchmarkResultFit.NOTE_TABS + tabs + pagerCard + pill + floors)
                 Layout.P2A2 -> Need(fit, maxOf(tabsWidth, t, budgetWidth + BenchmarkResultFit.FOOT_GAP + pillWidth),
                     small + BenchmarkResultFit.NOTE_TABS + tabs + pagerCard + stacked + floors)
+                Layout.W2A -> Need(fit, maxOf(tabsWidth, titleWidth) + BenchmarkResultFit.SPLIT_GAP + t,
+                    maxOf(small + BenchmarkResultFit.NOTE_TABS + tabs + BenchmarkResultFit.SPLIT_STACK + pill,
+                        pagerCard + BenchmarkResultFit.HEAT_GAP + note + BenchmarkResultFit.FOOT_STACK + heat))
                 Layout.C2 -> {
                     val body = BenchmarkResultFit.minBody(groups)
                     Need(fit, maxOf(tabsWidth, t), head + 16f + 58f + 1f + body + 16f + BenchmarkResultFit.HEAT_GAP + heat + pill + floors,
@@ -78,6 +82,17 @@ class BenchmarkResultFitTest {
     private fun area(width: Float, height: Float): Pair<Float, Float> {
         val area = contentArea(height, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR, FocusSpacing.PILL.reach(PILL_HEIGHT))
         return (width - 2f * Compact.SIDE) to (area.height - BenchmarkResultFit.SLIDE_TOP)
+    }
+
+    @Test fun aPhonePutsThePagerBesideTheHeading() {
+        // Too low for 1C and the stacked pager, wide enough for the heading beside the pager (an iPhone scrolled, 2027-01-02)
+        fun need(layout: Layout, width: Float, height: Float) = Need(BenchmarkResultFit.Fit(layout, 0f, 0f, 0f), width, height)
+        val needs = listOf(need(Layout.P1C, 1340f, 455f), need(Layout.P2A, 650f, 538f), need(Layout.P2A2, 641f, 498f), need(Layout.W2A, 1243f, 331f),
+            need(Layout.C2, 1016f, 600f))
+        assertEquals(Layout.W2A, BenchmarkResultFit.choose(needs.asSequence(), 1400f, 449f).fit.layout)
+        assertEquals(Layout.P1C, BenchmarkResultFit.choose(needs.asSequence(), 1445f, 468f).fit.layout)
+        // Where nothing fits it is never the one that scrolls
+        assertFalse(BenchmarkResultFit.choose(needs.asSequence(), 1150f, 300f).fit.layout.sideBySide)
     }
 
     private fun choose(width: Float, height: Float, taller: Float = 0f): Need {

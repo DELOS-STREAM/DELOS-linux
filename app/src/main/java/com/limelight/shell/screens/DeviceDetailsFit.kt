@@ -30,6 +30,12 @@ internal object DeviceDetailsFit {
          * 2026-12-15, prototype `build/focus-air-protos/details`, B): Thor's lower screen at 130 %, and a title too wide for one line.
          */
         PAGES_SMALL(true),
+
+        /**
+         * [SIDE] with lower rows and the value column in the width left (a phone: wide and low). Only where it fits: when nothing does,
+         * [PAGES_SMALL] scrolls.
+         */
+        SIDE_LOW(false),
     }
 
     /** The title → note gap, and F2's design gaps: heading → table, table → OK. */
@@ -45,6 +51,16 @@ internal object DeviceDetailsFit {
     const val SIDE_GAP = 64f
     const val HEAD_MIN = 460f
 
+    /** [Layout.SIDE_LOW]'s table: the label column, the card's padding, the rows' least height, and how narrow its value column may get. */
+    const val LOW_LABEL = 250f
+    const val LOW_PAD = 28f
+    const val LOW_ROW = 58f
+    const val LOW_VALUE_MIN = 400f
+
+    /** [Layout.SIDE_LOW]'s value column beside a heading [head] wide in an area [area] wide, at most [most]. */
+    fun lowValue(area: Float, head: Float, most: Float): Float =
+        minOf(maxOf(area - head - SIDE_GAP - LOW_LABEL - 2f * LOW_PAD, LOW_VALUE_MIN), most)
+
     /** [Layout.PAGES_FOOT]: between the note and OK; the row is at least this wide (else the card's width). */
     const val FOOT_GAP = 48f
     const val FOOT_MIN = 700f
@@ -58,12 +74,12 @@ internal object DeviceDetailsFit {
     /** A layout as measured ([HEAD] / [FOOT] for [Layout.TODAY] and [Layout.SIDE], the floors for the pages): its [width] and [height]. */
     data class Need(val layout: Layout, val width: Float, val height: Float)
 
-    /** The first of [needs] that fits an area [width] × [height]; when none does, the last one. */
+    /** The first of [needs] that fits an area [width] × [height]; when none does, the last stacked one. */
     fun choose(needs: Sequence<Need>, width: Float, height: Float): Need {
         var last: Need? = null
         for (need in needs) {
             if (need.width <= width + .01f && need.height <= height + .01f) return need
-            last = need
+            if (last == null || need.layout != Layout.SIDE_LOW) last = need
         }
         return checkNotNull(last)
     }
