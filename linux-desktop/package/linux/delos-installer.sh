@@ -37,6 +37,7 @@ Usage: delos-installer.sh [options]
   --ui UI          kdialog, zenity, terminal, or machine (no questions; one line per event on standard output:
                    "progress PERCENT TEXT", "say TEXT", "note TEXT", "error TEXT", "done installed|removed")
   --classic        the system's dialogs instead of the DELOS installer window
+  --refresh-art    replace an earlier release's DELOS artwork in Steam by this one's, and end (the update inside DELOS)
   --status         print what is installed and what this system offers, as key=value lines, and end
   -h, --help       this help
 USAGE
@@ -89,6 +90,7 @@ parse_args() {
             --rollback) action=rollback ;;
             --uninstall) action=uninstall ;;
             --status) action=status ;;
+            --refresh-art) action=refresh-art ;;
             --classic) classic=1 ;;
             --yes|-y|--non-interactive) interactive=0 ;;
             --launch) launch=yes ;;
@@ -525,6 +527,27 @@ steam_add() {
     return 0
 }
 
+# steam_refresh_art ART: in every account, an earlier release's DELOS artwork (ART/replaced.txt: exactly those bytes) gives way to ART's;
+# a player's own picture stays. Steam may run. The same rules as SteamArt.kt, which does it at each start, except in the Flatpak: its
+# sandbox does not reach Steam's folders.
+steam_refresh_art() {
+    local source suffix size hash user file name
+    [[ -f $1/replaced.txt ]] || return 0
+    while read -r source suffix size hash; do
+        [[ -n $source && $source != '#'* && -f $1/$source ]] || continue
+        while IFS= read -r user; do
+            for file in "$user"/grid/[0-9]*"$suffix"; do
+                name=${file##*/}
+                [[ ${name%"$suffix"} =~ ^[0-9]+$ && -f $file && ! -L $file ]] || continue
+                # The size first: of a player's own pictures not one is read
+                [[ $(stat -c %s -- "$file") == "$size" && $(sha256sum < "$file") == "$hash "* ]] || continue
+                if ! { cp -- "$1/$source" "$file.delos-new" && chmod --reference="$file" -- "$file.delos-new" &&
+                    mv -fT -- "$file.delos-new" "$file"; } 2>/dev/null; then rm -f -- "$file.delos-new"; fi
+            done
+        done < <(steam_users)
+    done < "$1/replaced.txt"
+}
+
 steam_remove() {
     local users=() user appid found=0 was_running=0
     mapfile -t users < <(steam_users all)
@@ -804,6 +827,7 @@ install_delos() {
         progress 85 "Adding DELOS to Steam"
         steam_add
     fi
+    steam_refresh_art "$art" || true
     progress 100 "Done"
     progress_end
     if [[ $backend == machine ]]; then
@@ -879,6 +903,8 @@ main() {
     local system pretty state choice
     parse_args "$@"
     if [[ $action == help ]]; then usage; return 0; fi
+    # Before the log is begun anew: it keeps the last installation's
+    if [[ $action == refresh-art ]]; then steam_refresh_art "$(dirname -- "${BASH_SOURCE[0]}")/steam-art"; return 0; fi
     [[ $(uname -m) == x86_64 ]] || { printf 'DELOS for Linux needs an x86-64 computer; this one is %s.\n' "$(uname -m)" >&2; exit 1; }
     choose_ui
     state=${XDG_STATE_HOME:-$HOME/.local/state}/delos

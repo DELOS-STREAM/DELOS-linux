@@ -495,4 +495,6 @@ rendered from the landscape of the DELOS launch film, approved by the owner (202
 `fe1d9ab762158844d69c7f47b9e9ac1ef85f2479c5a0914992b4a5360d608ee2`, wide
 `fd1e8ec084a2cd89664c14cce2766facbe5ebd6924cea50840020f41f8815359`, hero
 `71aad5eaf3fd75946df98c568b42b09145fbc2357313583d875133483961ad1a`, logo
-`ff9b97ca1ea0a38441e6d4d98dfe6822142606c3ffaccc2c7dea9f678f48b1cb`. Licence: the repository's GPL-3.0.
+`ff9b97ca1ea0a38441e6d4d98dfe6822142606c3ffaccc2c7dea9f678f48b1cb`. Licence: the repository's GPL-3.0. Artwork of an earlier
+release that DELOS finds in a player's Steam (exactly the files `steam-art/replaced.txt` names by size and SHA-256) is replaced by these
+([UPDATES.md](UPDATES.md#delos-for-linux)); a new set adds the one it replaces to that list.

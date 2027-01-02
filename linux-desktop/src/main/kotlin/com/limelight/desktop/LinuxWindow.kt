@@ -202,6 +202,8 @@ fun runLinuxShell(args: Array<String>) {
     }, "DELOS exit"))
     // Settings greys out DELOS Pearl and DELOS Tide that this GPU cannot fit (GpuFit): its benchmark of their real passes
     com.limelight.binding.video.LinuxGpuBenchmark.install()
+    // A player who has DELOS in Steam gets a new release's artwork there
+    if (single) SteamArt.refreshLater()
     application {
         val shell = remember {
             LinuxShell(dataDir, LinuxDataDirs.cache(), systemLanguages).also { created ->

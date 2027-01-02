@@ -94,9 +94,24 @@ class LinuxInstallTest {
         val (installer, outcomes, restarts) = installer(LinuxInstall.Flatpak, runner)
         installer.install(File("/cache/updates/delos-linux-1.8.0-x86_64.flatpak"))
         assertEquals(listOf("flatpak-spawn", "--host", "flatpak", "install", "--user", "-y", "--reinstall", "--bundle",
-            "/cache/updates/delos-linux-1.8.0-x86_64.flatpak"), runner.ran.single())
+            "/cache/updates/delos-linux-1.8.0-x86_64.flatpak"), runner.ran.first())
         assertEquals(listOf(InstallOutcome.SUCCESS), outcomes)
         assertEquals(listOf(listOf("flatpak-spawn", "--host", "flatpak", "run", LinuxInstall.Flatpak.ID)), restarts)
+    }
+
+    /** Run for real against a host without that Flatpak: the artwork in Steam is no reason to call an installed update failed. */
+    @Test
+    fun `the Flatpak's artwork in Steam never fails the update`() {
+        val refresh = LinuxInstall.Flatpak.installCommands(File("/cache/x.flatpak"), File(home, "work")).last()
+        assertEquals(0, ProcessRunner.SYSTEM.run(refresh) {})
+        // The host's side of it, with stand-ins for flatpak-spawn and flatpak
+        val bin = File(home, "bin").apply { mkdirs() }
+        val bundle = File(home, "flat pak/files/lib/delos").apply { mkdirs() }
+        File(bundle, "delos-installer.sh").writeText("printf '%s' \"\$1\" > '${File(home, "ran").path}'")
+        File(bin, "flatpak-spawn").apply { writeText("#!/bin/sh\nshift\nexec \"\$@\"\n"); setExecutable(true) }
+        File(bin, "flatpak").apply { writeText("#!/bin/sh\necho '${File(home, "flat pak").path}'\n"); setExecutable(true) }
+        assertEquals(0, ProcessRunner.SYSTEM.run(listOf("env", "PATH=${bin.path}:${System.getenv("PATH")}") + refresh) {})
+        assertEquals("--refresh-art", File(home, "ran").readText())
     }
 
     @Test

@@ -1,0 +1,6 @@
+# The Steam artwork earlier releases shipped: what replaces it here, the end of its name in Steam's grid folder (after the
+# shortcut's id), its size and its SHA-256. SteamArt.kt and delos-installer.sh replace exactly these files. 1.7.0 to 1.8.0:
+cover.png p.png 289727 412f2399e497503b32bcbe356e774383e957d62540c198259b0a3f09d6e411aa
+wide.png .png 304824 e9db5add6da819e8d8a1a7eafbf5381ed83fface03d4fe17bf195a336769a9ef
+hero.png _hero.png 2163593 6b6d53217eba3afd4d7e89b81eb0550eabf2552bb305c7313e79e52ffcc6bf84
+logo.png _logo.png 57183 a1171110f0cd6b98839731aa65a17ef69b0cada8a718ab7b62dddb0a2eff7e4b
