@@ -1,5 +1,19 @@
 # Linux port bug status
 
+## 2026-12-15 — idle inhibition diagnostic detail (#42)
+
+GIO calls discarded their GError, hiding desktop failures behind generic messages.
+LinuxIdleInhibition now logs the operation, desktop UTF-8 message, domain and code,
+and frees each GError in finally. Address, connection, variant and request cleanup
+and both ScreenSaver paths / Portal fallback remain in place. Portal response
+refusals and timeouts also have explicit diagnostics. Streaming remains available
+when inhibition fails. No Android/shared resource change is required for Linux IPC.
+
+Fourteen focused JNA/lifecycle tests pass, using real GLib errors/variants and
+controlled desktop replies; no full suite or application/native build. Full timeout,
+post-disconnect sleep and SteamOS acceptance remain pending; see
+[physical gate](docs/LINUX_STREAM_ACCEPTANCE.md#display-idle-inhibition).
+
 ## Preview 39 — packaging privacy/source defects corrected
 
 Native assertion paths and an accidentally copied Python bytecode cache exposed
