@@ -290,6 +290,20 @@ frame of the interface's own clock from the first press to the last, old and new
 Part of the longest frames was no tab at all: Skiko asks for a full garbage collection every 30 s while it draws, which held everything for 46 to 68 ms. It runs beside the
 interface now (`-XX:+ExplicitGCInvokesConcurrent` in both launchers): 10 and 12 ms in the two longest.
 
+DELOS for Linux on a Steam Deck (1280 × 800, 90 Hz, Game Mode), Settings, L1 / R1, 4 to the right and 4 back 0.44 s apart, 2027-01-02: refreshes without a
+frame of the interface's own clock from the first press to the last, old and new by turns, two starts each (the code is compiled while it runs, so the first passes are slower):
+
+| Pass after the start | Missed, before | after | Longest frame, before | after |
+|---|---|---|---|---|
+| first | 37, 36 % | **18, 22 %** | 60, 67 ms | 35, 43 ms |
+| second | 20, 20 % | **4, 6 %** | 46, 49 ms | 28, 30 ms |
+| third | 11, 12 % | **3, 2 %** | 36, 37 ms | 25, 25 ms |
+| fourth to sixth | 5 to 11 % | **1 to 3 %** | 76, 70 ms | 28, 25 ms |
+| presses 1.2 s apart, after those | 2, 2 % | **0.3, 0.2 %** | 28, 40 ms | 18, 17 ms |
+
+Part of the longest frames was no tab at all: Skiko asks for a full garbage collection every 30 s while it draws, which held everything for 46 to 68 ms. It runs beside the
+interface now (`-XX:+ExplicitGCInvokesConcurrent` in both launchers): 10 and 12 ms in the two longest.
+
 ## Unverified
 
 - The floor of the class (Mali-G31 MP2, PowerVR GE9215): not measured.
