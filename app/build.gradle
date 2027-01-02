@@ -102,12 +102,12 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
-            resValue "string", "app_label", "Delos Debug"
+            resValue "string", "app_label", "DELOS DEBUG"
         }
         release {
             // The applicationId is set in defaultConfig above, so release builds need no suffix.
             // No signingConfig on purpose: the release APK is built unsigned and signed outside the repository.
-            resValue "string", "app_label", "Delos"
+            resValue "string", "app_label", "DELOS"
 
             // R8 with resource shrinking; the keep rules for reflection (Gson) and JNI are in proguard-rules.pro
             minifyEnabled true
@@ -123,7 +123,7 @@ android {
             // -Pdelos.benchId=.lat: an app of its own beside the debug one, for a test that must not touch its pairings
             applicationIdSuffix project.findProperty('delos.benchId') ?: ".debug"
             versionNameSuffix "-bench"
-            resValue "string", "app_label", "Delos Bench"
+            resValue "string", "app_label", "DELOS BENCH"
             matchingFallbacks = ['release']
             // -Pdelos.readableProfile: names kept and no R8 optimisation, for attributing a profile (slower than release)
             if (project.hasProperty('delos.readableProfile')) proguardFile 'proguard-bench.pro'

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.PointF;
 import android.hardware.BatteryState;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -23,6 +24,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.util.SparseArray;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyEvent;
@@ -886,15 +888,31 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 currentControllers &= ~(1 << context.controllerNumber);
             }
 
+            // While the host still has its player
+            releaseTouches(context);
+
             // If this device sent data as a gamepad, tell the host without it. This must follow the clearing of the currentControllers entry, so
-            // a player who has nothing else to play with is removed on the server PC. A state, whatever it did with the mouse (destroy() ends that)
-            if (context.assignedControllerNumber) {
-                final boolean mouse = context.mouseEmulationActive;
-                context.mouseEmulationActive = false;
-                sendFusedState(context);
-                context.mouseEmulationActive = mouse;
-            }
+            // a player who has nothing else to play with is removed on the server PC
+            if (context.assignedControllerNumber) sendPlayerState(context.controllerNumber);
         }
+    }
+
+    /**
+     * Lifts the touchpad fingers of [context], which has gone or whose input goes elsewhere: their own lift never gets here. One that another
+     * controller of the same player holds too stays that controller's. What the fingers still do until they come down anew is not the host's.
+     */
+    private void releaseTouches(InputDeviceContext context) {
+        for (int i = 0; i < context.touches.size(); i++) {
+            final int finger = context.touches.keyAt(i);
+            boolean held = false;
+            for (InputDeviceContext other : inputDeviceContexts.all()) {
+                held |= other != context && other.controllerNumber == context.controllerNumber && other.touches.indexOfKey(finger) >= 0;
+            }
+            final PointF at = context.touches.valueAt(i);
+            if (!held) conn.sendControllerTouchEvent((byte) context.controllerNumber, MoonBridge.LI_TOUCH_EVENT_UP, finger, at.x, at.y, 0);
+            context.touchesKept |= 1 << finger;
+        }
+        context.touches.clear();
     }
 
     private boolean isAssociatedJoystick(InputDevice originalDevice, InputDevice possibleAssociatedJoystick) {
@@ -1815,22 +1833,25 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     context.inputMap = buttons & ~fresh | ControllerPacket.SPECIAL_BUTTON_FLAG;
                     if ((fresh & L2_PULLED) != 0) context.leftTrigger = 0;
                     if ((fresh & R2_PULLED) != 0) context.rightTrigger = 0;
-                    sendFusedState(context);
+                    sendState(context);
                     context.inputMap = buttons | ControllerPacket.SPECIAL_BUTTON_FLAG;
                     context.leftTrigger = left;
                     context.rightTrigger = right;
                 }
             }
-            sendFusedState(originalContext);
+            sendState(originalContext);
         }
     }
 
-    /** Holds inputLock. */
-    private void sendFusedState(GenericControllerContext originalContext) {
-        assignControllerNumberIfNeeded(originalContext);
+    /** What [context] holds now goes out: to the host's mouse while it is one, and its player's state either way. Holds inputLock. */
+    private void sendState(GenericControllerContext context) {
+        assignControllerNumberIfNeeded(context);
+        if (context.mouseEmulationActive) emulateMouse(context);
+        sendPlayerState(context.controllerNumber);
+    }
 
-        // Take the context's controller number and fuse all inputs with the same number
-        short controllerNumber = originalContext.controllerNumber;
+    /** All that player [controllerNumber] holds, without his controllers that are the mouse now; neutral where nothing is left. Holds inputLock. */
+    private void sendPlayerState(short controllerNumber) {
         int inputMap = 0;
         byte leftTrigger = 0;
         byte rightTrigger = 0;
@@ -1845,7 +1866,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         for (InputDeviceContext context : inputDeviceContexts.all()) {
             if (context.assignedControllerNumber &&
                     context.controllerNumber == controllerNumber &&
-                    context.mouseEmulationActive == originalContext.mouseEmulationActive) {
+                    !context.mouseEmulationActive) {
                 inputMap |= context.hostButtons();
                 leftTrigger = stronger(leftTrigger, context.leftTrigger);
                 rightTrigger = stronger(rightTrigger, context.rightTrigger);
@@ -1858,7 +1879,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         for (UsbDeviceContext context : usbDeviceContexts.all()) {
             if (context.assignedControllerNumber &&
                     context.controllerNumber == controllerNumber &&
-                    context.mouseEmulationActive == originalContext.mouseEmulationActive) {
+                    !context.mouseEmulationActive) {
                 inputMap |= context.hostButtons();
                 leftTrigger = stronger(leftTrigger, context.leftTrigger);
                 rightTrigger = stronger(rightTrigger, context.rightTrigger);
@@ -1868,7 +1889,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 rightStickY = maxByMagnitude(rightStickY, context.rightStickY);
             }
         }
-        if (defaultContext.controllerNumber == controllerNumber) {
+        if (defaultContext.controllerNumber == controllerNumber && !defaultContext.mouseEmulationActive) {
             inputMap |= defaultContext.hostButtons();
             leftTrigger = stronger(leftTrigger, defaultContext.leftTrigger);
             rightTrigger = stronger(rightTrigger, defaultContext.rightTrigger);
@@ -1878,92 +1899,35 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             rightStickY = maxByMagnitude(rightStickY, defaultContext.rightStickY);
         }
 
-        if (originalContext.mouseEmulationActive) {
-            int changedMask = inputMap ^  originalContext.mouseEmulationLastInputMap;
+        sendControllerState(controllerNumber, inputMap,
+                leftTrigger, rightTrigger,
+                leftStickX, leftStickY,
+                rightStickX, rightStickY);
+    }
 
-            boolean aDown = (inputMap & ControllerPacket.A_FLAG) != 0;
-            boolean bDown = (inputMap & ControllerPacket.B_FLAG) != 0;
+    /** [context] is the mouse: its own buttons click and scroll, never those of the on-screen controls or of the player's other controller. Holds inputLock. */
+    private void emulateMouse(GenericControllerContext context) {
+        final int inputMap = context.hostButtons();
+        final int changed = inputMap ^ context.mouseEmulationLastInputMap, pressed = changed & inputMap;
+        context.mouseEmulationLastInputMap = inputMap;
 
-            boolean xDown = (inputMap & ControllerPacket.X_FLAG) != 0;
-            boolean yDown = (inputMap & ControllerPacket.Y_FLAG) != 0;
-
-            originalContext.mouseEmulationLastInputMap = inputMap;
-
-            // Set the flag for the fixed pixel mouse movement while X_FLAG button is pressed
-            if((changedMask & ControllerPacket.X_FLAG) != 0)
-            {
-                // Set true when pressed
-                if( xDown ) {
-                    originalContext.mouseEmulationXDown = true;
-                }
-                // Set false when released
-                else
-                {
-                    originalContext.mouseEmulationXDown = false;
-                }
-            }
-
-            if((changedMask & ControllerPacket.Y_FLAG) != 0)
-            {
-                if( yDown )
-                {
-                    // Double the pixel multiplier every button press
-                    originalContext.mouseEmulationPixelMultiplier *= 2;
-                    if( originalContext.mouseEmulationPixelMultiplier > 255 )
-                    {
-                        // Reset the multiplier back to 1 if it gets too big
-                        originalContext.mouseEmulationPixelMultiplier = 1;
-                    }
-                }
-                else {
-                    // Do nothing as this is when the button is released; Holding the button will not continuously increase the pixel multiplier
-                }
-            }
-            if ((changedMask & ControllerPacket.A_FLAG) != 0) {
-                if (aDown) {
-                    conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                }
-                else {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-                }
-            }
-            if ((changedMask & ControllerPacket.B_FLAG) != 0) {
-                if (bDown) {
-                    conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
-                }
-                else {
-                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
-                }
-            }
-            if ((changedMask & ControllerPacket.UP_FLAG) != 0) {
-                if ((inputMap & ControllerPacket.UP_FLAG) != 0) {
-                    conn.sendMouseScroll((byte) 1);
-                }
-            }
-            if ((changedMask & ControllerPacket.DOWN_FLAG) != 0) {
-                if ((inputMap & ControllerPacket.DOWN_FLAG) != 0) {
-                    conn.sendMouseScroll((byte) -1);
-                }
-            }
-            if ((changedMask & ControllerPacket.RIGHT_FLAG) != 0) {
-                if ((inputMap & ControllerPacket.RIGHT_FLAG) != 0) {
-                    conn.sendMouseHScroll((byte) 1);
-                }
-            }
-            if ((changedMask & ControllerPacket.LEFT_FLAG) != 0) {
-                if ((inputMap & ControllerPacket.LEFT_FLAG) != 0) {
-                    conn.sendMouseHScroll((byte) -1);
-                }
-            }
-
-            sendControllerState(controllerNumber, 0, (byte) 0, (byte) 0, (short) 0, (short) 0, (short) 0, (short) 0);
+        // X held moves the mouse a fixed number of pixels, each press of Y doubles it
+        context.mouseEmulationXDown = (inputMap & ControllerPacket.X_FLAG) != 0;
+        if ((pressed & ControllerPacket.Y_FLAG) != 0) {
+            context.mouseEmulationPixelMultiplier *= 2;
+            if (context.mouseEmulationPixelMultiplier > 255) context.mouseEmulationPixelMultiplier = 1;
         }
-        else {
-            sendControllerState(controllerNumber, inputMap,
-                    leftTrigger, rightTrigger,
-                    leftStickX, leftStickY,
-                    rightStickX, rightStickY);
-        }
+        emulateMouseButton(changed, pressed, ControllerPacket.A_FLAG, MouseButtonPacket.BUTTON_LEFT);
+        emulateMouseButton(changed, pressed, ControllerPacket.B_FLAG, MouseButtonPacket.BUTTON_RIGHT);
+        if ((pressed & ControllerPacket.UP_FLAG) != 0) conn.sendMouseScroll((byte) 1);
+        if ((pressed & ControllerPacket.DOWN_FLAG) != 0) conn.sendMouseScroll((byte) -1);
+        if ((pressed & ControllerPacket.RIGHT_FLAG) != 0) conn.sendMouseHScroll((byte) 1);
+        if ((pressed & ControllerPacket.LEFT_FLAG) != 0) conn.sendMouseHScroll((byte) -1);
+    }
+
+    private void emulateMouseButton(int changed, int pressed, int flag, byte mouseButton) {
+        if ((pressed & flag) != 0) conn.sendMouseButtonDown(mouseButton);
+        else if ((changed & flag) != 0) conn.sendMouseButtonUp(mouseButton);
     }
 
     private final int REMAP_IGNORE = -1;
@@ -2409,15 +2373,31 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     private boolean sendTouchpadEventForPointer(InputDeviceContext context, MotionEvent event, byte touchType, int pointerIndex) {
+        final int finger = event.getPointerId(pointerIndex);
+        if (touchType == MoonBridge.LI_TOUCH_EVENT_DOWN) {
+            // An external display's menu leaves the touchpad's events to the stream
+            if (inputSuspended || gestures.isStreamMenuOpen()) context.touchesKept |= 1 << finger;
+            else context.touchesKept &= ~(1 << finger);
+        }
+        if ((context.touchesKept & 1 << finger) != 0) return true;
         float normalizedX = normalizeRawValueWithRange(event.getX(pointerIndex), context.touchpadXRange);
         float normalizedY = normalizeRawValueWithRange(event.getY(pointerIndex), context.touchpadYRange);
         float normalizedPressure = context.touchpadPressureRange != null ?
                 normalizeRawValueWithRange(event.getPressure(pointerIndex), context.touchpadPressureRange)
                 : 0;
 
-        return conn.sendControllerTouchEvent((byte)context.controllerNumber, touchType,
-                event.getPointerId(pointerIndex),
-                normalizedX, normalizedY, normalizedPressure) != MoonBridge.LI_ERR_UNSUPPORTED;
+        if (conn.sendControllerTouchEvent((byte)context.controllerNumber, touchType, finger,
+                normalizedX, normalizedY, normalizedPressure) == MoonBridge.LI_ERR_UNSUPPORTED) {
+            return false;
+        }
+        if (touchType == MoonBridge.LI_TOUCH_EVENT_UP || touchType == MoonBridge.LI_TOUCH_EVENT_CANCEL) {
+            context.touches.remove(finger);
+        } else {
+            PointF at = context.touches.get(finger);
+            if (at == null) context.touches.put(finger, at = new PointF());
+            at.set(normalizedX, normalizedY);
+        }
+        return true;
     }
 
     public boolean tryHandleTouchpadEvent(MotionEvent event) {
@@ -2532,6 +2512,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
         else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             // Cancel impacts all active pointers
+            context.touches.clear();
+            context.touchesKept = 0;
             return conn.sendControllerTouchEvent((byte)context.controllerNumber, MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL,
                     0, 0, 0, 0) != MoonBridge.LI_ERR_UNSUPPORTED;
         }
@@ -4147,6 +4129,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         for (UsbDeviceContext context : usbDeviceContexts.all()) releaseGuide(context);
         for (InputDeviceContext context : inputDeviceContexts.all()) {
             releaseGuide(context);
+            releaseTouches(context);
             if (!context.holdsAnything()) continue;
             clearControllerState(context);
             if (context.guideHeld()) context.inputMap = ControllerPacket.SPECIAL_BUTTON_FLAG;
@@ -4270,6 +4253,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         InputDevice.MotionRange touchpadXRange;
         InputDevice.MotionRange touchpadYRange;
         InputDevice.MotionRange touchpadPressureRange;
+        /** The touchpad's fingers the host has down, by their pointer id, at their last place there. */
+        SparseArray<PointF> touches = new SparseArray<>();
+        /** The fingers kept from the host until they come down anew, a bit each ({@link #releaseTouches}). */
+        int touchesKept;
 
         public boolean isNonStandardDualShock4;
         public boolean usesLinuxGamepadStandardFaceButtons;
@@ -4628,6 +4615,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             // Copy state initialized in reportControllerArrival()
             this.needsClickpadEmulation = oldContext.needsClickpadEmulation;
             this.playStationPad = oldContext.playStationPad;
+            this.touches = oldContext.touches;
+            this.touchesKept = oldContext.touchesKept;
 
             // Re-enable sensors on the new context
             enableSensors();

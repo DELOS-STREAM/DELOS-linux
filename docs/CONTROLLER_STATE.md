@@ -144,6 +144,8 @@ These are the places a PlayStation emulation differs from an Xbox one. They are 
 | The stream menu takes the input, also on an external display, where no focus goes | `ControllerHandler.releaseHeld`: a neutral state for every controller Android drives. One over USB is let go with its next report, triggers too, and a button still held when the menu has gone is no press until it is pressed anew |
 | A Start held long ends with a lost focus | It is let go; it turns no mouse emulation on |
 | A USB controller is unplugged | A neutral state, and the menu hears its buttons go, so none counts as held for the shortcut |
+| A controller leaves, or the stream menu or the Full keyboard takes the input, with a finger on its touchpad | The finger lifts at its last place (`releaseTouches`), unless another controller of the same player still holds the same one. What it does after that is not sent until it comes down anew |
+| A controller is the mouse (Start held long) | Only its own buttons click and scroll. Its player's state goes on with what his other controller and the on-screen controls hold, neutral where there is nothing else (`sendPlayerState`) |
 | Two controllers of one player | The buttons of both, of every axis and trigger the stronger one. The states are read and sent under one lock (`inputLock`): USB controllers report on threads of their own, and an older state sent last would press a released button again |
 | A gamepad beside a handheld's own controls leaves | Both were player 1; he stays for the own controls once they have played (`ownControlsPlay`). Without that the host dropped him, and everything the handheld sent after it. The host hears what he still holds, not zeros (`release`), and no later state counts the one that left |
 | The next controller takes a player the PC has kept | The PC keeps his pad, whatever kind it is, and does not ask for motion again: what it asked for is kept per player (`gyroPlayers`, `accelPlayers`) and goes to the controller that gets his number. A console asks once a stream, so there it outlives the player's absence too |
@@ -152,7 +154,7 @@ These are the places a PlayStation emulation differs from an Xbox one. They are 
 | Picture-in-Picture | No motion sensor runs, for USB controllers too, whatever the host asks for or Android changes meanwhile |
 | The stream has ended | Nothing: no report, tap or timer sends any more |
 
-Tests: `PadSequencesTest`, `TouchControlsPlayerTest`.
+Tests: `PadSequencesTest`, `PadLeavesNothingHeldTest`, `TouchControlsPlayerTest`.
 
 ## Diagnostics (always on, cheap)
 

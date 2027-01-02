@@ -140,6 +140,12 @@ class GeranosControls(
         private var from = FloatArray(0)
         private var glided = 1f
 
+        /** What the fingers change of the picture, as drawn last: the controls that are down and that stay down by themselves, a bit each, and the sticks. */
+        private var drawnOn = 0
+        private var drawnLatched = 0
+        private val drawnLeft = DrawnStick()
+        private val drawnRight = DrawnStick()
+
         /** The controls the [watcher] knows, a bit each; 0 while hidden. */
         private var placed = 0
         private var ticking = false
@@ -190,7 +196,8 @@ class GeranosControls(
             touch = next
             visible = FloatArray(layout.controls.size) { if (next.shown(layout.controls[it])) 1f else 0f }
             findPlaces(anew = true)
-            if (entered != entry) wake() else invalidate()
+            redraw(anew = true)
+            if (entered != entry) wake()
         }
 
         private val entry get() = if (up) 1f else 0f
@@ -200,6 +207,7 @@ class GeranosControls(
             if (!animated) entered = 1f
             visibility = VISIBLE
             findPlaces()
+            redraw(anew = true)
             wake()
         }
 
@@ -223,6 +231,7 @@ class GeranosControls(
             from = drawn
             glided = if (glide && up) 0f else 1f
             findPlaces(anew = true)
+            redraw(anew = true)
             wake()
         }
 
@@ -278,6 +287,7 @@ class GeranosControls(
             touch?.reset()
             send()
             findPlaces()
+            redraw()
         }
 
         override fun onDetachedFromWindow() {
@@ -312,6 +322,7 @@ class GeranosControls(
             // A press goes out with its touch, not with the next frame
             send()
             findPlaces()
+            redraw()
             wake()
             return true
         }
@@ -326,8 +337,27 @@ class GeranosControls(
         private fun mmX(x: Float) = (x - insetLeft) / pxPerMm
         private fun mmY(y: Float) = y / pxPerMm
 
-        private fun wake() {
+        private fun isOn(control: GeranosControl, touch: GeranosTouch) =
+            touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open) || (control.button == GeranosButton.TOUCHPAD && touch.padHeld)
+
+        /** Draws again if a finger changed the picture, or [anew]: the controls moved, appear or go. A finger that rests changes nothing. */
+        private fun redraw(anew: Boolean = false) {
+            val touch = touch ?: return
+            var on = 0
+            var latched = 0
+            touch.layout.controls.forEachIndexed { i, control ->
+                if (isOn(control, touch)) on = on or (1 shl i)
+                if (touch.isLatched(control.button)) latched = latched or (1 shl i)
+            }
+            val left = drawnLeft.take(touch.left)
+            val right = touch.right?.let(drawnRight::take) == true
+            if (!anew && !left && !right && on == drawnOn && latched == drawnLatched) return
+            drawnOn = on
+            drawnLatched = latched
             invalidate()
+        }
+
+        private fun wake() {
             if (ticking) return
             ticking = true
             lastFrame = 0
@@ -358,7 +388,7 @@ class GeranosControls(
                     if (abs(goal - visible[i]) < .01f) visible[i] = goal
                 }
             }
-            invalidate()
+            redraw(anew = moving)
             if (touch.busy || moving) Choreographer.getInstance().postFrameCallback(this) else ticking = false
         }
 
@@ -430,7 +460,7 @@ class GeranosControls(
             touch.layout.controls.forEachIndexed { i, control ->
                 val shown = visible[i] * entered
                 if (shown <= 0f) return@forEachIndexed
-                val on = touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open) || (control.button == GeranosButton.TOUCHPAD && touch.padHeld)
+                val on = isOn(control, touch)
                 val x = onTheWay(i * 3, control.x) * pxPerMm
                 val y = onTheWay(i * 3 + 1, control.y) * pxPerMm
                 val radius = onTheWay(i * 3 + 2, control.radius) * pxPerMm * (.7f + .3f * shown) * if (on) .94f else 1f
@@ -481,6 +511,22 @@ class GeranosControls(
             GeranosButton.START -> if (playStation) Symbols.PAD_DUALSENSE_OPTIONS else Symbols.MENU
             GeranosButton.TOUCHPAD -> Symbols.TOUCHPAD
             GeranosButton.MORE -> Symbols.MORE_HORIZ
+        }
+    }
+
+    /** A stick as it was drawn last. */
+    private class DrawnStick {
+        private var held = false
+        private var baseX = 0f
+        private var baseY = 0f
+        private var x = 0f
+        private var y = 0f
+
+        /** Takes [stick] over; whether it looks different now. */
+        fun take(stick: GeranosStick): Boolean {
+            if (held == stick.held && baseX == stick.baseX && baseY == stick.baseY && x == stick.x && y == stick.y) return false
+            held = stick.held; baseX = stick.baseX; baseY = stick.baseY; x = stick.x; y = stick.y
+            return true
         }
     }
 

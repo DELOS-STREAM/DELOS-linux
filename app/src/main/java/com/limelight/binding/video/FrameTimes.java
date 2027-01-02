@@ -37,6 +37,11 @@ public final class FrameTimes {
         lastNs = nowNs;
     }
 
+    /** The next frame does not follow the last one added (frames between them are unknown): no interval between the two. */
+    public synchronized void breakOff() {
+        lastNs = 0;
+    }
+
     /** The 1% low frame rate, or -1 while there are too few frames to tell. */
     public synchronized float onePercentLowFps() {
         if (count < 100) {
