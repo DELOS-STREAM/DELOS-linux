@@ -11,7 +11,9 @@ import com.sun.jna.ptr.PointerByReference
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.test.assertNotNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -25,6 +27,9 @@ class GamescopeFocusTest {
         @Volatile var failing = false
         @Volatile var mode = STEAM_LEFT_CLICK.toLong()
         @Volatile var focusReads = 0
+        /** Whether the root has GAMESCOPE_FOCUSED_APP, and whether it holds an app. */
+        var tellsFocus = true
+        var anyApp = true
         val writes = CopyOnWriteArrayList<Long>()
         val closed = CountDownLatch(1)
         /** Kept: the watch reads a property's value after the call that handed it out. */
@@ -39,6 +44,12 @@ class GamescopeFocusTest {
         override fun XGetWindowProperty(display: Pointer, window: NativeLong, property: NativeLong, offset: NativeLong, length: NativeLong,
             delete: Boolean, type: NativeLong, actualType: NativeLongByReference, actualFormat: IntByReference, items: NativeLongByReference,
             bytesAfter: NativeLongByReference, data: PointerByReference): Int {
+            if (property.toLong() == FOCUS_ATOM && !tellsFocus) return 0
+            actualType.value = type
+            if (property.toLong() == FOCUS_ATOM && !anyApp) {
+                actualFormat.value = 32
+                return 0
+            }
             val value = if (property.toLong() == FOCUS_ATOM) {
                 check(!failing) { "the X connection went away" }
                 focusReads++
@@ -97,6 +108,37 @@ class GamescopeFocusTest {
         assertTrue("The pads keep counting", GamescopeFocus.focused)
         assertTrue("No change of focus was heard: $changes", changes.isEmpty())
         assertEquals(listOf(PASSTHROUGH, STEAM_LEFT_CLICK), root.writes)
+    }
+
+    /** The Flatpak in Game Mode sees only the games' X server, which does not tell the focused app: every button was ignored. */
+    @Test fun withoutARootThatTellsTheFocusedAppThePadsCount() {
+        val root = FakeRoot().apply { tellsFocus = false }
+        assertNull(GamescopeFocus.of(root, listOf(Pointer(1)), DELOS, changes::add))
+        assertTrue("its display is closed", root.closed.await(0, TimeUnit.SECONDS))
+        assertTrue(GamescopeFocus.focused)
+        assertTrue("$changes", changes.isEmpty())
+        assertTrue("its touch mode stays Steam's", root.writes.isEmpty())
+    }
+
+    @Test fun aRootThatTellsNoFocusedAppYetIsWatched() {
+        val root = FakeRoot().apply { anyApp = false }
+        val watch = assertNotNull(GamescopeFocus.of(root, listOf(Pointer(1)), DELOS, changes::add))
+        watch.watch()
+        waitFor { changes.isNotEmpty() }
+        watch.close()
+        assertEquals(listOf(false), changes)
+        // The next test starts with the pads counting, as a new DELOS does
+        val next = FakeRoot()
+        val again = GamescopeFocus(next, listOf(Pointer(1)), DELOS, changes::add).watch()
+        waitFor { GamescopeFocus.focused }
+        next.failing = true
+        assertTrue(next.closed.await(5, TimeUnit.SECONDS))
+        again.close()
+    }
+
+    @Test fun gamescopesFirstServerIsAskedAlsoWhereTheSandboxDoesNotListIt() {
+        assertEquals(listOf(":0", ":1"), GamescopeFocus.displayNames(listOf("X1")))
+        assertEquals(listOf(":0", ":1", ":99"), GamescopeFocus.displayNames(listOf("X1", "X0", "X99", "other")))
     }
 
     private fun waitFor(condition: () -> Boolean) {

@@ -79,7 +79,8 @@ internal class SteamKeyboardRoot {
 /**
  * DELOS's focus in gamescope (Steam Deck Game Mode), read every [POLL_MS] from every local X root (the sockets in /tmp/.X11-unix):
  * DELOS has it while gamescope's GAMESCOPE_FOCUSED_APP is DELOS's Steam app id (SteamAppId); Steam's menus and overlay take it
- * (app 769). gamescope still lets DELOS's SDL read the pads then, so [focused] decides whether pad input counts, and [onChange]
+ * (app 769). gamescope tells it on its first root alone, Steam's; where no root DELOS reaches tells it, there is no watch and the pads
+ * count ([of]). gamescope still lets DELOS's SDL read the pads then, so [focused] decides whether pad input counts, and [onChange]
  * hears each change (on this class's thread). While DELOS has the focus, touches stay touches ([TouchModeClaim]): without that a
  * finger is a mouse there and no swipe or multi-finger gesture works. [close] gives the touch modes back. A watch that fails gives
  * them back too, and DELOS's focus is unknown again, as before it was read: the pads count. It also reads whether Steam's touch
@@ -196,6 +197,16 @@ internal class GamescopeFocus internal constructor(
         }
     }
 
+    /** Whether a root tells the focused app at all: gamescope keeps the property, without a value, while no app is focused. */
+    private fun told(): Boolean = displays.indices.any { i ->
+        val type = NativeLongByReference()
+        val data = PointerByReference()
+        val status = x.XGetWindowProperty(displays[i], roots[i], focusAtoms[i], NativeLong(0), NativeLong(1), false, XA_CARDINAL, type,
+            IntByReference(), NativeLongByReference(), NativeLongByReference(), data)
+        data.value?.let(x::XFree)
+        status == 0 && type.value.toLong() != 0L
+    }
+
     /** The first CARDINAL of [atom] on [window] of root [i], unsigned; null when the window has none. */
     private fun read(i: Int, window: NativeLong, atom: NativeLong): Long? {
         val type = NativeLongByReference()
@@ -255,17 +266,32 @@ internal class GamescopeFocus internal constructor(
         private val XA_CARDINAL = NativeLong(6)
         private const val PROP_MODE_REPLACE = 0
 
+        /**
+         * The X displays to look at: [sockets]' names in /tmp/.X11-unix, and always :0, gamescope's first root. The Flatpak's sandbox
+         * lists only its own display there, the games' one; it shares the network, so :0 answers on its abstract socket all the same.
+         */
+        internal fun displayNames(sockets: List<String>): List<String> =
+            (sockets.mapNotNull { Regex("X(\\d+)").matchEntire(it)?.groupValues?.get(1) } + "0").distinct().sorted().map { ":$it" }
+
+        /** The watch of [displays]; null, with every display closed, when none of them tells gamescope's focused app. */
+        internal fun of(x: Xlib, displays: List<Pointer>, appId: Long, onChange: (Boolean) -> Unit): GamescopeFocus? {
+            if (displays.isEmpty()) return unavailable("no X root")
+            val focus = GamescopeFocus(x, displays, appId, onChange)
+            if (focus.told()) return focus
+            for (display in displays) x.XCloseDisplay(display)
+            return unavailable("none of ${displays.size} X roots tells the focused app; the pads count")
+        }
+
         /** Starts in a gamescope session that Steam launched DELOS in (SteamAppId); null elsewhere or without an X root. */
         fun start(gamescope: Boolean, steamAppId: String?, onChange: (Boolean) -> Unit): GamescopeFocus? {
             if (!gamescope) return null
             val appId = steamAppId?.toLongOrNull()?.takeIf { it > 0 } ?: return unavailable("no SteamAppId")
             return runCatching {
                 val x = Native.load("X11", Xlib::class.java)
-                val names = File("/tmp/.X11-unix").list().orEmpty().mapNotNull { Regex("X(\\d+)").matchEntire(it)?.groupValues?.get(1) }
-                val displays = names.sorted().mapNotNull { x.XOpenDisplay(":$it") }
-                if (displays.isEmpty()) return unavailable("no X root")
+                val displays = displayNames(File("/tmp/.X11-unix").list().orEmpty().asList()).mapNotNull(x::XOpenDisplay)
+                val focus = of(x, displays, appId, onChange) ?: return null
                 DiagLog.i(TAG, "gamescope focus: ${displays.size} X roots") // l10n-ignore
-                GamescopeFocus(x, displays, appId, onChange).watch()
+                focus.watch()
             }.onFailure { DiagLog.w(TAG, "gamescope focus unavailable: ${it.message}") }.getOrNull() // l10n-ignore
         }
 

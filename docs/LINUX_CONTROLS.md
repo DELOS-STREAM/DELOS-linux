@@ -63,6 +63,9 @@ keyboard is open, every character it types reaches the PC as UTF-8 text (`LiSend
 layout); Enter, Backspace, the arrows and a key with Ctrl, Alt or Meta held stay keys, and a key that went down as a key is released
 as one.
 
+gamescope tells the focused app (`GAMESCOPE_FOCUSED_APP`) on its first X server only. The Flatpak's sandbox lists just the games'
+server, so DELOS always asks for `:0` too, and where no server tells the focused app the controllers count (`GamescopeFocus.of`).
+
 DELOS knows the keyboard is open from gamescope: Steam's overlay window holds `STEAM_INPUT_FOCUS` 2 while its touch keyboard types
 into the app beneath it (gamescope `src/steamcompmgr.cpp`; read on a Steam Deck, 0 closed and 2 open), read with DELOS's focus every
 100 ms (`GamescopeFocus.steamKeyboard`, `SteamKeyboardRoot`). The HDR stream window (an SDL window) takes the text from SDL's text
