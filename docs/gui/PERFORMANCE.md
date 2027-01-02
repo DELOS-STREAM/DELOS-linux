@@ -128,6 +128,7 @@ the list of every setting (7 ms a move on the Odin).
 | AYN Thor, before | 22 | not measured |
 | AYN Thor, the companion's page turns | not measured | 3.2 to 3.5 |
 | AYN Thor, the next game's texts arrive (as it is now) | not measured | 0.5 to 0.8 |
+| AYN Thor, 2027-01-02, Android's game mode capping DELOS at 60 / without the cap | not measured | 21 to 23 / 0.2 to 1.3 |
 
 ## Measuring
 
@@ -159,6 +160,11 @@ the list of every setting (7 ms a move on the Odin).
   com.limelight.shell.PLACED true` and send every `input` with `-d <id>`. That display takes 60 frames a second and the GPU stays at its lowest clocks, so it
   compares two builds and says nothing of lost frames at 120 Hz. DELOS lowers the profile's frame rate to what that display shows: save the
   app's data before, and put the value back.
+- **Check Android's game mode first.** `dumpsys display | grep mFrameRateOverrides` names a user ID with 60 when the system caps the app, and
+  `device_config get game_overlay <package>` shows an entry for it. A capped app draws every second frame at 120 Hz however fast it is.
+  DELOS opts out of the cap (`game_mode_config.xml`); an entry on the device applied all the same.
+- **`gfxinfo` adds up both windows of a dual-display handheld**, so its share of janky frames does not compare with a device with one display. Use
+  SurfaceFlinger's present times of the main window (`dumpsys SurfaceFlinger --latency <layer>`).
 - **Input**: drive scenarios with key events only. A tap switches the shell to pointer input, after which D-pad keys move nothing
   (game info did not scroll). Close the TV's own screensaver with Back before a run.
 
