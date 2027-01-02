@@ -97,6 +97,17 @@ class XboxSoundTest {
         assertEquals("no decoder stays open", 0, open.get())
     }
 
+    @Test fun anUnreadableFirstPacketDoesNotKeepTheSoundOff() {
+        val sound = sound(Renderer())
+        repeat(3) { sound.offer(ByteArray(0), it) }
+        assertEquals("named once", listOf("sound: unreadable packet"), lines.toList())
+        val until = System.nanoTime() + 20_000_000_000
+        var n = 3
+        while (played.count > 0 && System.nanoTime() < until) { sound.offer(packet, n++); Thread.sleep(5) }
+        sound.close()
+        assertEquals("sound was played", 0, played.count)
+    }
+
     @Test fun aDeviceWithoutAnOutputOrAnUnreadablePacketOnlyLeavesTheSoundOut() {
         val sound = sound(Renderer(result = -1))
         sound.offer(packet, 1)

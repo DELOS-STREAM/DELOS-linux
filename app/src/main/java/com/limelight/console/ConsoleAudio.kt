@@ -1,6 +1,7 @@
 package com.limelight.console
 
 import com.limelight.binding.audio.AudioCatchUp
+import com.limelight.binding.audio.AudioStalls
 import com.limelight.nvstream.av.audio.AudioRenderer
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.ps.PsOpus
@@ -22,6 +23,9 @@ internal class ConsoleAudio(
     private val queue = HashMap<Int, ByteArray>()
     private val startFrames = buffer.first
     private val maxFrames = buffer.second
+    // A network that pauses again and again: what a pause holds back is kept waiting, and finds room when it comes at once
+    private val stalls = AudioStalls()
+    private var roomFrames = maxFrames
     private var next = -1
     private var lastUnitMs = 0L
     // For the log, per 10 s: concealed frames and restarts of the buffer
@@ -51,14 +55,19 @@ internal class ConsoleAudio(
 
     fun offer(packet: ByteArray, frameIndex: Int) {
         val index = frameIndex and 0xFFFF
+        val now = SystemClock.uptimeMillis()
         synchronized(queue) {
+            if (stalls.packet(now)) log(if (stalls.reserveMs > 0) "audio: the network pauses again and again, ${stalls.reserveMs} ms are kept waiting" else "audio: the network is steady again")
             // Behind the frame being played: too late. It does not count as sound: units numbered anew behind the played ones would
             // otherwise keep the buffer from starting over, silent until their numbers have caught up (minutes)
             if (next >= 0 && distance(index) > 0x8000) return
-            lastUnitMs = SystemClock.uptimeMillis()
+            lastUnitMs = now
             queue.putIfAbsent(index, packet)
+            val wanted = if (stalls.reserveMs > 0) maxOf(maxFrames, ((stalls.reserveMs + AudioStalls.BURST_MS + frameMs - 1) / frameMs).toInt()) else maxFrames
+            // Less room only once the catch-up has taken the sound out: nothing is cut off
+            if (wanted > roomFrames || queue.size <= wanted) roomFrames = wanted
             // Too deep (the console's clock runs ahead): the oldest units go
-            while (queue.size > maxFrames) {
+            while (queue.size > roomFrames) {
                 val oldest = if (next >= 0) queue.keys.minByOrNull(::distance)!! else ConsoleAudioOrder.oldest(queue.keys)
                 queue.remove(oldest)
                 if (next >= 0 && oldest == next) next = (next + 1) and 0xFFFF
@@ -71,7 +80,7 @@ internal class ConsoleAudio(
     fun offerRepeat(packet: ByteArray, frameIndex: Int) {
         val index = frameIndex and 0xFFFF
         synchronized(queue) {
-            if (!ConsoleAudioOrder.wantsRepeat(next, index, queue.keys, maxFrames)) return
+            if (!ConsoleAudioOrder.wantsRepeat(next, index, queue.keys, roomFrames)) return
             queue[index] = packet
             repaired++
             (queue as Object).notifyAll()
@@ -112,6 +121,7 @@ internal class ConsoleAudio(
                 if (packet == null) concealed++
                 next = (next + 1) and 0xFFFF
                 waitingMs = queue.size * frameMs
+                catchUp.keepMs = maxOf(startFrames * frameMs, stalls.reserveMs.toLong()).toFloat()
             }
             val samples = decoder.decode(packet, decoded, frameSamples)
             if (samples > 0) {

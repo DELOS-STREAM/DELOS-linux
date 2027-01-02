@@ -46,11 +46,16 @@ public class AndroidAudioRenderer implements AudioRenderer {
     private static native long openAAudio(int rate);
     private static native boolean writeAAudio(long handle, short[] samples, float gain);
     private static native int takeLowestAAudio(long handle);
+    private static native int burstAAudio(long handle);
     private static native void closeAAudio(long handle);
 
-    /** Delos: takes the backlog a network stall leaves behind out of the sound again. */
-    private AudioCatchUp catchUp;
+    /** Delos: how much sound waits; a stall's backlog goes again, and an output that runs dry gets a little more. */
+    private AudioBacklog backlog;
     private int trackUnderruns;
+    /** Delos: what the output takes at once. */
+    private float aaudioBlockMs, trackBlockMs;
+    /** Delos: the frames written to [track]; wraps as its playback head does. */
+    private int trackWritten;
 
     public AndroidAudioRenderer(Context context, boolean enableAudioFx, IntSupplier pendingAudioMs,
                                 boolean soundOnDevice, boolean lowLatencyAudio) {
@@ -100,6 +105,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
             fresh.play();
             track = fresh;
             trackUnderruns = 0;
+            trackWritten = 0;
             lastGain = Float.NaN;
             old.pause();
             old.flush();
@@ -151,7 +157,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public int setup(MoonBridge.AudioConfiguration audioConfiguration, int sampleRate, int samplesPerFrame) {
-        catchUp = new AudioCatchUp(AudioCatchUp.KEEP_MS, sampleRate, audioConfiguration.channelCount);
+        backlog = new AudioBacklog(sampleRate, audioConfiguration.channelCount);
         if (AudioBackendChoice.useAAudio(lowLatencyAudio, audioConfiguration.channelCount, enableAudioFx,
                 Build.VERSION.SDK_INT, () -> startAAudio(sampleRate))) {
             aaudioConfiguration = audioConfiguration;
@@ -203,6 +209,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
             LimeLog.info("AAudio setup unavailable; using AudioTrack");
             return false;
         }
+        aaudioBlockMs = burstAAudio(aaudio) * 1000f / sampleRate;
         LimeLog.info("Stream audio: AAudio low latency, stereo " + sampleRate + " Hz");
         if (soundOnDevice) {
             deviceCallback = new AudioDeviceCallback() {
@@ -330,6 +337,9 @@ public class AndroidAudioRenderer implements AudioRenderer {
                 trackSampleRate = sampleRate;
                 trackBufferSize = bufferSize;
                 trackLowLatency = lowLatency;
+                trackWritten = 0;
+                // The buffer holds at least two of the mixer's blocks, which are 20 ms long without low latency; a large one holds more
+                trackBlockMs = Math.min(20f, track.getBufferSizeInFrames() * 500f / sampleRate);
 
                 // Successfully created working AudioTrack. We're done here.
                 // Public AudioTrack APIs expose the granted performance mode, not AudioFlinger's raw output flags.
@@ -356,14 +366,22 @@ public class AndroidAudioRenderer implements AudioRenderer {
         return 0;
     }
 
+    /** Delos: the sound [track] still holds, in ms, the least since the last write; negative before it plays. */
+    private float trackWaitingMs() {
+        int head = track.getPlaybackHeadPosition();
+        return head == 0 ? -1 : (trackWritten - head) * 1000f / trackSampleRate;
+    }
+
     @Override
     public void playDecodedAudio(short[] audioData) {
-        int caughtUp = catchUp.takeFinishedMs();
-        if (caughtUp > 0) LimeLog.info("Stream audio: caught up " + caughtUp + " ms that a stall had left waiting");
+        int pending = pendingAudioMs.getAsInt();
+        long now = SystemClock.uptimeMillis();
+        boolean room = backlog.takes(pending, now);
         if (aaudio != 0) {
-            AudioBackendChoice.Step step = AudioBackendChoice.aaudioWrite(forceAudioTrack, pendingAudioMs.getAsInt(), () -> {
+            AudioBackendChoice.Step step = AudioBackendChoice.aaudioWrite(forceAudioTrack, room, () -> {
                 int lowest = takeLowestAAudio(aaudio);
-                short[] played = catchUp.play(audioData, lowest * 1000f / aaudioRate, lowest == 0, SystemClock.uptimeMillis());
+                float lowestMs = lowest * 1000f / aaudioRate;
+                short[] played = backlog.play(audioData, lowestMs, lowestMs, aaudioBlockMs, lowest == 0, now);
                 launchFade.apply(played, aaudioConfiguration.channelCount, aaudioRate, System.nanoTime());
                 return writeAAudio(aaudio, played, volume.getGain());
             });
@@ -374,13 +392,13 @@ public class AndroidAudioRenderer implements AudioRenderer {
             updateReading();
         }
         if (track == null) return;
-        // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
-        int pending = pendingAudioMs.getAsInt();
-        if (pending < 40) {
+        // Only queue a limited pending audio data in addition to what AudioTrack is buffering for us.
+        if (room) {
             if (rebuildWanted) rebuildTrack();
-            // The write below blocks, so a backlog waits in front of this renderer
+            // The write below blocks, so a backlog waits in front of this renderer, and what the track holds tells how near it is to running dry
             int underruns = track.getUnderrunCount();
-            short[] played = catchUp.play(audioData, pending, underruns != trackUnderruns, SystemClock.uptimeMillis());
+            float waiting = trackWaitingMs();
+            short[] played = backlog.play(audioData, pending, waiting < 0 ? -1 : waiting + pending, trackBlockMs, underruns != trackUnderruns, now);
             trackUnderruns = underruns;
             launchFade.apply(played, track.getChannelCount(), trackSampleRate, System.nanoTime());
             float gain = volume.getGain();
@@ -395,8 +413,9 @@ public class AndroidAudioRenderer implements AudioRenderer {
             }
             // This will block until the write is completed. That can cause a backlog
             // of pending audio data, so we do the above check to be able to bound
-            // latency at 40 ms in that situation.
-            track.write(played, 0, played.length);
+            // latency in that situation.
+            int written = track.write(played, 0, played.length);
+            if (written > 0) trackWritten += written / track.getChannelCount();
         }
         else {
             LimeLog.info("Too much pending audio data: " + pending + " ms");

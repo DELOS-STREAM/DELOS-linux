@@ -809,7 +809,9 @@ fun HintBar(hints: List<Hint>, note: String?, modifier: Modifier = Modifier, not
             subcompose("note$i") { if (noteLook != null) noteLook(withLabel) else HintNote(note!!, if (withLabel) noteLabel else null) }.map { it.measure(open) }
         }
         fun width(placeables: List<Placeable>) = placeables.sumOf { it.width }
-        fun cell(i: Int, detail: HintDetail) = subcompose("hint$i${detail.name}") { HintCell(hints[i], detail, onTap) }.map { it.measure(open) }
+        // A hint keeps its cell while others come and go before it: by its place, a row's Adjust laid every hint after it out again
+        val slots = hints.mapIndexed { i, hint -> hint.glyph to hints.subList(0, i).count { it.glyph == hint.glyph } }
+        fun cell(i: Int, detail: HintDetail) = subcompose(slots[i] to detail) { HintCell(hints[i], detail, onTap) }.map { it.measure(open) }
         val cells = hints.indices.map { i -> mutableMapOf(HintDetail.FULL to cell(i, HintDetail.FULL)) }
         // The shorter cells are composed only where they can be drawn: always on a compact bar, on a full-size one only when even the
         // essential hints do not fit with their labels

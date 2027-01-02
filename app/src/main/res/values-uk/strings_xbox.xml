@@ -37,7 +37,7 @@
     <string name="xbox_fact_password">Пароль отримує лише Microsoft</string>
     <string name="xbox_fact_password_text">Ти входиш на телефоні або комп’ютері, на сторінці Microsoft. DELOS не бачить пароля й зберігає лише вхід, зашифрований на цьому пристрої.</string>
     <string name="xbox_fact_risk">Ти користуєшся обліковим записом на власний ризик</string>
-    <string name="xbox_fact_risk_text">DELOS є неофіційним застосунком. Microsoft не підтримує сторонніх застосунків, а її умови їх забороняють.</string>
+    <string name="xbox_fact_risk_text">DELOS є неофіційним застосунком. Microsoft не створювала його й не підтримує, і ти користуєшся ним на власний ризик.</string>
     <string name="xbox_continue">Продовжити</string>
     <string name="xbox_step_sign_in">Увійти</string>
     <string name="xbox_step_console">Вибрати консоль</string>

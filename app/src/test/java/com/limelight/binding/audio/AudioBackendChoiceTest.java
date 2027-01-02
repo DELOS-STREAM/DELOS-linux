@@ -35,15 +35,15 @@ public class AudioBackendChoiceTest {
     }
 
     @Test public void aRouteChangeFallsBackWithoutWriting() {
-        assertEquals(AudioBackendChoice.Step.FALL_BACK, AudioBackendChoice.aaudioWrite(true, 0, AudioBackendChoiceTest::unexpectedOpen));
+        assertEquals(AudioBackendChoice.Step.FALL_BACK, AudioBackendChoice.aaudioWrite(true, true, AudioBackendChoiceTest::unexpectedOpen));
     }
 
     @Test public void audioAheadOfThePictureIsSkipped() {
-        assertEquals(AudioBackendChoice.Step.SKIPPED, AudioBackendChoice.aaudioWrite(false, AudioBackendChoice.MAX_PENDING_MS, AudioBackendChoiceTest::unexpectedOpen));
+        assertEquals(AudioBackendChoice.Step.SKIPPED, AudioBackendChoice.aaudioWrite(false, false, AudioBackendChoiceTest::unexpectedOpen));
     }
 
     @Test public void aFailedStreamFallsBackAndAWorkingOneWrites() {
-        assertEquals(AudioBackendChoice.Step.FALL_BACK, AudioBackendChoice.aaudioWrite(false, 0, () -> false));
-        assertEquals(AudioBackendChoice.Step.WRITTEN, AudioBackendChoice.aaudioWrite(false, 10, () -> true));
+        assertEquals(AudioBackendChoice.Step.FALL_BACK, AudioBackendChoice.aaudioWrite(false, true, () -> false));
+        assertEquals(AudioBackendChoice.Step.WRITTEN, AudioBackendChoice.aaudioWrite(false, true, () -> true));
     }
 }

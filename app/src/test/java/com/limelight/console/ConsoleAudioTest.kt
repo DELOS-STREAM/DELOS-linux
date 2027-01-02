@@ -117,6 +117,19 @@ class ConsoleAudioTest {
         assertEquals(listOf(65, 66, 67), List(3) { after() })
     }
 
+    /** The network holds everything back for 100 ms again and again: what then comes at once is all played, though it is more than the buffer. */
+    @Test fun repeatedPausesGetRoomForWhatTheyHoldBack() {
+        val audio = audio(1 to 3)
+        audio.offer(1)
+        assertEquals(1, next()?.first)
+        for (unit in 2..4) {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(100))
+            audio.offer(unit)
+        }
+        audio.offer(5, 6, 7, 8)
+        assertEquals((2..8).toList(), List(7) { after() })
+    }
+
     @Test fun afterARealGapTheBufferFillsAnew() {
         val audio = audio(2 to 6)
         audio.offer(1, 2)

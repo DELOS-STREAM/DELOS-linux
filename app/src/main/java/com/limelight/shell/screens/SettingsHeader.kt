@@ -13,12 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -64,7 +66,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /** One tab of a [TabStrip]: its icon (none: the label alone), its label and a count beside it (0: none). */
-internal class HeaderTab(val icon: String?, val label: String, val badge: Int = 0)
+@Immutable
+internal data class HeaderTab(val icon: String?, val label: String, val badge: Int = 0)
 
 /**
  * The header row of the settings family (Settings, the PlayStation settings, the per-game settings; owner, 2026-12-18): ONE row at the
@@ -153,6 +156,10 @@ internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, s
     if (shoulders) ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
 }
 
+/** A settings screen's [header] in a scope of its own: another selected tab composes the header, not the screen, which still shows the tab before ([TabTurn]). */
+@Composable
+internal fun HeaderScope(header: @Composable () -> Unit) = header()
+
 /** A settings screen's title on its header row ([SettingsHeaderLayout.TITLE_SIZE], one line). */
 @Composable
 internal fun HeaderTitle(text: String) {
@@ -240,6 +247,22 @@ internal fun SettingsHeader(
             anchored = true
         }
     }
+    val select by rememberUpdatedState(onSelect)
+    // Kept between the frames: made while measuring, it was composed again each time the header was measured
+    val strip: @Composable (collapse: Boolean) -> Unit = { collapse ->
+        // The anchor alone moves the row: a focused tab does not bring itself into view against its glide
+        CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
+            val entry = if (tv) Modifier.focusProperties {
+                onEnter = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) chosen.requestFocus() }
+            }.focusGroup() else Modifier
+            SelectionPillHost(entry.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
+                TabStrip(tabs, selected, collapse, shoulders = false, starts = starts, ends = ends, chosen = if (tv) chosen else null, list = if (tv) list else null,
+                    onFocus = if (tv) { i, has -> if (has) focusedTab = i else if (focusedTab == i) focusedTab = -1 } else null, onSelect = { select(it) })
+            }
+        }
+    }
+    val labelled: @Composable () -> Unit = { strip(false) }
+    val collapsed: @Composable () -> Unit = { strip(true) }
     SubcomposeLayout(modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
         val k = stage.dpPerPx * density
         val width = constraints.maxWidth
@@ -258,21 +281,10 @@ internal fun SettingsHeader(
         val loose = Constraints(maxHeight = rowHeight)
         val l1 = subcompose(Slot.L1) { ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER) }.first().measure(loose)
         val r1 = subcompose(Slot.R1) { ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER) }.first().measure(loose)
-        val strip = subcompose(Slot.TABS) {
-            // The anchor alone moves the row: a focused tab does not bring itself into view against its glide
-            CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
-                val entry = if (tv) Modifier.focusProperties {
-                    onEnter = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) chosen.requestFocus() }
-                }.focusGroup() else Modifier
-                SelectionPillHost(entry.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
-                    TabStrip(tabs, selected, collapse, shoulders = false, starts = starts, ends = ends, chosen = if (tv) chosen else null, list = list,
-                        onFocus = if (tv) { i, has -> if (has) focusedTab = i else if (focusedTab == i) focusedTab = -1 } else null, onSelect = onSelect)
-                }
-            }
-        }.first()
+        val tabRow = subcompose(Slot.TABS, if (collapse) collapsed else labelled).first()
         val badges = l1.width + r1.width
-        val placement = TabRowLayout.place(width.toFloat(), badges + strip.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right, centred)
-        val row = strip.measure(Constraints(maxWidth = (placement.width.roundToInt().coerceAtMost(width) - badges).coerceAtLeast(0), maxHeight = rowHeight))
+        val placement = TabRowLayout.place(width.toFloat(), badges + tabRow.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right, centred)
+        val row = tabRow.measure(Constraints(maxWidth = (placement.width.roundToInt().coerceAtMost(width) - badges).coerceAtLeast(0), maxHeight = rowHeight))
         // The title has what the placed row leaves it (its whole width, unless the tabs scroll and it is longer than [titleKeeps]); a row that
         // overhangs its room by up to TabRowLayout.OVERHANG takes that from the gap, never from the title
         val name = heading.measure(Constraints(maxWidth = maxOf(whole, placement.x + outset - gapPx - edge).roundToInt(), maxHeight = rowHeight))

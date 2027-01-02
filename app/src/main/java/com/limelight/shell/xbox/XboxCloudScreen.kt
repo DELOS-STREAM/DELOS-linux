@@ -458,7 +458,7 @@ private fun CloudDashboard(state: XboxCloudState, appearance: Appearance) {
     }
 
     // The list itself turns (SheetThrough); the swipe only leads to the next one and follows the finger
-    val swipe = rememberTabTurn(Unit, { 0 }, 1)
+    val swipe = rememberTabTurn({ }, { 0 }, 1)
     val swiped = if (tv) Modifier else Modifier.tabSwipe(swipe, canStep = { !searching && state.shelf(it) != null }) { step -> state.shelf(step)?.let { feedback.play(Cue.TAB); shelf(it) } }
 
     // Holding Down through the names shows where one is

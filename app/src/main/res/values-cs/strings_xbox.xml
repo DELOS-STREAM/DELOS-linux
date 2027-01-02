@@ -37,7 +37,7 @@
     <string name="xbox_fact_password">Heslo zadáš jen Microsoftu</string>
     <string name="xbox_fact_password_text">Přihlásíš se v telefonu nebo počítači na stránce Microsoftu. DELOS heslo neuvidí, uloží si jen přihlášení, šifrovaně v tomto zařízení.</string>
     <string name="xbox_fact_risk">Účet používáš na vlastní riziko</string>
-    <string name="xbox_fact_risk_text">DELOS je neoficiální aplikace. Microsoft aplikace třetích stran nepodporuje a jeho podmínky je zakazují.</string>
+    <string name="xbox_fact_risk_text">DELOS je neoficiální aplikace. Microsoft ji nevytvořil ani nepodporuje a používáš ji na vlastní riziko.</string>
     <string name="xbox_continue">Pokračovat</string>
     <string name="xbox_step_sign_in">Přihlásit se</string>
     <string name="xbox_step_console">Vybrat konzoli</string>

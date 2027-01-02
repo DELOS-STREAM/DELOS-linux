@@ -80,7 +80,7 @@ gradients, clips, big pictures and work done on every focus move are for the rev
 | 24 | A text or row that is too long scrolls once and rests at its start (`MarqueeContent`); it scrolls again for another game or when it is focused again. An endless scroll of Home's badges drew the whole screen 40 frames a second at rest, under an open menu too (Android 10 emulator, 2026-12-24). | TV |
 | 25 | A held direction steps every 150 ms (`HoldPace.STEP_MS`; owner, 2026-12-24), not at the system's 50 ms: twenty covers a second are more than anybody reads and more than a TV lays out. Single presses are never dropped; a held Left or Right on a slider keeps the system's pace, as does the cursor of a text field. | everywhere |
 | 26 | While a direction is held (`HoldPace.holding`), nothing is looked up, decoded, blurred or laid out for the games passed: Home shows quiet bars (`heldBlocks`) in place of the logo, the info row, the description and the ratings, and the released game enters. What waits for a rested focus asks `holding`, never a time: a wait shorter than the pace runs out at every step. | everywhere |
-| 27 | A settings list lays out its rows over several frames (`stagedRows`): the first row in the first frame, one more in each, as they enter one after the other anyway. All at once, a tab held the Thor for 80 to 90 ms. A list opened further down (from the search) starts with that row and the screen under it; a TV starts with the rows down to the focused one and lays out what lies under its first screen after it has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. | everywhere |
+| 27 | A settings list lays out its rows over several frames (`stagedRows`): the first row in the first frame, one more in each, as they enter one after the other anyway. All at once, a tab held the Thor for 80 to 90 ms. A list opened further down (from the search) starts with that row and the screen under it; a TV starts with the rows down to the focused one and lays out what lies under its first screen after it has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. Each row reads for itself whether it is there (`StagedRow`): read by the list, every new row composed all before it again. The selected tab is read by the header, the turn and the focus alone (`rememberTabTurn`, `HeaderScope`), so a press does not compose the old content once more on its way out. | everywhere |
 | 28 | What is soft, slow and as large as the screen shares one clock of about 30 frames a second while the interface rests (`EffectPace.slow`, `slowAtRest`): the PlayStation's dust, XBOX's wave, the change of the game over the wave, and on those two sides the charging battery. Each alone at 60 had the whole page and every glass on it drawn twice as often. The PC's side stays at 60: its own background draws at that. While the interface moves they take their own steps again: with shared ones the GPU's clock fell between them and a fast scroll lost frames. | everywhere |
 | 28a | The animated background under a game background changes about 30 times a second. On DELOS for Linux, where every frame asked for draws the whole window, it asks for those frames alone on a 60 Hz display (`EffectScene.slower`, `EffectSceneCountTest`): 30 of 60 in place of 60 where nothing else moves. With the game background's tilt on, which moves in every one of the 60, the window is drawn 60 times all the same. | everywhere |
 | 29 | A page with much on it composes its parts in a frame each at its first opening (`CloudDashboard`, `PARTS`), in the order in which they enter. | everywhere |
@@ -128,6 +128,7 @@ the list of every setting (7 ms a move on the Odin).
 | AYN Thor, before | 22 | not measured |
 | AYN Thor, the companion's page turns | not measured | 3.2 to 3.5 |
 | AYN Thor, the next game's texts arrive (as it is now) | not measured | 0.5 to 0.8 |
+| AYN Thor, 2027-01-02, Android's game mode capping DELOS at 60 / without the cap | not measured | 21 to 23 / 0.2 to 1.3 |
 
 ## Measuring
 
@@ -159,6 +160,11 @@ the list of every setting (7 ms a move on the Odin).
   com.limelight.shell.PLACED true` and send every `input` with `-d <id>`. That display takes 60 frames a second and the GPU stays at its lowest clocks, so it
   compares two builds and says nothing of lost frames at 120 Hz. DELOS lowers the profile's frame rate to what that display shows: save the
   app's data before, and put the value back.
+- **Check Android's game mode first.** `dumpsys display | grep mFrameRateOverrides` names a user ID with 60 when the system caps the app, and
+  `device_config get game_overlay <package>` shows an entry for it. A capped app draws every second frame at 120 Hz however fast it is.
+  DELOS opts out of the cap (`game_mode_config.xml`); an entry on the device applied all the same.
+- **`gfxinfo` adds up both windows of a dual-display handheld**, so its share of janky frames does not compare with a device with one display. Use
+  SurfaceFlinger's present times of the main window (`dumpsys SurfaceFlinger --latency <layer>`).
 - **Input**: drive scenarios with key events only. A tap switches the shell to pointer input, after which D-pad keys move nothing
   (game info did not scroll). Close the TV's own screensaver with Back before a run.
 
@@ -259,7 +265,30 @@ each. The GPU's is its busy share times its clock, the median of three runs:
 | start screen, L1 / R1 | 9.6 / 37.8 ms | 10.0 / 38.2 ms | 370 → 307 | 87 → 87 |
 
 Rows laid out one a frame make more frames of 8 to 16 ms in place of the long one. The edge blur was measured with 16 taps a side; since
-`EdgeDissolve.TAPS` 24, each over two pixels, every pixel counts again (at most 49 samples a pixel and pass, 97 before, 33 measured), which was not measured. What is left of a tab's first frame is mostly taking the old rows down (14 ms).
+`EdgeDissolve.TAPS` 24, each over two pixels, every pixel counts again (at most 49 samples a pixel and pass, 97 before, 33 measured); its cost on the Odin is in the next table. What is left of a tab's first frame is mostly taking the old rows down (14 ms).
+
+AYN Odin 2 Portal Max, 120 Hz, the owner's look, bench build compiled with `speed`, the library with 64 games, Edge blur Strong against Off with the 24 taps
+(`gfxinfo`, lowest to highest of three runs, 2027-01-02). Settings were not measured:
+
+| Scenario | Janky frames, Strong | Off | GPU p95, Strong | Off |
+|---|---|---|---|---|
+| D-pad, 0.4 s apart | 1.2 to 1.7 % | 0.8 to 1.3 % | 10 ms | 9 ms |
+| D-pad, without a pause | 2.2 to 4.9 % | 1.8 to 2.8 % | 11 ms | 9 ms |
+| flings | 1.8 to 2.0 % | 0.4 to 0.9 % | 11 to 12 ms | 8 to 10 ms |
+
+DELOS for Linux on a Steam Deck (1280 × 800, 90 Hz, Game Mode), Settings, L1 / R1, 4 to the right and 4 back 0.44 s apart, 2027-01-02: refreshes without a
+frame of the interface's own clock from the first press to the last, old and new by turns, two starts each (the code is compiled while it runs, so the first passes are slower):
+
+| Pass after the start | Missed, before | after | Longest frame, before | after |
+|---|---|---|---|---|
+| first | 37, 36 % | **18, 22 %** | 60, 67 ms | 35, 43 ms |
+| second | 20, 20 % | **4, 6 %** | 46, 49 ms | 28, 30 ms |
+| third | 11, 12 % | **3, 2 %** | 36, 37 ms | 25, 25 ms |
+| fourth to sixth | 5 to 11 % | **1 to 3 %** | 76, 70 ms | 28, 25 ms |
+| presses 1.2 s apart, after those | 2, 2 % | **0.3, 0.2 %** | 28, 40 ms | 18, 17 ms |
+
+Part of the longest frames was no tab at all: Skiko asks for a full garbage collection every 30 s while it draws, which held everything for 46 to 68 ms. It runs beside the
+interface now (`-XX:+ExplicitGCInvokesConcurrent` in both launchers): 10 and 12 ms in the two longest.
 
 ## Unverified
 

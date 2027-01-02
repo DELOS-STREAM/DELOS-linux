@@ -1,34 +1,44 @@
 package com.limelight.shell.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 
 /**
  * How many of a settings list's [count] rows are laid out now: a new list ([list]: its tab) starts with the first row and takes one more in each
  * frame, as rows enter one after the other anyway ([staggerEntrance]); all of them in one frame held a handheld's screen for 80 ms, a TV's for
  * a quarter of a second (docs/gui/PERFORMANCE.md). [first]: the row the focus goes to. A TV rests between the first screen and what lies under it.
+ * Each row reads the number in a [StagedRow] of its own: read by the list, every step composed all the rows before the new one again.
  */
 @Composable
-internal fun stagedRows(list: Any?, count: Int, first: Int): Int {
+internal fun stagedRows(list: Any?, count: Int, first: () -> Int): IntState {
     val tv = rememberTv()
-    val start = remember(list) { StagedRows.start(first, tv) }
-    var shown by remember(list) { mutableIntStateOf(start) }
+    val start = remember(list) { StagedRows.start(Snapshot.withoutReadObservation(first), tv) }
+    val shown = remember(list) { mutableIntStateOf(start) }
     val all by rememberUpdatedState(count)
     LaunchedEffect(list) {
-        while (shown < all) {
-            repeat(StagedRows.wait(shown, start, tv)) { withFrameNanos { } }
-            shown++
+        while (shown.intValue < all) {
+            repeat(StagedRows.wait(shown.intValue, start, tv)) { withFrameNanos { } }
+            shown.intValue++
         }
         // A row that a setting adds later shows at once
-        shown = Int.MAX_VALUE
+        shown.intValue = Int.MAX_VALUE
     }
-    return minOf(shown, count)
+    return shown
+}
+
+/** What belongs to the row at [index] of a list of which [laidOut] rows are there ([stagedRows]). */
+@Composable
+internal fun StagedRow(index: Int, laidOut: IntState, content: @Composable () -> Unit) {
+    val there by remember(index, laidOut) { derivedStateOf { index < laidOut.intValue } }
+    if (there) content()
 }
 
 internal object StagedRows {
