@@ -259,7 +259,16 @@ each. The GPU's is its busy share times its clock, the median of three runs:
 | start screen, L1 / R1 | 9.6 / 37.8 ms | 10.0 / 38.2 ms | 370 → 307 | 87 → 87 |
 
 Rows laid out one a frame make more frames of 8 to 16 ms in place of the long one. The edge blur was measured with 16 taps a side; since
-`EdgeDissolve.TAPS` 24, each over two pixels, every pixel counts again (at most 49 samples a pixel and pass, 97 before, 33 measured), which was not measured. What is left of a tab's first frame is mostly taking the old rows down (14 ms).
+`EdgeDissolve.TAPS` 24, each over two pixels, every pixel counts again (at most 49 samples a pixel and pass, 97 before, 33 measured); its cost on the Odin is in the next table. What is left of a tab's first frame is mostly taking the old rows down (14 ms).
+
+AYN Odin 2 Portal Max, 120 Hz, the owner's look, bench build compiled with `speed`, the library with 64 games, Edge blur Strong against Off with the 24 taps
+(`gfxinfo`, lowest to highest of three runs, 2027-01-02). Settings were not measured:
+
+| Scenario | Janky frames, Strong | Off | GPU p95, Strong | Off |
+|---|---|---|---|---|
+| D-pad, 0.4 s apart | 1.2 to 1.7 % | 0.8 to 1.3 % | 10 ms | 9 ms |
+| D-pad, without a pause | 2.2 to 4.9 % | 1.8 to 2.8 % | 11 ms | 9 ms |
+| flings | 1.8 to 2.0 % | 0.4 to 0.9 % | 11 to 12 ms | 8 to 10 ms |
 
 ## Unverified
 
