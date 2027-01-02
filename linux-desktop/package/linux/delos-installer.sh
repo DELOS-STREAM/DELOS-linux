@@ -318,6 +318,10 @@ run_root() {
     fi
 }
 
+# no_way_back: from here the work finishes even when the window is cancelled or closed (SIGTERM): stopped half-way, a removal left the
+# sign-ins behind and Steam stayed closed. What the script started would go on without it anyway. The window offers no Cancel any more.
+no_way_back() { trap : TERM; }
+
 # --- Packages ----------------------------------------------------------------------------------------------------------
 work=
 portable_root="$HOME/.local/opt/delos-linux"
@@ -377,6 +381,7 @@ install_portable() {
     local archive root
     obtain 'delos-linux-*-x86_64.tar.gz'
     archive=$obtained
+    no_way_back
     progress 50 "Installing DELOS"
     mkdir "$work/portable"
     run tar -xzf "$archive" -C "$work/portable"
@@ -395,6 +400,7 @@ install_pacman() {
     local package
     obtain 'delos-linux-*.pkg.tar.zst'
     package=$obtained
+    no_way_back
     progress 50 "Installing the Arch package (your password may be asked)"
     run_root pacman -U --noconfirm "$package" || fail "pacman could not install the DELOS package."
     launcher=/usr/bin/delos-linux
@@ -410,6 +416,7 @@ install_flatpak() {
     local bundle location
     obtain 'delos-linux-*-x86_64.flatpak'
     bundle=$obtained
+    no_way_back
     progress 50 "Installing the Flatpak (the Freedesktop runtime may be downloaded too)"
     # --reinstall: releases keep the Flatpak branch, and Flatpak refuses a bundle of an installed ref; the data stays
     run flatpak install --user -y --reinstall --bundle "$bundle" || fail "Flatpak could not install DELOS."
@@ -685,6 +692,7 @@ remove_sign_ins() {
 # --- Flows -------------------------------------------------------------------------------------------------------------
 uninstall_delos() {
     local removed=()
+    no_way_back
     progress_begin "Removing DELOS"
     progress 10 "Removing DELOS"
     if installed_portable; then
@@ -709,13 +717,14 @@ uninstall_delos() {
         run_root pacman -R --noconfirm "$ARCH_PACKAGE" || fail "pacman could not remove the DELOS package."
         removed+=("Arch package")
     fi
+    # Right after the app and also without one: an earlier removal that ended too soon may have left them
+    remove_sign_ins
     if [[ -f $KISHI_RULE ]]; then
         progress 60 "Removing the Razer Kishi rule (your password may be asked)"
         run_root rm -f -- "$KISHI_RULE" || true
     fi
     progress 70 "Removing DELOS from Steam"
     steam_remove
-    if (( ${#removed[@]} )); then remove_sign_ins; fi
     progress 100 "Done"
     progress_end
     if [[ $backend == machine ]]; then

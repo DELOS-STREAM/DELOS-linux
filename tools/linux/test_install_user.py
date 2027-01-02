@@ -6,9 +6,11 @@ import tarfile
 import fcntl
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -351,6 +353,65 @@ class PackageRecoveryTest(InstallerFixture):
             self.assertNotEqual(0, result.returncode)
         self.assertEqual('synthetic pairing fixture\n', self.pairing.read_text())
         return result
+
+    def steam(self, root='.local/share/Steam', closes_after=0):
+        """A signed-in Steam in the fixture's home that runs while its marker is there; the account's shortcuts.vdf."""
+        running = self.root / 'steam-runs'
+        self.command('pgrep', f'#!/bin/sh\ntest -e "{running}"\n')
+        self.command('steam', f'#!/bin/sh\nif [ "$1" = -shutdown ]; then sleep {closes_after}; rm -f "{running}"; else touch "{running}"; fi\n')
+        account = self.fixture_home / root / 'userdata/123/config'
+        account.mkdir(parents=True)
+        running.touch()
+        return running, account / 'shortcuts.vdf'
+
+    def sign_ins(self):
+        data = self.fixture_home / '.local/share/delos'
+        files = [data / 'psn_tokens.key', data / 'shared_prefs/ps_psn.json', data / 'xbox_tokens.key', data / 'shared_prefs/xbox.json']
+        for file in files:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text('fixture')
+        return files
+
+    def cancelled_at(self, step, *args):
+        """The installer as the window runs it, told to stop (InstallerRunner.cancel: SIGTERM) as it reports [step]."""
+        process = subprocess.Popen(['bash', str(ROOT / 'linux-desktop/package/linux/delos-installer.sh'), '--ui', 'machine', *map(str, args)],
+                                   env=self.environment, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        lines = []
+        for line in process.stdout:
+            lines.append(line.strip())
+            if step in line:
+                time.sleep(.5)
+                process.send_signal(signal.SIGTERM)
+        process.wait(timeout=25)
+        return process.returncode, lines
+
+    def wait_for(self, condition):
+        end = time.monotonic() + 10
+        while not condition() and time.monotonic() < end:
+            time.sleep(.05)
+        self.assertTrue(condition())
+
+    def test_work_stopped_while_steam_closes_ends_with_steam_back_and_signed_out(self):
+        running, shortcuts = self.steam(closes_after=2)
+        archive = self.package()
+        code, lines = self.cancelled_at('Adding DELOS to Steam', '--yes', '--mode', 'portable', '--steam', '--from', archive.parent)
+        self.assertEqual(0, code, lines)
+        self.assertIn('done installed', lines)
+        self.wait_for(running.exists)
+        self.assertIn(b'delos-linux', shortcuts.read_bytes())
+        sign_ins = self.sign_ins()
+        code, lines = self.cancelled_at('Removing DELOS from Steam', '--uninstall')
+        self.assertEqual(0, code, lines)
+        self.assertIn('done removed', lines)
+        self.wait_for(running.exists)
+        self.assertNotIn(b'delos-linux', shortcuts.read_bytes())
+        self.assertFalse(self.install.exists())
+        self.assertEqual([], [file.name for file in sign_ins if file.exists()])
+
+    def test_removal_signs_out_also_where_an_earlier_one_removed_the_app_only(self):
+        sign_ins = self.sign_ins()
+        self.wrapper('--uninstall')
+        self.assertEqual([], [file.name for file in sign_ins if file.exists()])
 
     def package(self):
         shutil.copyfile(INSTALLER, self.new / 'install-user.sh')

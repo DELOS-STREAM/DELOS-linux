@@ -158,7 +158,10 @@ object InstallerWindow {
             val main = remember { FocusRequester() }
             var parked by remember { mutableStateOf(false) }
             val tracker = remember { com.limelight.shell.FocusTracker() }
-            Window(onCloseRequest = ::exitApplication, state = state, title = "DELOS", undecorated = true, transparent = true, resizable = true,
+            // Work that can no longer be cancelled keeps the window: it tells how the work ended
+            var busy by remember { mutableStateOf(false) }
+            val close = { if (!busy) exitApplication() }
+            Window(onCloseRequest = close, state = state, title = "DELOS", undecorated = true, transparent = true, resizable = true,
                 onPreviewKeyEvent = {
                     val navigation = it.key in setOf(Key.Tab, Key.Enter, Key.NumPadEnter, Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)
                     if (it.type == KeyEventType.KeyDown && navigation && parked) runCatching { main.requestFocus() }.isSuccess else false
@@ -178,7 +181,7 @@ object InstallerWindow {
                             val slim = maxHeight.value < SLIM_BELOW
                             // Where the focus waits while the pointer is on nothing: an invisible node, so no element looks focused
                             Box(Modifier.focusRequester(park).onFocusChanged { parked = it.isFocused }.focusable())
-                            Installer(options, status, main, slim, colors) { exitApplication() }
+                            Installer(options, status, main, slim, colors, { busy = it }, close)
                         }
                         WindowDraggableArea(Modifier.fillMaxWidth().height(34.dp).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
                         // The system's side and order of window buttons, as the DELOS window (no full screen here)
@@ -189,7 +192,7 @@ object InstallerWindow {
                                 WindowChrome.Button.MINIMIZE -> WindowChrome.RoundButton(Symbols.WINDOW_MINIMIZE, "Minimize", colors, 30.dp, 15.sp) { // l10n-ignore: as the DELOS window's
                                     window.extendedState = window.extendedState or java.awt.Frame.ICONIFIED
                                 }
-                                WindowChrome.Button.CLOSE -> WindowChrome.RoundButton(Symbols.CLOSE, "Close", colors, 30.dp, 15.sp, danger = true, onClick = ::exitApplication) // l10n-ignore: as the DELOS window's
+                                WindowChrome.Button.CLOSE -> WindowChrome.RoundButton(Symbols.CLOSE, "Close", colors, 30.dp, 15.sp, danger = true, onClick = close) // l10n-ignore: as the DELOS window's
                                 WindowChrome.Button.FULLSCREEN -> Unit
                             }
                         }
@@ -203,10 +206,10 @@ object InstallerWindow {
 
     /** The banner, the page and the footer, with the flow's state. */
     @Composable
-    private fun Installer(options: Options, status: InstallerStatus, main: FocusRequester, slim: Boolean, colors: DelosColors, close: () -> Unit) {
+    private fun Installer(options: Options, status: InstallerStatus, main: FocusRequester, slim: Boolean, colors: DelosColors, busy: (Boolean) -> Unit, close: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Banner(slim, status.newestVersion)
-            Flow(remember { InstallerFlow(status, options.from) }, options, main, colors, close)
+            Flow(remember { InstallerFlow(status, options.from) }, options, main, colors, busy, close)
         }
     }
 
@@ -236,7 +239,7 @@ object InstallerWindow {
     }
 
     @Composable
-    private fun androidx.compose.foundation.layout.ColumnScope.Flow(flow: InstallerFlow, options: Options, main: FocusRequester, colors: DelosColors, close: () -> Unit) {
+    private fun androidx.compose.foundation.layout.ColumnScope.Flow(flow: InstallerFlow, options: Options, main: FocusRequester, colors: DelosColors, busy: (Boolean) -> Unit, close: () -> Unit) {
         var page by remember { mutableStateOf(flow.choicePages.first()) }
         var forward by remember { mutableStateOf(true) }
         val run = remember { InstallerRunner() }
@@ -245,6 +248,8 @@ object InstallerWindow {
         var percent by remember { mutableStateOf(0) }
         var error by remember { mutableStateOf<String?>(null) }
         val text = LocalShellText.current
+        val cancellable = page == InstallerPage.PROGRESS && flow.cancellable(percent)
+        androidx.compose.runtime.SideEffect { busy(page == InstallerPage.PROGRESS && !cancellable) }
 
         fun go(to: InstallerPage, ahead: Boolean = true) { forward = ahead; page = to }
         fun start() {
@@ -294,7 +299,7 @@ object InstallerWindow {
                 }
             }
         }
-        Footer(flow, page, main, onBack = { flow.back(page)?.let { go(it, ahead = false) } }, onNext = {
+        Footer(flow, page, cancellable, main, onBack = { flow.back(page)?.let { go(it, ahead = false) } }, onNext = {
             flow.next(page)?.let { go(it) } ?: start()
         }, onCancel = run::cancel, onRetry = ::start, onOpen = { InstallerRunner.openDelos(flow); close() }, onClose = close)
     }
@@ -492,7 +497,7 @@ object InstallerWindow {
     /** The step dots and the page's buttons: Quit or Back at the start, the main action at the end. */
     @Composable
     private fun Footer(
-        flow: InstallerFlow, page: InstallerPage, main: FocusRequester,
+        flow: InstallerFlow, page: InstallerPage, cancellable: Boolean, main: FocusRequester,
         onBack: () -> Unit, onNext: () -> Unit, onCancel: () -> Unit, onRetry: () -> Unit, onOpen: () -> Unit, onClose: () -> Unit,
     ) {
         val colors = LocalDelosColors.current
@@ -539,7 +544,7 @@ object InstallerWindow {
                     PillButton(stringOf(if (last) R.string.installer_install else R.string.installer_next), if (last) Symbols.DOWNLOAD else Symbols.ARROW_FORWARD,
                         onNext, Modifier.focusRequester(main), primary = true, compact = true)
                 }
-                InstallerPage.PROGRESS -> PillButton(stringOf(R.string.installer_cancel), null, onCancel, Modifier.focusRequester(main), compact = true)
+                InstallerPage.PROGRESS -> if (cancellable) PillButton(stringOf(R.string.installer_cancel), null, onCancel, Modifier.focusRequester(main), compact = true)
                 InstallerPage.DONE -> {
                     if (flow.removing) PillButton(stringOf(R.string.installer_close), null, onClose, Modifier.focusRequester(main), primary = true, compact = true)
                     else {

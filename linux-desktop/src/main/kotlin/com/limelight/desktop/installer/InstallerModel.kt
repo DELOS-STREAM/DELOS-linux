@@ -167,6 +167,9 @@ class InstallerFlow(val status: InstallerStatus, private val from: String?) {
     /** Whether the work removes DELOS. */
     val removing: Boolean get() = existing && action == InstallerAction.REMOVE
 
+    /** Whether the work at [percent] can still be cancelled: only an install's download; what follows finishes (the script's no_way_back). */
+    fun cancellable(percent: Int): Boolean = !removing && percent < INSTALL_PERCENT
+
     /** The arguments after the script's path for the chosen work. */
     fun scriptArgs(): List<String> {
         if (removing) return listOf("--ui", "machine", "--uninstall")
@@ -175,5 +178,10 @@ class InstallerFlow(val status: InstallerStatus, private val from: String?) {
         else listOf(if (steam && status.steam) "--steam" else "--no-steam", if (kishi && offersKishi) "--kishi" else "--no-kishi")
         val source = if (from != null && mode == InstallKind.STANDARD) listOf("--from", from) else emptyList()
         return listOf("--ui", "machine", "--yes", "--mode", mode.mode) + extras + "--no-launch" + source
+    }
+
+    private companion object {
+        /** The script's `progress` once the package is there and its installation begins. */
+        const val INSTALL_PERCENT = 50
     }
 }

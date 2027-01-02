@@ -96,6 +96,23 @@ class InstallerModelTest {
         assertEquals(listOf("--ui", "machine", "--uninstall"), flow.scriptArgs())
     }
 
+    /** Cancelled later, an install left Steam closed and a removal left the sign-ins. */
+    @Test
+    fun `only an install's download can be cancelled`() {
+        val script = File("package/linux/delos-installer.sh").readText()
+        fun percent(step: String) = Regex("""progress ([0-9]+) "$step""").find(script)!!.groupValues[1].toInt()
+        val install = InstallerFlow(status("steam=1"), from = null)
+        assertTrue(install.cancellable(0))
+        assertTrue(install.cancellable(percent("Downloading DELOS")))
+        for (step in listOf("Installing DELOS", "Installing the Arch package", "Installing the Flatpak", "Adding DELOS to Steam")) {
+            assertFalse(install.cancellable(percent(step)), step)
+        }
+        val installed = InstallerFlow(status("installed=portable"), from = null)
+        assertTrue(installed.cancellable(percent("Downloading DELOS")))
+        installed.action = InstallerAction.REMOVE
+        assertFalse(installed.cancellable(0))
+    }
+
     @Test
     fun `the newest installed DELOS offers repair and removal, not an update`() {
         val flow = InstallerFlow(status("installed=portable", "version.portable=1.8.0", "newest=v1.8.0"), from = null)
