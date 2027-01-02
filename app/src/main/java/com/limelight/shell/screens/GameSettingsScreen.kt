@@ -123,7 +123,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     // to the selected one (TabTurn)
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val place = rememberSaveable(saver = SettingsPlace.saver(PAGES)) { SettingsPlace() }
-    val turn = rememberSettingsTurn(selected, place.page, { it }, GameSettingsStore.TABS.size)
+    val turn = rememberSettingsTurn({ it }, GameSettingsStore.TABS.size) { SettingsView(selected, place.page) }
     val shown = turn.shown
     val tab = shown.tab
     // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
@@ -209,11 +209,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         landing = null
         selected = next
     }
-    PageBack(place.page) {
+    PageBack(place) {
         transfer.request()
         landing = place.close()
     }
-    DisposableEffect(shell, selected) {
+    DisposableEffect(shell) {
         val handler: (Int) -> Unit = { dir ->
             changeTab(Math.floorMod(selected + dir, GameSettingsStore.TABS.size))
             feedback.play(Cue.MOVE)
@@ -325,13 +325,13 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
             canFocus = custom.isNotEmpty()
             down = navigation.downTarget(focusedKey)
         }
-    val tabs = GameSettingsStore.TABS.mapIndexed { i, next -> HeaderTab(next.icon, next.label(res), tabCustom[i]) }
+    val tabs = remember(res, tabCustom) { GameSettingsStore.TABS.mapIndexed { i, next -> HeaderTab(next.icon, next.label(res), tabCustom[i]) } }
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(transfer, holds = { turn.leaving })
         GameBanner(art, heroImage ?: coverImage ?: boxImage, appearance.heroBlur)
         // The eyebrow and the game's name (it keeps at least TITLE_MIN where the tabs need the room), the tabs and Reset all, which is flush
         // with the content's right edge like the settings' search; the count of the game's custom settings is the accent badge on the circle
-        SettingsHeader(headTop, tabs, selected, ::changeTab, title = {
+        HeaderScope { SettingsHeader(headTop, tabs, selected, ::changeTab, title = {
                 SettingsTitle(place.page, dotJoin(res, screen.app.name, GameSettingsStore.TABS[selected].label(res))) { GameTitle(screen.pc.name, screen.app.name, Modifier) }
             },
             height = GameSettingsLayout.headHeight(stage), titleKeeps = if (place.page == null) GameSettingsLayout.TITLE_MIN else Float.MAX_VALUE, buttonBreath = resetBreath, list = navigation) {
@@ -347,7 +347,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                     }
                 }
             }
-        }
+        } }
         // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, tabSwipe)
         Box(Modifier.fillMaxSize().padding(top = listTop.px).tabSwipe(turn)) {
             CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(shown to game), LocalRowValueUnder provides beside) {
@@ -359,7 +359,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                             modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                                 .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
                             verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
-                            val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size, rows.indexOfFirst { it.row == landing })
+                            val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size) { rows.indexOfFirst { it.row == landing } }
                             // The global settings' section headings, over the first row of each section
                             SettingsRows(paged, { it.row }, { spec -> heading(spec.row) },
                                 place.advanced, laidOut, { focusedKey }) { spec, at ->

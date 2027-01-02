@@ -246,7 +246,6 @@ fun SettingsScreen(
     val res = textResources()
     // The catalog is read in the language of these resources
     profiles.catalog.refresh(res)
-    val feedback = LocalFeedback.current
     val side = screen.settingsSide ?: PlatformSide.PC
     val at = shell.settings(side)
     val search = screen == Screen.SettingsSearch || screen is Screen.PsSettingsSearch || screen == Screen.XboxSettingsSearch
@@ -258,7 +257,6 @@ fun SettingsScreen(
         is Screen.XboxSettings -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.xboxSettings(profiles, home, search) else return
         else -> pcSettings(profiles, pcs)
     }
-    val values = content.values
     val pages = remember(side) { ControlsPages.on(side) }
     val all = (native + content.rows).filter { com.limelight.shell.settings.SettingScopes.on(it.key, side) }
         .sortedBy { com.limelight.shell.settings.SettingsLayout.order(it.key) }
@@ -291,6 +289,25 @@ fun SettingsScreen(
         }, onFocused = { found = it })
         return
     }
+    SettingsTabs(home, at, pages, all, content, scopes, appearance, focusTransfer, ::entry)
+}
+
+/**
+ * The tabs of a settings screen ([home], standing [at]) over its rows [all]. Apart from [SettingsScreen], which reads every setting for them, so
+ * a tab composes what it shows alone; and what changes at the press itself (the header, the turn, the focus on its way) reads the selected tab in
+ * scopes of its own, so the old content, about to leave, is not composed once more (docs/gui/PERFORMANCE.md).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SettingsTabs(
+    home: Screen, at: com.limelight.shell.settings.SettingsAt, pages: List<SettingsPage>, all: List<SettingsItem>, content: SettingsContent,
+    scopes: SettingsScopes, appearance: Appearance, focusTransfer: com.limelight.shell.ui.FocusTransfer, entry: (SettingsPage) -> SettingsItem,
+) {
+    val shell = LocalShell.current
+    val res = textResources()
+    val feedback = LocalFeedback.current
+    val side = home.settingsSide ?: PlatformSide.PC
+    val place = at.place
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     // Keep the section heading (including its padding and the top fade) above its first row.
@@ -299,8 +316,8 @@ fun SettingsScreen(
     // to the selected one (TabTurn: the old content leaves, the new one comes in)
     // A tab is there while it has a row
     val shownTabs = SettingsTab.entries.filter { tab -> all.any { it.tab == tab } }
-    val selected = at.tab.takeIf { it in shownTabs } ?: shownTabs.first()
-    val turn = rememberSettingsTurn(selected, place.page, { it.ordinal }, SettingsTab.entries.size)
+    val selected = { at.tab.takeIf { it in shownTabs } ?: shownTabs.first() }
+    val turn = rememberSettingsTurn({ it.ordinal }, SettingsTab.entries.size) { SettingsView(selected(), place.page) }
     val shown = turn.shown
     val tab = shown.tab
     // Group sections so a category split across tabs still has one heading per tab.
@@ -328,7 +345,7 @@ fun SettingsScreen(
         shell.onSettingsSearch = handler
         onDispose { if (shell.onSettingsSearch === handler) shell.onSettingsSearch = null }
     }
-    PageBack(place.page) {
+    PageBack(place) {
         focusTransfer.request()
         at.focus = place.close()
     }
@@ -339,44 +356,35 @@ fun SettingsScreen(
     fun heading(key: String): RowHeading? = if (tab != SettingsTab.CONTROLS) sectionHeading(res, key) else paged.page?.let { pageHeading(res, it, key) }
     val headed = firstOfSections(paged.list.map { it.key }, ::heading)
     val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true) { if (focusedKey.value in headed) SettingsLayout.headingRoom(compact) * k else 0f }
-    val window = LocalWindowInfo.current
     // No row to focus while the old content leaves: the focus waits in the transfer holder for the new one
-    val target = if (shown != SettingsView(selected, place.page)) null else at.focus?.takeIf { id -> rows.any { it.key == id } } ?: rows.firstOrNull()?.key
-    LaunchedEffect(shown, target, navigation) {
-        if (target != null) {
-            snapshotFlow { window.isWindowFocused }.first { it }
-            withFrameNanos { }
-            withFrameNanos { }
-            // Every target is laid out, even while the visual scroll is still catching up.
-            feedback.silenceNextFocus()
-            navigation.requester(target).requestFocus()
-        }
+    val target = { if (shown != SettingsView(selected(), place.page)) null else at.focus?.takeIf { id -> rows.any { it.key == id } } ?: rows.firstOrNull()?.key }
+    LandingFocus(shown, target, navigation)
+    val step by rememberUpdatedState { dir: Int ->
+        focusTransfer.request()
+        at.focus = null
+        place.leave()
+        at.tab = shownTabs[Math.floorMod(shownTabs.indexOf(selected()) + dir, shownTabs.size)]
+        feedback.play(Cue.TAB)
     }
-    DisposableEffect(shell, selected) {
-        val handler: (Int) -> Unit = { dir ->
-            focusTransfer.request()
-            at.focus = null
-            place.leave()
-            at.tab = shownTabs[Math.floorMod(shownTabs.indexOf(selected) + dir, shownTabs.size)]
-            feedback.play(Cue.TAB)
-        }
+    DisposableEffect(shell) {
+        val handler: (Int) -> Unit = { dir -> step(dir) }
         shell.onShoulder = handler
         onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
     }
     val margin = SettingsLayout.margin(stage)
     val selectTab: (SettingsTab) -> Unit = { next ->
-        if (next != selected) {
+        if (next != selected()) {
             focusTransfer.request()
             at.focus = null
             place.leave()
             at.tab = next
-        } else target?.let {
+        } else target()?.let {
             feedback.silenceNextFocus()
             navigation.requester(it).requestFocus()
         }
     }
     // The tabs, each with its label (SettingsHeader scrolls them where they do not fit)
-    val tabs = shownTabs.map { HeaderTab(it.icon, it.label(res)) }
+    val tabs = remember(shownTabs, res) { shownTabs.map { HeaderTab(it.icon, it.label(res)) } }
     val list: @Composable (Modifier) -> Unit = { listModifier ->
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, com.limelight.shell.ui.LocalEntranceStagger provides com.limelight.shell.ui.rememberEntranceStagger(shown)) {
             key(shown) {
@@ -386,7 +394,7 @@ fun SettingsScreen(
                     Column(Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
-                        val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size, rows.indexOfFirst { it.key == target })
+                        val laidOut = com.limelight.shell.ui.stagedRows(shown, paged.list.size) { val first = target(); rows.indexOfFirst { it.key == first } }
                         SettingsRows(paged, { it.key }, { row -> heading(row.key) },
                             place.advanced, laidOut, { focusedKey.value }) { row, at ->
                             SettingsItemRow(row, at.focusedListRow(navigation, row.key),
@@ -409,9 +417,11 @@ fun SettingsScreen(
     val bottom = SettingsLayout.bottom(stage)
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(focusTransfer, holds = { turn.leaving })
-        SettingsHeader(SettingsLayout.top(stage), tabs, shownTabs.indexOf(selected), { selectTab(shownTabs[it]) },
-            title = { SettingsTitle(place.page, selected.label(res)) }, buttonBreath = searchBreath, list = navigation) {
-            SearchCircle(searchBreath, navigation, { focusedKey.value }) { shell.onSettingsSearch?.invoke() }
+        HeaderScope {
+            SettingsHeader(SettingsLayout.top(stage), tabs, shownTabs.indexOf(selected()), { selectTab(shownTabs[it]) },
+                title = { SettingsTitle(place.page, selected().label(res)) }, buttonBreath = searchBreath, list = navigation) {
+                SearchCircle(searchBreath, navigation, { focusedKey.value }) { shell.onSettingsSearch?.invoke() }
+            }
         }
         if (compact) {
             // Compact: the list takes the full width and the description is a dock under it, so the focused row and its help are always on
@@ -424,7 +434,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
                     FocusedRow(rows, focusedKey) { focused ->
-                        DescriptionPanel(tab, focused, content.note, scopes::line, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                        DescriptionPanel(tab, focused, content.note, scopes::line, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), appearance, backgroundPreview, AmbientSettings.read(content.values), dock = false)
                     }
                 }
             } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
@@ -435,7 +445,7 @@ fun SettingsScreen(
                     // takes what the list's longest help needs, up to that height, and the list takes the rest
                     val dockHeight = HelpDockLayout.height(stage.stageHeight, rowsTop, bottom, SettingsLayout.tallRow(stage))
                     FocusedRow(rows, focusedKey) { focused ->
-                        DescriptionPanel(tab, focused, content.note, scopes::line, Modifier.fillMaxWidth().heightIn(max = dockHeight.px), appearance, backgroundPreview, AmbientSettings.read(values), dock = true, rows = paged.whole)
+                        DescriptionPanel(tab, focused, content.note, scopes::line, Modifier.fillMaxWidth().heightIn(max = dockHeight.px), appearance, backgroundPreview, AmbientSettings.read(content.values), dock = true, rows = paged.whole)
                     }
                 }
             }
@@ -444,9 +454,27 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) FocusedRow(rows, focusedKey) { focused ->
-                    DescriptionPanel(tab, focused, content.note, scopes::line, Modifier.width(SettingsFit.widePanel(stage).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                    DescriptionPanel(tab, focused, content.note, scopes::line, Modifier.width(SettingsFit.widePanel(stage).px), appearance, backgroundPreview, AmbientSettings.read(content.values), dock = false)
                 }
             }
+        }
+    }
+}
+
+/** Gives the focus to the row [target] of the content [shown], silently, once it is laid out (null: to none yet). */
+@Composable
+private fun LandingFocus(shown: SettingsView<SettingsTab>, target: () -> String?, navigation: com.limelight.shell.ui.FocusedListNavigation<String>) {
+    val window = LocalWindowInfo.current
+    val feedback = LocalFeedback.current
+    val row = target()
+    LaunchedEffect(shown, row, navigation) {
+        if (row != null) {
+            snapshotFlow { window.isWindowFocused }.first { it }
+            withFrameNanos { }
+            withFrameNanos { }
+            // Every target is laid out, even while the visual scroll is still catching up.
+            feedback.silenceNextFocus()
+            navigation.requester(row).requestFocus()
         }
     }
 }

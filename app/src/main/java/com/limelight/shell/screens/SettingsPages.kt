@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
@@ -26,23 +27,24 @@ import com.limelight.shell.ui.InsetGroup
 import com.limelight.shell.ui.InsetGroupState
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.RowValue
+import com.limelight.shell.ui.StagedRow
 import com.limelight.shell.ui.insetRow
 import com.limelight.shell.ui.px
 
 /** The tab and the subpage whose rows a settings screen shows: what [TabTurn] turns. */
 internal data class SettingsView<T>(val tab: T, val page: SettingsPage?)
 
-/** The [TabTurn] of a settings screen: the tabs by their [place] in the row of [count], a subpage further on than its tab's entries. */
+/** The [TabTurn] of a settings screen to the [view] it is asked for: the tabs by their [place] in the row of [count], a subpage further on than its tab's entries. */
 @Composable
-internal fun <T> rememberSettingsTurn(tab: T, page: SettingsPage?, place: (T) -> Int, count: Int): TabTurn<SettingsView<T>> =
-    rememberTabTurn(SettingsView(tab, page), { place(it.tab) }, count, depth = { if (it.page == null) 0 else 1 })
+internal fun <T> rememberSettingsTurn(place: (T) -> Int, count: Int, view: () -> SettingsView<T>): TabTurn<SettingsView<T>> =
+    rememberTabTurn(view, { place(it.tab) }, count, depth = { if (it.page == null) 0 else 1 })
 
-/** B while a subpage is open: [close] it instead of leaving the screen. */
+/** B while a subpage is open at [place]: [close] it instead of leaving the screen. */
 @Composable
-internal fun PageBack(page: SettingsPage?, close: () -> Unit) {
+internal fun PageBack(place: SettingsPlace, close: () -> Unit) {
     val shell = LocalShell.current
     val now by rememberUpdatedState(close)
-    if (page != null) DisposableEffect(shell) {
+    if (place.page != null) DisposableEffect(shell) {
         val handler = { now() }
         shell.onPageBack = handler
         onDispose { if (shell.onPageBack === handler) shell.onPageBack = null }
@@ -74,32 +76,36 @@ internal class PagedRows<R>(
 }
 
 /**
- * The rows of a settings list ([laidOut] of [rows]' list so far), each section under its [heading], the advanced ones in an inset group that
+ * The rows of a settings list ([laidOut] of [rows]' list so far, [stagedRows]), each section under its [heading], the advanced ones in an inset group that
  * opens under their switch ([open]); [row] draws one. [focused]: the key of the row with the focus.
  */
 @Composable
 internal fun <R> ColumnScope.SettingsRows(
-    rows: PagedRows<R>, key: (R) -> String, heading: (R) -> RowHeading?, open: Boolean, laidOut: Int, focused: () -> String?, row: @Composable (R, Modifier) -> Unit,
+    rows: PagedRows<R>, key: (R) -> String, heading: (R) -> RowHeading?, open: Boolean, laidOut: IntState, focused: () -> String?, row: @Composable (R, Modifier) -> Unit,
 ) {
     var previous: RowHeading? = null
     var headings = 0
     // The section the focus is in is alive
     val alive = remember(rows) { derivedStateOf { focused()?.let { now -> rows.list.firstOrNull { key(it) == now } }?.let(heading) } }
-    rows.list.take(laidOut).forEach { item ->
+    rows.list.forEachIndexed { at, item ->
         val id = key(item)
         val title = heading(item)
-        if (title != null && title != previous) headings++.let { index -> key("section-${title.label}") { SettingsHeading(title, index) { alive.value == title } } }
+        if (title != null && title != previous) headings++.let { index ->
+            key("section-${title.label}") { StagedRow(at, laidOut) { SettingsHeading(title, index) { alive.value == title } } }
+        }
         previous = title
         key(id) {
-            if (SettingsPage.isEntry(id)) row(item, Modifier.namesOpen(id))
-            else if (id != SettingsPage.ADVANCED) row(item, Modifier)
-            else Column {
-                row(item, Modifier)
-                val group = remember { InsetGroupState(open) }
-                val reduced = LocalReducedMotion.current
-                LaunchedEffect(group, open) { group.show(open, reduced) }
-                InsetGroup(group, Modifier.padding(top = ADVANCED_GAP.px)) {
-                    rows.advanced.forEachIndexed { i, one -> key(key(one)) { row(one, Modifier.insetRow(group, i)) } }
+            StagedRow(at, laidOut) {
+                if (SettingsPage.isEntry(id)) row(item, Modifier.namesOpen(id))
+                else if (id != SettingsPage.ADVANCED) row(item, Modifier)
+                else Column {
+                    row(item, Modifier)
+                    val group = remember { InsetGroupState(open) }
+                    val reduced = LocalReducedMotion.current
+                    LaunchedEffect(group, open) { group.show(open, reduced) }
+                    InsetGroup(group, Modifier.padding(top = ADVANCED_GAP.px)) {
+                        rows.advanced.forEachIndexed { i, one -> key(key(one)) { row(one, Modifier.insetRow(group, i)) } }
+                    }
                 }
             }
         }
