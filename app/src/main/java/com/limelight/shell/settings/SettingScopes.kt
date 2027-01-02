@@ -68,7 +68,7 @@ internal object SettingScopes {
         StreamMenuSettings.KEY_BUTTONS, StreamMenuSettings.KEY_SWIPE,
         "ui_dark", "ui_interface_size", "ui_reduced_motion", "ui_edge_blur", "ui_clock", DISCORD_PRESENCE_KEY,
         // The app
-        "about_version", "about_device", "list_languages", "about_welcome", "about_update_check", "about_update_now", "about_update_debug_server",
+        "about_version", "about_device", "list_languages", "about_welcome", "about_privacy", "about_update_check", "about_update_now", "about_update_debug_server",
         "about_diag_logs", "diag_report", "diag_report_save", "diag_share", "diag_clear", "pref_debug_info",
         "about_ps_remote_play_debug", "about_xbox_debug", "about_xbox_test_debug", "about_xbox_demo_debug", "about_network_preview_debug",
         "about_edge_blur_cost_debug", "about_hints_reset_debug",

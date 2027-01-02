@@ -139,6 +139,8 @@
     <string name="settings_native_version_description">Affiche la version installée de DELOS. Indique cette version quand tu signales un problème afin d\'identifier la build concernée.</string>
     <string name="settings_native_welcome_title">Revoir l’accueil</string>
     <string name="settings_native_welcome_description">Relance l\'introduction et le tutoriel manette. Utile pour revoir les instructions de navigation ; tes profils, réglages et PC associés ne sont pas réinitialisés.</string>
+    <string name="settings_native_privacy_title">Politique de confidentialité</string>
+    <string name="settings_native_privacy_description">Ce que DELOS conserve sur cet appareil, les services qu’il contacte et ce qu’il ne fait jamais. Ouvre delos-stream.com/privacy.html.</string>
     <string name="settings_native_diag_logs_title">Conserver les journaux de diagnostic</string>
     <string name="settings_native_diag_logs_description">Enregistre les événements et erreurs récents dans un petit journal local pour le dépannage. Rien n\'est envoyé automatiquement. Désactiver cette option arrête les nouvelles entrées ; partage toi-même un journal avec les lignes ci-dessous si besoin.</string>
     <string name="settings_native_igdb_title">Métadonnées de jeu · IGDB</string>

@@ -16,10 +16,10 @@ Report it privately through GitHub: [Report a vulnerability](https://github.com/
 (repository → Security → Advisories → Report a vulnerability). Do not open a public issue and do not post details in
 a discussion or a pull request.
 
-Include the Delos version or commit, the device and Android version, the host software and version, and the steps
+Include the DELOS version or commit, the device and Android version, the host software and version, and the steps
 that show the problem. Remove addresses, PC names and keys from logs.
 
-Delos is maintained by the small DELOS team. A report is answered as soon as the team can; there is no guaranteed
+DELOS is maintained by the small DELOS team. A report is answered as soon as the team can; there is no guaranteed
 response time. A fix is published with a note in the [DELOS changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md), and the reporter is credited unless they prefer
 not to be.
 
@@ -27,28 +27,28 @@ not to be.
 
 | In scope | Out of scope |
 |---|---|
-| The Delos Android app: this repository, including the native code under `app/src/main/jni/` | The host software on the PC ([Vibepollo](https://github.com/Nonary/Vibepollo), [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine)): report there |
-| The streaming core fork [DELOS-STREAM/Delos-common-c](https://github.com/DELOS-STREAM/Delos-common-c) | Problems that need a rooted or already compromised device |
-| The metadata service in `tools/metadata-worker/` and the report service in `tools/report-worker/` | The third-party services Delos reads from (SteamGridDB, HowLongToBeat, IGDB, PCGamingWiki, Steam) |
+| The DELOS Android app: this repository, including the native code under `app/src/main/jni/` | The host software on the PC ([Vibepollo](https://github.com/Nonary/Vibepollo), [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine)): report there |
+| The streaming core fork [DELOS-STREAM/DELOS-common-c](https://github.com/DELOS-STREAM/DELOS-common-c) | Problems that need a rooted or already compromised device |
+| The metadata service in `tools/metadata-worker/` and the report service in `tools/report-worker/` | The third-party services DELOS reads from (SteamGridDB, HowLongToBeat, IGDB, PCGamingWiki, Steam) |
 | The GitHub workflow and the build files of this repository | A stream that the host sends without encryption (see "What is encrypted") |
 
 A problem inherited from Moonlight or Artemis is in scope; it is also reported upstream.
 
 ## Security model
 
-Delos connects to a paired PC or registered PlayStation console and internet services for artwork and game facts.
+DELOS connects to a paired PC or registered PlayStation console and internet services for artwork and game facts.
 The paired PC or registered console sends video and audio and receives the user's input.
 
 ### Pairing and identity
 
-- Delos creates one key pair and certificate on the device at first use.
+- DELOS creates one key pair and certificate on the device at first use.
 - Pairing uses the GameStream pairing protocol over the PC's HTTP port. The PIN is never sent: both sides prove
   that they know it, so someone who only listens or relays cannot complete a pairing.
 - Pairing stores the PC's certificate. Every later request to the paired PC (app list, launch, the session key,
-  runtime bitrate, the link test's token) uses HTTPS with Delos's client certificate, and the PC's certificate
+  runtime bitrate, the link test's token) uses HTTPS with the DELOS client certificate, and the PC's certificate
   is pinned to the stored one.
-- A pairing link or a launch link opened from outside Delos (`art://`, a shortcut made by another app, an opened
-  `.art` file) asks the user before it does anything. These prompts are the only confirmation dialogs in Delos.
+- A pairing link or a launch link opened from outside DELOS (`art://`, a shortcut made by another app, an opened
+  `.art` file) asks the user before it does anything. These prompts are the only confirmation dialogs in DELOS.
 - PlayStation trust uses PSN sign-in followed by registration with the PIN shown by the console, not GameStream
   certificate pairing. Sign-in obtains the PSN account ID; registration stores the console credentials used for
   later sessions. Sony's sign-in page runs in a JavaScript-enabled WebView; the app exchanges the authorization
@@ -111,15 +111,15 @@ The paired PC or registered console sends video and audio and receives the user'
 
 ### What is encrypted
 
-For PC streams, Delos shows whether video, audio and control are encrypted.
+For PC streams, DELOS shows whether video, audio and control are encrypted.
 
 | Part | Encrypted |
 |---|---|
 | Requests to a paired PC | Always: HTTPS with the pinned certificate |
 | Controller, keyboard and mouse input | Always, with the session key that travels over that HTTPS connection |
 | Control stream | When the host supports the encrypted control stream |
-| Audio | When the host offers audio encryption; Delos always asks for it |
-| Video | When the host offers or requires video encryption; Delos asks for it on devices with AES instructions |
+| Audio | When the host offers audio encryption; DELOS always asks for it |
+| Video | When the host offers or requires video encryption; DELOS asks for it on devices with AES instructions |
 | Pairing and the first, unpaired contact with a PC | No: plain HTTP by protocol design. It carries the PC's name and state, not user data |
 | Artwork and game facts from the internet | Always: HTTPS |
 | PlayStation Takion AV payloads, controller feedback and microphone packets | Encrypted with the session keystream at key position + 16 and authenticated with GMAC |
@@ -129,10 +129,10 @@ For PC streams, Delos shows whether video, audio and control are encrypted.
 | XBOX sign-in and session calls | Always: HTTPS; a redirect is not followed |
 | XBOX console stream | Always: DTLS, with SRTP for media, the microphone included; the console's certificate is checked against the fingerprint the streaming service gave over HTTPS |
 
-**Encryption of PC video and audio is the host's choice.** A host may leave them in clear on a local network. Delos
+**Encryption of PC video and audio is the host's choice.** A host may leave them in clear on a local network. DELOS
 cannot switch them on, does not refuse such a stream, and has no setting that forces encryption; it shows the
 state so the user can change the host's setting. While video and audio are in clear, anyone on the network path
-can watch and listen, and Delos cannot tell where those packets come from. Details:
+can watch and listen, and DELOS cannot tell where those packets come from. Details:
 [docs/STREAM_QUALITY.md](docs/STREAM_QUALITY.md#stream-encryption).
 
 PlayStation stream encryption is implemented by `ps/PsStream.kt`, `ps/PsGkCrypt.kt` and `ps/PsVideo.kt`;
@@ -147,7 +147,7 @@ it does not use the PC host's encryption setting. See [docs/PS_REMOTE_PLAY.md](d
 
 ### Network
 
-- Delos does not normally run a TCP server. It binds UDP sockets that receive network input: PC discovery, streams and link tests,
+- DELOS does not normally run a TCP server. It binds UDP sockets that receive network input: PC discovery, streams and link tests,
   PlayStation discovery replies, registration replies, Takion streams and Senkusha tests. PlayStation discovery
   prefers local UDP ports 9303–9319 and falls back to an OS-assigned port; replies are unauthenticated. Takion and
   Senkusha use OS-assigned local ports. PC link-test packets count only with the expected PC address and token
@@ -204,17 +204,17 @@ Outbound connections:
 | Steam media URLs on `*.steamstatic.com` and `*.steampowered.com` (HTTPS) | Trailers and screenshots supplied by the metadata service | Media requests; the service filters these host suffixes |
 | SteamGridDB | The user enters their own API key and downloads artwork | App names, the user's key |
 | HowLongToBeat | Game facts are loaded; with XBOX's cloud for the one game the player opens or rests on | App names; the game's English name |
-| The Delos metadata service (see below) | Game facts are loaded, in builds that have its address; with XBOX's cloud for the one game the player opens or rests on | App names; the game's English name, no account |
+| The DELOS metadata service (see below) | Game facts are loaded, in builds that have its address; with XBOX's cloud for the one game the player opens or rests on | App names; the game's English name, no account |
 | `stun.moonlight-stream.org` (Moonlight project) | A PC on the local network is added or found, to learn the public address for streaming from elsewhere | A STUN request; the server sees the public IP address |
 | `android.conntest.moonlight-stream.org` (Moonlight project) | A stream fails to connect or is cut off, to tell the user which ports are blocked | A connection test; the server sees the public IP address |
-| The Delos report service (see below) | The user reports a problem, or on an Android TV shares the diagnostic log, in builds that have its address | The cleaned diagnostic log, over HTTPS |
+| The DELOS report service (see below) | The user reports a problem, or on an Android TV shares the diagnostic log, in builds that have its address | The cleaned diagnostic log, over HTTPS |
 | GitHub, in the browser | The user opens a link or reports a problem | What the user submits |
-| `api.github.com` | When the Delos interface opens, every 15 minutes while it stays open (never during a stream), and on Settings → About → Check now, unless "Check for updates" is off | A request for the latest release of DELOS-STREAM/DELOS-android with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
+| `api.github.com` | When the DELOS interface opens, every 15 minutes while it stays open (never during a stream), and on Settings → About → Check now, unless "Check for updates" is off | A request for the latest release of DELOS-STREAM/DELOS-android with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
 | `github.com` and the download host it redirects to | Only when a newer release exists (the checksum list) and after the user presses Update (the APK) | A plain download request |
 | `api.github.com` (DELOS for Linux) | As on Android | A request for the release list of DELOS-STREAM/DELOS-linux with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
 | `github.com` and its download host (DELOS for Linux) | Only when a newer release exists (`SHA256SUMS`) and after the user presses Update (the package of the install: `tar.gz`, `flatpak` or `pkg.tar.zst`) | A plain download request |
 
-Delos has no Delos account, no analytics and no advertising code. PlayStation pairing requires a PSN account.
+DELOS has no DELOS account, no analytics and no advertising code. PlayStation pairing requires a PSN account.
 
 ### USB devices
 
@@ -231,7 +231,7 @@ they are secrets of the Worker. The app sends app names and receives public fact
 unauthenticated, limited per address; it stores no user data. A build without the service address shows those
 facts as unavailable.
 
-### What Delos stores on the device
+### What DELOS stores on the device
 
 Except for exported screenshots and the TV home screen row, this data is in private app storage, which other apps cannot read on an unrooted device.
 
@@ -259,7 +259,7 @@ PlayStation registration credentials also rely on private preferences rather tha
 
 ### Diagnostics
 
-- Delos keeps a small rolling log and, after a crash, a crash file on the device. "Keep diagnostic logs" in
+- DELOS keeps a small rolling log and, after a crash, a crash file on the device. "Keep diagnostic logs" in
   Settings → About switches both off.
 - **Nothing is uploaded automatically.** A log leaves the device only when the user shares it from Settings → About or
   chooses "Report this problem" (or "Report a problem" in Settings → About). In a build that has the report service (below)
@@ -274,13 +274,13 @@ PlayStation registration credentials also rely on private preferences rather tha
 
 ### Updates
 
-- Delos checks the latest GitHub release when its interface opens and every 15 minutes while it stays open, and offers a newer version in the app. "Check for updates" in
+- DELOS checks the latest GitHub release when its interface opens and every 15 minutes while it stays open, and offers a newer version in the app. "Check for updates" in
   Settings → About is on by default; off means no request at all. Only `api.github.com` is asked; GitHub sees the IP
   address, nothing else is sent.
 - Nothing is installed without the user pressing Update and without Android's own installer prompt. The download is HTTPS
   only (also after redirects) and limited to 250 MB; its SHA-256 must match the `SHA256SUMS.txt` of the same release, else
   the file is deleted and not installed. Android installs an update only when it is signed with the same key as the
-  installed Delos.
+  installed DELOS.
 - The checksum list and the APK come from the same GitHub release, so the checksum detects a damaged or substituted
   download, not a release that was published with a wrong file by someone who holds the release account; the signature
   check of Android covers that case only for the key.

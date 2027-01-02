@@ -163,6 +163,8 @@
     <string name="settings_native_version_description">Zeigt die installierte Version von DELOS. Gib diese Version an, wenn du ein Problem meldest, damit der betroffene Build erkannt werden kann.</string>
     <string name="settings_native_welcome_title">Willkommen erneut ansehen</string>
     <string name="settings_native_welcome_description">Spielt die Einführung und das Controller-Tutorial erneut ab. Nutze das, um dir die Navigationshinweise noch einmal anzusehen. Deine Profile, Einstellungen und gekoppelten PCs werden nicht zurückgesetzt.</string>
+    <string name="settings_native_privacy_title">Datenschutz</string>
+    <string name="settings_native_privacy_description">Was DELOS auf diesem Gerät speichert, welche Dienste es kontaktiert und was es nie tut. Öffnet delos-stream.com/privacy.html.</string>
     <string name="settings_native_diag_logs_title">Diagnoseprotokolle behalten</string>
     <string name="settings_native_diag_logs_description">Zeichnet aktuelle Ereignisse und Fehler zur Fehlersuche in einem kleinen lokalen Protokoll auf. Nichts wird automatisch hochgeladen. Wenn du das ausschaltest, kommen keine neuen Einträge hinzu. Teile ein Protokoll bei Bedarf selbst über die Zeilen darunter.</string>
     <string name="settings_native_igdb_title">Spiel-Metadaten · IGDB</string>

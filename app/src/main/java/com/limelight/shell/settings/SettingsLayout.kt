@@ -173,6 +173,7 @@ internal object SettingsLayout {
             "about_device",
             "list_languages",
             "about_welcome",
+            "about_privacy",
         )),
         Section(SettingsTab.ABOUT, R.string.settings_native_section_updates, listOf(
             "about_update_check",

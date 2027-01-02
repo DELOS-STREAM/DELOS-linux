@@ -144,6 +144,8 @@
     <string name="settings_native_version_description">显示已安装的 DELOS 版本。报告问题时请附上此版本，以便确定受影响的版本。</string>
     <string name="settings_native_welcome_title">重新查看欢迎页</string>
     <string name="settings_native_welcome_description">重新播放介绍和手柄教程。可用于再次查看导航说明；个人资料、设置和已配对的电脑不会被重置。</string>
+    <string name="settings_native_privacy_title">隐私政策</string>
+    <string name="settings_native_privacy_description">DELOS 在此设备上保存什么、会连接哪些服务，以及绝不会做什么。将打开 delos-stream.com/privacy.html。</string>
     <string name="settings_native_diag_logs_title">保留诊断日志</string>
     <string name="settings_native_diag_logs_description">将近期事件和错误记录到一个小型本地日志中，用于排查问题。不会自动上传任何内容。关闭后将停止记录新条目；需要时可用下方各项自行分享日志。</string>
     <string name="settings_native_igdb_title">游戏元数据 · IGDB</string>

@@ -144,6 +144,8 @@
     <string name="settings_native_version_description">インストールされている DELOS のバージョンを表示します。問題を報告する際は、該当するビルドを特定できるようこのバージョンを含めてください。</string>
     <string name="settings_native_welcome_title">ウェルカム画面を再表示</string>
     <string name="settings_native_welcome_description">紹介とコントローラーのチュートリアルをもう一度表示します。操作方法を確認したいときに使います。プロフィール、設定、ペアリング済みのPCはリセットされません。</string>
+    <string name="settings_native_privacy_title">プライバシーポリシー</string>
+    <string name="settings_native_privacy_description">DELOS がこのデバイスに保存する内容、接続するサービス、決して行わないことを確認できます。delos-stream.com/privacy.html を開きます。</string>
     <string name="settings_native_diag_logs_title">診断ログを保存</string>
     <string name="settings_native_diag_logs_description">トラブルシューティング用に、最近のイベントとエラーを小さなローカルログに記録します。自動でアップロードされることはありません。オフにすると新しい記録は止まります。必要なときは下の項目からログを共有してください。</string>
     <string name="settings_native_igdb_title">ゲームのメタデータ · IGDB</string>

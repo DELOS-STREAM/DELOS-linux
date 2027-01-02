@@ -144,6 +144,8 @@
     <string name="settings_native_version_description">설치된 DELOS 버전을 보여 줘요. 문제를 신고할 때 이 버전을 함께 알려 주시면 해당 빌드를 확인할 수 있어요.</string>
     <string name="settings_native_welcome_title">환영 화면 다시 보기</string>
     <string name="settings_native_welcome_description">소개와 컨트롤러 튜토리얼을 다시 보여 줘요. 탐색 방법을 다시 확인할 때 사용하세요. 프로필, 설정, 페어링된 PC는 초기화되지 않아요.</string>
+    <string name="settings_native_privacy_title">개인정보 처리방침</string>
+    <string name="settings_native_privacy_description">DELOS가 이 기기에 저장하는 것, 연결하는 서비스, 절대 하지 않는 일을 알려줘요. delos-stream.com/privacy.html을 열어요.</string>
     <string name="settings_native_diag_logs_title">진단 로그 보관</string>
     <string name="settings_native_diag_logs_description">문제 해결을 위해 최근 이벤트와 오류를 작은 로컬 로그에 기록해요. 자동으로 업로드되는 것은 없어요. 끄면 새 항목이 기록되지 않아요. 필요할 때 아래 항목에서 직접 로그를 공유하세요.</string>
     <string name="settings_native_igdb_title">게임 메타데이터 · IGDB</string>

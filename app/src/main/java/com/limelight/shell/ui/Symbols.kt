@@ -41,6 +41,7 @@ object Symbols {
     const val MENU = "\uE2F0"
     const val MORE_HORIZ = "\uE1FE"
     const val REFRESH = "\uE094"
+    const val PRIVACY_POLICY = "\uE40C"
     const val REPLAY = "\uE038"
     const val SEARCH = "\uE30C"
     const val SQUARE = "\uE45E"

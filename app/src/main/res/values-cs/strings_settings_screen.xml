@@ -160,6 +160,8 @@
     <string name="settings_native_version_description">Zobrazí nainstalovanou verzi aplikace DELOS. Při hlášení problému ji uveď, aby šlo identifikovat dotčené sestavení.</string>
     <string name="settings_native_welcome_title">Zopakovat uvítání</string>
     <string name="settings_native_welcome_description">Znovu přehraje úvod a tutoriál pro gamepad. Použij ho, když si chceš připomenout pokyny k navigaci; profily, nastavení ani spárovaná PC se neresetují.</string>
+    <string name="settings_native_privacy_title">Zásady ochrany soukromí</string>
+    <string name="settings_native_privacy_description">Co si aplikace DELOS ukládá v tomto zařízení, které služby kontaktuje a co nikdy nedělá. Otevře delos-stream.com/privacy.html.</string>
     <string name="settings_native_diag_logs_title">Ukládat diagnostické záznamy</string>
     <string name="settings_native_diag_logs_description">Zaznamenává nedávné události a chyby do malého místního logu pro řešení problémů. Nic se automaticky neodesílá. Vypnutím se přestanou ukládat nové záznamy; log můžeš v případě potřeby sdílet pomocí řádků níž.</string>
     <string name="settings_native_igdb_title">Metadata her · IGDB</string>

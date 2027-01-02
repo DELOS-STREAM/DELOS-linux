@@ -99,6 +99,9 @@ internal fun rememberFrameBudget(): com.limelight.shell.settings.FrameBudgetHist
     return remember(context) { com.limelight.shell.settings.FrameBudgetStore(context) }
 }
 
+/** The privacy policy of the apps on every platform. */
+private const val PRIVACY_PAGE = "https://delos-stream.com/privacy.html"
+
 /** Serialises the background GPU benchmarks: one at a time, whichever screen asked. */
 private val gpuBenchmarkLock = kotlinx.coroutines.sync.Mutex()
 
@@ -571,6 +574,9 @@ internal fun nativeSettings(
     // The intro and the controls tutorial again (owner, 2026-11-24); B on the intro or the tutorial's end comes back here
     row("about_welcome", Symbols.REPLAY, res.getString(R.string.settings_native_welcome_title), RowValue.Action { open("about_welcome", Screen.Tutorial(back = back, run = TutorialRun.REPLAY)) },
         res.getString(R.string.settings_native_welcome_description), tab = SettingsTab.ABOUT, section = delosSection)
+    // Within reach inside the app, as in every DELOS; the help names the address for devices without a browser
+    row("about_privacy", Symbols.PRIVACY_POLICY, res.getString(R.string.settings_native_privacy_title), RowValue.Action { providerWebsite(PRIVACY_PAGE) },
+        res.getString(R.string.settings_native_privacy_description), tab = SettingsTab.ABOUT, section = delosSection)
     // The device benchmark again (owner, 2026-12-14), under DELOS Pearl and DELOS Tide; a TV offers neither
     if (!tv) row("gpu_benchmark_run", Symbols.SPEED, res.getString(R.string.settings_device_benchmark_title),
         RowValue.Action { open("gpu_benchmark_run", Screen.DeviceBenchmark(back = back)) },

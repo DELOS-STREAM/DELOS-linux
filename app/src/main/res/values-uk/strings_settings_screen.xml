@@ -149,6 +149,8 @@
     <string name="settings_native_version_description">Показує встановлену версію DELOS. Вказуй цю версію, коли повідомляєш про проблему, щоб можна було визначити відповідну збірку.</string>
     <string name="settings_native_welcome_title">Показати вітання знову</string>
     <string name="settings_native_welcome_description">Повторно показує вступ і навчання з контролером. Скористайся, щоб пригадати навігацію; твої профілі, налаштування та спарені ПК не скидаються.</string>
+    <string name="settings_native_privacy_title">Політика конфіденційності</string>
+    <string name="settings_native_privacy_description">Що DELOS зберігає на цьому пристрої, до яких служб звертається і чого ніколи не робить. Відкриває delos-stream.com/privacy.html.</string>
     <string name="settings_native_diag_logs_title">Вести журнали діагностики</string>
     <string name="settings_native_diag_logs_description">Записує недавні події та помилки в невеликий локальний журнал для усунення проблем. Нічого не надсилається автоматично. Вимкнення зупиняє нові записи; за потреби поділися журналом сам за допомогою рядків нижче.</string>
     <string name="settings_native_igdb_title">Метадані ігор · IGDB</string>

@@ -288,6 +288,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Version | `package` | `VERSION` | package |
 | Based on | `tree-structure` | `ACCOUNT_TREE` |  |
 | Replay the welcome | `arrow-counter-clockwise` | `REPLAY` | also Debug "Replay Test sample" |
+| Privacy policy | `shield-check` | `PRIVACY_POLICY` | opens delos-stream.com/privacy.html |
 | Game metadata · IGDB | `database` | `PROVIDER_IGDB` | database |
 | Technical data · PCGamingWiki | `article` | `PROVIDER_PCGW` | article |
 | Genre and theme tags · Steam | `steam-logo` | `STEAM` | Steam logo (also the Steam Big Picture tile) |

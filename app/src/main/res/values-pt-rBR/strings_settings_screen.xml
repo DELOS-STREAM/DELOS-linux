@@ -147,6 +147,8 @@
     <string name="settings_native_version_description">Mostra a versão instalada do app DELOS. Inclua essa versão ao relatar um problema para que a build afetada possa ser identificada.</string>
     <string name="settings_native_welcome_title">Rever as boas-vindas</string>
     <string name="settings_native_welcome_description">Reproduz novamente a introdução e o tutorial do controle. Use para rever as instruções de navegação; seus perfis, configurações e PCs pareados não são redefinidos.</string>
+    <string name="settings_native_privacy_title">Política de privacidade</string>
+    <string name="settings_native_privacy_description">O que o DELOS guarda neste dispositivo, quais serviços ele contata e o que nunca faz. Abre delos-stream.com/privacy.html.</string>
     <string name="settings_native_diag_logs_title">Manter logs de diagnóstico</string>
     <string name="settings_native_diag_logs_description">Registra eventos e erros recentes em um pequeno log local para solução de problemas. Nada é enviado automaticamente. Desativar impede novos registros; compartilhe um log você mesmo pelas linhas abaixo quando precisar.</string>
     <string name="settings_native_igdb_title">Metadados dos jogos · IGDB</string>

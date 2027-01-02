@@ -176,6 +176,8 @@
     <string name="settings_native_version_description">Shows the installed version of DELOS. Include this version when reporting a problem so the affected build can be identified.</string>
     <string name="settings_native_welcome_title">Replay the welcome</string>
     <string name="settings_native_welcome_description">Replays the introduction and controller tutorial. Use it to revisit navigation instructions; your profiles, settings and paired PCs are not reset.</string>
+    <string name="settings_native_privacy_title">Privacy policy</string>
+    <string name="settings_native_privacy_description">What DELOS keeps on this device, which services it contacts and what it never does. Opens delos-stream.com/privacy.html.</string>
     <string name="settings_native_diag_logs_title">Keep diagnostic logs</string>
     <string name="settings_native_diag_logs_description">Records recent events and errors in a small local log for troubleshooting. Nothing is uploaded automatically. Turning this off stops new entries; share a log yourself with the rows below when needed.</string>
     <string name="settings_native_igdb_title">Game metadata · IGDB</string>
