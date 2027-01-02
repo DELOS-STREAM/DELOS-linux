@@ -413,6 +413,27 @@ class PackageRecoveryTest(InstallerFixture):
         self.wrapper('--uninstall')
         self.assertEqual([], [file.name for file in sign_ins if file.exists()])
 
+    def test_flathubs_steam_gets_no_entry_and_loses_an_old_one(self):
+        flathub = '.var/app/com.valvesoftware.Steam/.local/share/Steam'
+        running, shortcuts = self.steam(flathub)
+        (self.commands / 'steam').unlink()
+        self.command('flatpak', '#!/bin/sh\ncase "$*" in "info com.valvesoftware.Steam") exit 0;; '
+                     f'"run com.valvesoftware.Steam -shutdown") rm -f "{running}";; "run com.valvesoftware.Steam") touch "{running}";; *) exit 1;; esac\n')
+        self.command('curl', '#!/bin/sh\nexit 91\n')
+        archive = self.package()
+        status = subprocess.run(['bash', str(ROOT / 'linux-desktop/package/linux/delos-installer.sh'), '--status', '--ui', 'machine'],
+                                env=self.environment, capture_output=True, text=True, timeout=25).stdout
+        self.assertIn('steam=0\n', status)
+        self.wrapper('--steam', '--mode', 'portable', '--from', archive.parent)
+        self.installed('candidate')
+        self.assertFalse(shortcuts.exists())
+        # The entry an earlier installer made
+        exe = str(self.install / 'bin/delos-linux').encode()
+        shortcuts.write_bytes(b'\x00shortcuts\0\x000\0\x01AppName\0DELOS\0\x01Exe\0"' + exe + b'"\0\x08\x08\x08')
+        self.wrapper('--uninstall')
+        self.wait_for(running.exists)
+        self.assertNotIn(b'delos-linux', shortcuts.read_bytes())
+
     def package(self):
         shutil.copyfile(INSTALLER, self.new / 'install-user.sh')
         output = self.root / 'downloads'

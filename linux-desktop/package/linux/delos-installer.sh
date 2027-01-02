@@ -462,12 +462,15 @@ install_kishi_rule() {
 }
 
 # --- Steam -------------------------------------------------------------------------------------------------------------
-# steam_users: every local Steam account's config directory (native and Flatpak Steam)
+# steam_users [all]: every local Steam account's config directory of the system's own Steam; with all also Flathub's. That one gets no
+# DELOS entry: its sandbox reaches neither DELOS's folder nor the host's flatpak, so the entry could not start. An old one is removed.
 steam_users() {
-    local root seen=() resolved user
+    local root seen=() resolved user flathub
+    flathub=$(realpath -m -- "$HOME/.var/app/com.valvesoftware.Steam")
     for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
         [[ -d $root/userdata ]] || continue
         resolved=$(realpath -- "$root")
+        [[ ${1:-} == all || $resolved/ != "$flathub/"* ]] || continue
         [[ " ${seen[*]} " == *" $resolved "* ]] && continue
         seen+=("$resolved")
         for user in "$resolved"/userdata/[1-9]*/config; do [[ -d $user ]] && printf '%s\n' "$user"; done
@@ -476,6 +479,9 @@ steam_users() {
 
 steam_running() { pgrep -x steam >/dev/null 2>&1; }
 steam_flatpak_installed() { flatpak_available && flatpak info com.valvesoftware.Steam >/dev/null 2>&1; }
+
+# steam_offered: whether there is a Steam that DELOS can be added to
+steam_offered() { [[ -n $(steam_users) ]] || command -v steam >/dev/null 2>&1; }
 
 # Steam rewrites shortcuts.vdf when it exits: it is closed while DELOS edits the file, then started again
 steam_stop() {
@@ -521,7 +527,7 @@ steam_add() {
 
 steam_remove() {
     local users=() user appid found=0 was_running=0
-    mapfile -t users < <(steam_users)
+    mapfile -t users < <(steam_users all)
     command -v python3 >/dev/null 2>&1 || return 0
     for user in "${users[@]}"; do
         [[ -n $(steam_helper find "$user/shortcuts.vdf" "$STEAM_NAME" 2>/dev/null) ]] && found=1
@@ -760,7 +766,7 @@ install_delos() {
         flatpak) flatpak_available || fail "Flatpak is not installed on this system." ;;
         pacman) pacman_available "$system" || fail "The Arch package needs an Arch-based system with pacman and a writable system." ;;
     esac
-    { [[ -n $(steam_users) ]] || command -v steam >/dev/null 2>&1 || steam_flatpak_installed; } && steam_found=1
+    steam_offered && steam_found=1
     local offered=() chosen
     if [[ $steam == ask ]]; then
         steam=no
@@ -832,7 +838,7 @@ status_report() {
     done
     flatpak_available && printf 'offer=flatpak\n'
     pacman_available "$1" && printf 'offer=pacman\n'
-    { [[ -n $(steam_users) ]] || command -v steam >/dev/null 2>&1 || steam_flatpak_installed; } && steam_found=1
+    steam_offered && steam_found=1
     printf 'steam=%s\nkishi_rule=%s\n' "$steam_found" "$(kishi_rule_installed && echo 1 || echo 0)"
     # In a subshell: fail() ends it when GitHub cannot be reached, and the newest release is then just not known
     printf 'newest=%s\n' "$(release_assets >/dev/null 2>&1; printf '%s' "$release_tag")"
