@@ -19,13 +19,21 @@ internal class XboxSound(private val renderer: AudioRenderer, private val settin
     private var tries = 0
     private var againAt = 0L
     private var closed = false
+    // The log names the first packet that tells no length; the next one may
+    private var unreadable = false
     private var audio: ConsoleAudio? = null
 
     fun offer(packet: ByteArray, sequence: Int) {
         val ready = synchronized(this) {
             if (!asked && !closed && now() >= againAt) {
-                asked = true
-                samples(packet)?.let { samples -> thread(name = "xbox-audio-setup") { open(samples) } } ?: log.line("sound: unreadable packet")
+                val samples = samples(packet)
+                if (samples != null) {
+                    asked = true
+                    thread(name = "xbox-audio-setup") { open(samples) }
+                } else if (!unreadable) {
+                    unreadable = true
+                    log.line("sound: unreadable packet")
+                }
             }
             audio
         }

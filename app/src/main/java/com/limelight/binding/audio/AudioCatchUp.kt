@@ -15,7 +15,13 @@ import kotlin.math.sqrt
  *
  * Used by the thread that plays the packets; not thread-safe. The same rules as AudioCatchUp.swift of DELOS for Apple.
  */
-class AudioCatchUp(private val keepMs: Float, private val rate: Int, private val channels: Int) {
+class AudioCatchUp(keepMs: Float, private val rate: Int, private val channels: Int) {
+    /** The backlog that stays, in milliseconds. Less than before: the network no longer needs what made the windows longer. */
+    var keepMs = keepMs
+        set(value) {
+            if (value < field) windowMs = FIRST_WINDOW_MS
+            field = value
+        }
     private var windowMs = FIRST_WINDOW_MS
     private var highSinceMs = NEVER
     private var lowestMs = 0f
@@ -25,6 +31,7 @@ class AudioCatchUp(private val keepMs: Float, private val rate: Int, private val
 
     private var removedMs = 0f
     private var finishedMs = 0f
+    private var lastAddedMs = -2 * CUT_GAP_MS
 
     /** For the log: the milliseconds a catch-up that has just ended took out of the sound, once; 0 otherwise. */
     fun takeFinishedMs(): Int = finishedMs.toInt().also { finishedMs = 0f }
@@ -64,6 +71,21 @@ class AudioCatchUp(private val keepMs: Float, private val rate: Int, private val
         return AudioCut.apply(samples, channels, cut)
     }
 
+    /**
+     * The other way round: the sound runs dry a little again and again, because this device's clock runs faster than the PC's (by 0.2 %: many
+     * gaps a second, each a fraction of a millisecond) or the packets come a little unevenly. The packet [samples] comes back 2 to 5 ms
+     * longer, with the same crossfade, at most one every [CUT_GAP_MS], until [scarceMs] wait again: one block of the output and a little
+     * more, so that a packet which comes just after the output asked is still there in time. [backlogMs] is negative when unknown.
+     */
+    fun refill(samples: ShortArray, backlogMs: Float, scarceMs: Float, nowMs: Long): ShortArray {
+        val sinceAdded = nowMs - lastAddedMs
+        if (backlogMs < 0 || backlogMs >= scarceMs || sinceAdded < CUT_GAP_MS) return samples
+        val place = AudioCut.find(samples, rate, channels, 5f)
+        if (place == null || (place.likeness < ALIKE && sinceAdded < 2 * CUT_GAP_MS)) return samples
+        lastAddedMs = nowMs
+        return AudioCut.add(samples, channels, place)
+    }
+
     private fun settle() {
         highSinceMs = NEVER
         toRemoveMs = 0f
@@ -84,7 +106,7 @@ class AudioCatchUp(private val keepMs: Float, private val rate: Int, private val
     }
 }
 
-/** Shortens a packet: [frames] are left out behind its start, [fade] frames long the start fades into what follows them. */
+/** Shortens a packet: [frames] are left out behind its start, [fade] frames long the start fades into what follows them; [add] lengthens it. */
 internal class AudioCut(val frames: Int, val fade: Int, val likeness: Float) {
     companion object {
         private const val SHORTEST_MS = 2
@@ -127,6 +149,21 @@ internal class AudioCut(val frames: Int, val fade: Int, val likeness: Float) {
                 for (c in 0 until channels) {
                     val i = frame * channels + c
                     out[i] = (samples[i] * (1 - into) + samples[left + i] * into).toInt().toShort()
+                }
+            }
+            return out
+        }
+
+        /** Plays the packet's first [AudioCut.frames] twice: after them it fades back to its start, and its length grows by them. */
+        fun add(samples: ShortArray, channels: Int, cut: AudioCut): ShortArray {
+            val more = cut.frames * channels
+            val out = samples.copyOf(samples.size + more)
+            samples.copyInto(out, more)
+            for (frame in 0 until cut.fade) {
+                val into = (frame + .5f) / cut.fade
+                for (c in 0 until channels) {
+                    val i = frame * channels + c
+                    out[more + i] = (samples[more + i] * (1 - into) + samples[i] * into).toInt().toShort()
                 }
             }
             return out

@@ -10,7 +10,7 @@
 
 #define TAG "DelosAAudio"
 #define CHANNELS 2
-#define RING_MS 120
+#define RING_MS 180 // The most sound kept waiting through repeated pauses and a burst on top (AudioStalls.kt)
 
 typedef struct {
     AAudioStream *stream;
@@ -156,6 +156,14 @@ JNIEXPORT jint JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer_tak
     r->lowest = r->capacity + 1;
     pthread_mutex_unlock(&r->lock);
     return lowest > r->capacity ? -1 : (jint)lowest;
+}
+
+// The frames the output takes at once.
+JNIEXPORT jint JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer_burstAAudio(
+        JNIEnv *env, jclass type, jlong handle) {
+    (void)env;
+    (void)type;
+    return AAudioStream_getFramesPerBurst(((Renderer *)(intptr_t)handle)->stream);
 }
 
 JNIEXPORT void JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer_closeAAudio(

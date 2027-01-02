@@ -143,6 +143,7 @@ com/limelight/ps/PsVideo.kt
 com/limelight/binding/audio/DualSenseSamples.kt
 com/limelight/binding/audio/RumbleVoiceCoils.kt
 com/limelight/binding/audio/AudioCatchUp.kt
+com/limelight/binding/audio/AudioStalls.kt
 com/limelight/binding/audio/LaunchSound.kt
 com/limelight/shell/ButtonShortcut.kt
 com/limelight/shell/GlobalKeys.kt
