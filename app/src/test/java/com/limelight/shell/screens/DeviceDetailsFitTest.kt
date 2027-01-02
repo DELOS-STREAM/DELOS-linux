@@ -40,6 +40,21 @@ class DeviceDetailsFitTest {
     private val tall = shape(TestPanels.SIXTEEN_TEN)
     private val tablet = shape(TestPanel("4:3 large", 1600f, 1200f, 320f)) // 1860 x 1395
 
+    private val LOW_TABLE = 2 * 8f + 7 * DeviceDetailsFit.LOW_ROW + 6f
+
+    private fun lowCard(value: Float) = 2f * DeviceDetailsFit.LOW_PAD + DeviceDetailsFit.LOW_LABEL + value
+
+    @Test fun aPhonePutsTheWholeTableBesideItsHeading() {
+        // Areas under the benchmark's page dots as phones have them: wide and low. They scrolled, with the title cut off (an iPhone, 2027-01-02)
+        for ((width, height) in listOf(1445f to 468f, 1400f to 449f, 1290f to 430f)) {
+            val value = DeviceDetailsFit.lowValue(width, DeviceDetailsFit.HEAD_MIN, 620f)
+            val low = Need(Layout.SIDE_LOW, DeviceDetailsFit.HEAD_MIN + DeviceDetailsFit.SIDE_GAP + lowCard(value), LOW_TABLE)
+            assertTrue("$width", value >= DeviceDetailsFit.LOW_VALUE_MIN && low.width <= width)
+            assertEquals("$width x $height", Layout.SIDE_LOW,
+                DeviceDetailsFit.choose(sequenceOf(Need(Layout.PAGES_SMALL, 1020f, 557f), low), width, height).layout)
+        }
+    }
+
     private fun areaWidth(shape: Shape) = shape.width - 2f * Compact.SIDE
 
     private fun areaHeight(shape: Shape) =
@@ -82,6 +97,8 @@ class DeviceDetailsFitTest {
                     title + DeviceDetailsFit.TITLE_NOTE + note(area) + DeviceDetailsFit.FLOOR_HEAD + pager + DeviceDetailsFit.FLOOR_FOOT + ok)
                 Layout.PAGES_FOOT -> Need(layout, maxOf(card, foot), title + DeviceDetailsFit.FLOOR_HEAD + pager + DeviceDetailsFit.FLOOR_FOOT + footLine)
                 Layout.PAGES_SMALL -> Need(layout, maxOf(card, foot), smallTitle + DeviceDetailsFit.FLOOR_HEAD + pager + DeviceDetailsFit.FLOOR_FOOT + footLine)
+                Layout.SIDE_LOW -> Need(layout, head + DeviceDetailsFit.SIDE_GAP + lowCard(DeviceDetailsFit.lowValue(area, head, value)),
+                    maxOf(LOW_TABLE, titleLine + DeviceDetailsFit.TITLE_NOTE + note(head) + DeviceDetailsFit.FOOT + ok))
             }
         }
     }
@@ -130,7 +147,7 @@ class DeviceDetailsFitTest {
             val need = chosen(shape, lang)
             assertTrue("$case ${need.layout} fits across: ${need.width} in ${areaWidth(shape)}", need.width <= areaWidth(shape) + .01f)
             if (DeviceDetailsFit.scrolls(need, areaHeight(shape))) {
-                assertEquals(case, Layout.entries.last(), need.layout)
+                assertEquals(case, Layout.PAGES_SMALL, need.layout)
                 assertTrue("$case scrolls although a layout fits",
                     needs(shape, lang).none { it.width <= areaWidth(shape) + .01f && it.height <= areaHeight(shape) + .01f })
             } else if (size == 1f) assertTrue("$case ${need.layout}", need.layout != Layout.PAGES_SMALL)

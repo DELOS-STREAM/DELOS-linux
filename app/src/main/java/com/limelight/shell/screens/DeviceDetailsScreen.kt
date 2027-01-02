@@ -134,46 +134,55 @@ private const val CARD_PADDING_Y = 8f
 /** The value column on [stage]: [VALUE_COLUMN], narrower where the stage is. */
 private fun valueColumn(stage: StageMetrics): Float = minOf(VALUE_COLUMN, stage.stageWidth - 2f * Compact.SIDE - 2f * CARD_PADDING_X - LABEL_COLUMN)
 
+/** The table's columns, the card's padding at its sides and the rows' least height; [DetailsColumns.low]: beside the heading on a phone. */
+private class DetailsColumns(val label: Float, val value: Float, val pad: Float, val row: Float) {
+    companion object {
+        fun of(stage: StageMetrics) = DetailsColumns(LABEL_COLUMN, valueColumn(stage), CARD_PADDING_X, 74f)
+
+        fun low(stage: StageMetrics, area: Float, head: Float) =
+            DetailsColumns(DeviceDetailsFit.LOW_LABEL, DeviceDetailsFit.lowValue(area, head, valueColumn(stage)), DeviceDetailsFit.LOW_PAD, DeviceDetailsFit.LOW_ROW)
+    }
+}
+
 /** The rows the page is measured with while the facts are read: one line each, as most facts are (the table keeps its place, unseen). */
 private val PLACEHOLDER_ROWS = DeviceDetails.Row.entries.map { it to " " }
 
 /** The result's glass card around the table or the pager. */
 @Composable
-private fun Modifier.detailsCard(): Modifier {
+private fun Modifier.detailsCard(columns: DetailsColumns): Modifier {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
-    return glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
+    return glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = columns.pad.px, vertical = CARD_PADDING_Y.px)
 }
 
 /** The line between two rows, as wide as the table. */
 @Composable
-private fun RowLine(value: Float) {
-    Box(Modifier.width((LABEL_COLUMN + value).px).height(1.px).background(LocalDelosColors.current.line))
+private fun RowLine(columns: DetailsColumns) {
+    Box(Modifier.width((columns.label + columns.value).px).height(1.px).background(LocalDelosColors.current.line))
 }
 
 /** One row of the table: the accent2 icon and the label in text2, the value beside them (at most two lines). */
 @Composable
-private fun DetailsRow(row: DeviceDetails.Row, text: String, value: Float) {
+private fun DetailsRow(row: DeviceDetails.Row, text: String, columns: DetailsColumns) {
     val colors = LocalDelosColors.current
     val res = textResources()
-    Row(Modifier.heightIn(min = 74.px).padding(vertical = 8.px), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.width(LABEL_COLUMN.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+    Row(Modifier.heightIn(min = columns.row.px).padding(vertical = 8.px), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.width(columns.label.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
             Symbol(row.icon(), 28.tpx, colors.accent2Text)
             BasicText(res.getString(row.label()), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))
         }
-        BasicText(text, Modifier.width(value.px), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 25.tpx),
+        BasicText(text, Modifier.width(columns.value.px), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 25.tpx),
             maxLines = 2)
     }
 }
 
 /** The [rows] in the benchmark result's glass table: icon and label in text2, the value beside them. */
 @Composable
-private fun DetailsTable(rows: List<Pair<DeviceDetails.Row, String>>, modifier: Modifier = Modifier) {
-    val value = valueColumn(LocalStage.current)
-    Column(modifier.detailsCard()) {
+private fun DetailsTable(rows: List<Pair<DeviceDetails.Row, String>>, columns: DetailsColumns, modifier: Modifier = Modifier) {
+    Column(modifier.detailsCard(columns)) {
         rows.forEachIndexed { index, (row, text) ->
-            if (index > 0) RowLine(value)
-            DetailsRow(row, text, value)
+            if (index > 0) RowLine(columns)
+            DetailsRow(row, text, columns)
         }
     }
 }
@@ -188,24 +197,24 @@ private fun DetailsTable(rows: List<Pair<DeviceDetails.Row, String>>, modifier: 
 private fun DetailsPager(rows: List<Pair<DeviceDetails.Row, String>>, page: Int, onPage: ((Int) -> Unit)?, modifier: Modifier = Modifier) {
     val stage = LocalStage.current
     val reduced = LocalReducedMotion.current
-    val value = valueColumn(stage)
-    val width = LABEL_COLUMN + value
+    val columns = DetailsColumns.of(stage)
+    val width = columns.label + columns.value
     val pages = rows.chunked(DeviceDetailsFit.PAGE_ROWS)
     val at = animateFloatAsState(page.toFloat(), if (reduced || onPage == null) snap<Float>()
         else spring(dampingRatio = Motion.GEO_DAMPING, stiffness = Motion.GEO_STIFFNESS, visibilityThreshold = .001f), label = "detailsPage")
     val turn = PagerTurn(at = { at.value }, rest = page.toFloat())
-    Column(modifier.detailsCard()) {
+    Column(modifier.detailsCard(columns)) {
         if (pages.size > 1) {
             Box(Modifier.width(width.px).height(DeviceDetailsFit.STRIP.px), contentAlignment = Alignment.Center) { PagerCorner(pages.size, page, onPage) }
-            RowLine(value)
+            RowLine(columns)
         }
         Box(Modifier.width(width.px).pagerClip(turn, stage)) {
             Layout(content = {
                 pages.forEachIndexed { i, shown ->
                     Column(Modifier.graphicsLayer { alpha = turn.alpha(i) }) {
                         shown.forEachIndexed { index, (row, text) ->
-                            if (index > 0) RowLine(value)
-                            DetailsRow(row, text, value)
+                            if (index > 0) RowLine(columns)
+                            DetailsRow(row, text, columns)
                         }
                     }
                 }
@@ -345,7 +354,8 @@ private fun DetailsLayout(layout: DeviceDetailsFit.Layout, parts: DetailsParts, 
     val table: @Composable (Modifier) -> Unit = { modifier ->
         key(parts.loaded) {
             val shown = if (parts.loaded) modifier.enter(2) else modifier.graphicsLayer { alpha = 0f }
-            if (layout.pages) DetailsPager(parts.rows, page, if (measuring) null else onPage, shown) else DetailsTable(parts.rows, shown)
+            if (layout.pages) DetailsPager(parts.rows, page, if (measuring) null else onPage, shown)
+            else DetailsTable(parts.rows, if (layout == DeviceDetailsFit.Layout.SIDE_LOW) DetailsColumns.low(stage, parts.areaWidth, parts.headWidth) else DetailsColumns.of(stage), shown)
         }
     }
     val ok: @Composable (Modifier) -> Unit = { modifier ->
@@ -370,7 +380,7 @@ private fun DetailsLayout(layout: DeviceDetailsFit.Layout, parts: DetailsParts, 
             ok(Modifier.padding(top = foot.px))
         }
         // The heading as a start-aligned column (the note wrapping in it, OK under it) left of the unchanged table, centred on each other
-        DeviceDetailsFit.Layout.SIDE -> Row(spread, horizontalArrangement = Arrangement.spacedBy(DeviceDetailsFit.SIDE_GAP.px, Alignment.CenterHorizontally),
+        DeviceDetailsFit.Layout.SIDE, DeviceDetailsFit.Layout.SIDE_LOW -> Row(spread, horizontalArrangement = Arrangement.spacedBy(DeviceDetailsFit.SIDE_GAP.px, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(parts.headWidth.px), horizontalAlignment = Alignment.Start) {
                 titleText(true)

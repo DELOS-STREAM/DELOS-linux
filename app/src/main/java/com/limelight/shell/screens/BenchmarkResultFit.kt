@@ -51,14 +51,23 @@ internal object BenchmarkResultFit {
         P2A2(false),
 
         /**
+         * 2A's pager beside the heading (a phone: wide and low): the small title, the frame rates and Run again on the left, the pager card
+         * with the short note and the heat line under it on the right.
+         */
+        W2A(false),
+
+        /**
          * The last resort (owner, 2026-12-14; prototype `c.html`, C2): no size column, each size a group (its size and tag on a line,
          * its three E1 cells under it), the tool headings fixed on top and the groups scrolling inside the card, which takes the height
          * left (whole groups and a peek of the next under a fade); D-pad ↑ / ↓ from Run again moves a plate over the groups.
          */
         C2(false);
 
-        /** The layouts that show one size per page ([P2A], [P2A2]). */
-        val pager: Boolean get() = this == P2A || this == P2A2
+        /** The layouts that show one size per page ([P2A], [P2A2], [W2A]). */
+        val pager: Boolean get() = this == P2A || this == P2A2 || this == W2A
+
+        /** The layouts side by side: the heading and Run again on the left, the table on the right. */
+        val sideBySide: Boolean get() = this == W || this == W2A
     }
 
     /** The page dots above the slides and their gap to the slide: the slide's area is the content area less these. */
@@ -149,7 +158,7 @@ internal object BenchmarkResultFit {
     fun build(layout: Layout, cells: Cells, width: Float): Fit? = when (layout) {
         Layout.P1C -> Fit(layout, maxOf(WIDE_FIRST, cells.sizeColumn + COLUMN_AIR), maxOf(WIDE_COLUMN, (cells.bothCell ?: cells.oneCell) + COLUMN_AIR),
             WIDE_PADDING)
-        Layout.P2A, Layout.P2A2 -> {
+        Layout.P2A, Layout.P2A2, Layout.W2A -> {
             val ranges = if (cells.bothCell != null) 2 else 1
             val page = maxOf(ranges * (cells.oneCell + COLUMN_AIR), cells.sizeLine + COLUMN_AIR)
             Fit(layout, cells.fixedColumn + COLUMN_AIR, page / ranges, PAGER_PADDING, ranges, PAGER_GUTTER)
@@ -184,7 +193,8 @@ internal object BenchmarkResultFit {
         }
         return tried.firstOrNull { it.fit.layout == Layout.A3 && it.height <= height }
             ?: tried.firstOrNull { it.fit.layout == Layout.C2 && it.height - it.give <= height }
-            ?: tried.minBy { maxOf((it.width - width) / 2f, it.height - it.give - height) }
+            // Side by side only where it fits
+            ?: tried.filterNot { it.fit.layout.sideBySide }.ifEmpty { tried }.minBy { maxOf((it.width - width) / 2f, it.height - it.give - height) }
     }
 
     /**
