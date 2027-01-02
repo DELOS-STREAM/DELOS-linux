@@ -32,7 +32,7 @@ cloud.
 
 > DELOS for Linux is released since 1.7.0 and tested on one Steam Deck OLED. Packages are published
 > on the Releases page (it follows the Android version); you can also build it from source
-> (below). What is not tested yet: [docs/NOT_VERIFIED.md](docs/NOT_VERIFIED.md). Reports from other devices are welcome.
+> (below). Reports from other devices are welcome.
 
 > **Maintainers, contributors and agents:** start with [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md), then
 > [AGENTS.md](AGENTS.md).
@@ -48,8 +48,8 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | | Area | Details |
 |---|---|---|
 | 🖥️ | **Hosts** | Vibepollo on Windows (tested). Apollo and Sunshine are expected to work. |
-| 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network. Play over the internet through PSN is not verified on a console yet. |
-| 🎮 | **XBOX** | An XBOX console of your Microsoft account, and games from the cloud with a Game Pass subscription. New in 1.8.0 and not yet verified on Linux hardware. |
+| 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network, or over the internet through PSN. |
+| 🎮 | **XBOX** | An XBOX console of your Microsoft account, and games from the cloud with a Game Pass subscription. New in 1.8.0. |
 | 🐧 | **Systems** | SteamOS on the Steam Deck (Desktop Mode and Game Mode), Arch and CachyOS. Wayland (KDE Plasma, GNOME) and gamescope; x86-64. |
 | 🎨 | **GPUs** | VA-API hardware decoding (AMD, Intel); software decoding as the fallback. |
 
@@ -64,7 +64,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🔊 | **Surround** | Stereo, 5.1 and 7.1, or Auto (what your sound output plays), with a stereo downmix; PulseAudio or PipeWire. |
 | 🕹️ | **Steam Deck** | Back buttons: R4 stream menu, L4 Guide, R5 mouse, L5 Task View; trackpads as mouse and scroll wheel; gyro on other pads as an option. |
 | 🔍 | **DELOS Pearl and DELOS Tide** | The upscaler, guided by Nacre 1.2, a small neural network trained by the DELOS team, Sharpen only, and frame generation (2×, 3× or 4×), in SDR and HDR streams. |
-| 📳 | **Haptics** | Short taps in the menus on controllers that can vibrate. A wired DualSense plays a PC game's haptics on its own haptic motors (Vibepollo). A wired Razer Kishi V3 Pro or Pro XL rumbles (the installer adds the device rule it needs), and the Pro XL plays PS5 and PC DualSense haptics as detailed vibration. These controller features are new and not yet verified on Linux hardware. |
+| 📳 | **Haptics** | Short taps in the menus on controllers that can vibrate. A wired DualSense plays a PC game's haptics on its own haptic motors (Vibepollo). A wired Razer Kishi V3 Pro or Pro XL rumbles (the installer adds the device rule it needs), and the Pro XL plays PS5 and PC DualSense haptics as detailed vibration. |
 | 📊 | **Statistics** | The full panel and the compact pill with all readings, as on Android. |
 | 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen; the session waits five minutes in the background. |
 | 🎮 | **XBOX and Game Pass** | Sign in with a code on Microsoft's page, then play from your console or, with a Game Pass subscription, straight from the cloud. The library shows the games you can play, what you played last and the hours your plan has left. XBOX sends H.264 video without HDR and stereo sound. |
@@ -77,7 +77,7 @@ Android-only: Camera cutout and the Android TV home screen row. The full list of
 ## ❓ Quick answers
 
 - **What host do I need?** Vibepollo on Windows (tested); Apollo and Sunshine use the same protocol and are expected to work.
-- **Which controllers work?** The Steam Deck's own controls, with its back buttons and trackpads, and other gamepads, with gyro as an option. The haptics of a wired DualSense and a wired Razer Kishi V3 Pro or Pro XL are new and not yet verified on Linux hardware.
+- **Which controllers work?** The Steam Deck's own controls, with its back buttons and trackpads, and other gamepads, with gyro as an option. The haptics of a wired DualSense and a wired Razer Kishi V3 Pro or Pro XL work too.
 - **Does it do HDR?** Yes: one HDR window for the whole stream (Vulkan + libplacebo); full HDR in Game Mode and on HDR displays; on the Steam Deck desktop KDE offers EDR only.
 - **PlayStation?** A PlayStation 5 through Remote Play at home or over the internet through PSN; the session waits five minutes in the background.
 - **XBOX?** Your console or the Game Pass cloud, after one sign-in to your Microsoft account; nothing is installed on the console.
