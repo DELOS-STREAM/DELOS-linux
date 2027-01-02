@@ -491,8 +491,10 @@ patchelf 0.19.3 and the Eclipse Temurin JDKs (`tools/linux/install-temurin.sh`).
 
 `linux-desktop/package/linux/steam-art/` holds the DELOS team's own Steam library artwork that the DELOS installer puts in
 Steam's grid folder: `cover.png` (600×900), `wide.png` (920×430), `hero.png` (3840×1240) and `logo.png` (1280×295),
-the final F2 set the owner approved on the Steam Deck (2026-12-06). SHA-256: cover
-`412f2399e497503b32bcbe356e774383e957d62540c198259b0a3f09d6e411aa`, wide
-`e9db5add6da819e8d8a1a7eafbf5381ed83fface03d4fe17bf195a336769a9ef`, hero
-`6b6d53217eba3afd4d7e89b81eb0550eabf2552bb305c7313e79e52ffcc6bf84`, logo
-`a1171110f0cd6b98839731aa65a17ef69b0cada8a718ab7b62dddb0a2eff7e4b`. Licence: the repository's GPL-3.0.
+rendered from the landscape of the DELOS launch film, approved by the owner (2027-01-02). SHA-256: cover
+`fe1d9ab762158844d69c7f47b9e9ac1ef85f2479c5a0914992b4a5360d608ee2`, wide
+`fd1e8ec084a2cd89664c14cce2766facbe5ebd6924cea50840020f41f8815359`, hero
+`71aad5eaf3fd75946df98c568b42b09145fbc2357313583d875133483961ad1a`, logo
+`ff9b97ca1ea0a38441e6d4d98dfe6822142606c3ffaccc2c7dea9f678f48b1cb`. Licence: the repository's GPL-3.0. Artwork of an earlier
+release that DELOS finds in a player's Steam (exactly the files `steam-art/replaced.txt` names by size and SHA-256) is replaced by these
+([UPDATES.md](UPDATES.md#delos-for-linux)); a new set adds the one it replaces to that list.

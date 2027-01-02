@@ -145,6 +145,47 @@ FLATPAK_CALLS="$fixtures/flatpak-calls" PATH="$stand_in:$PATH" HOME="$home" \
 expect "an update installs the release's Flatpak over the installed one" "installed $fixtures/work/$bundle" \
     "$(cat "$fixtures/flatpak-calls" 2>/dev/null)"
 
+# --- Steam artwork: an earlier release's gives way to the new one, the player's own stays -----------------------------
+art="$fixtures/steam-art"
+grids="$fixtures/player/.local/share/Steam/userdata"
+mkdir -p "$art" "$grids/101/config/grid" "$grids/202/config/grid" "$grids/303/config" "$fixtures/player/.steam"
+ln -s "$fixtures/player/.local/share/Steam" "$fixtures/player/.steam/steam"
+printf '# earlier\n' > "$art/replaced.txt"
+for kind in 'cover.png p.png' 'wide.png .png' 'hero.png _hero.png' 'logo.png _logo.png'; do
+    read -r name suffix <<<"$kind"
+    printf 'new %s' "$name" > "$art/$name"
+    printf 'old %s' "$name" > "$grids/101/config/grid/2643893307$suffix"
+    cp "$grids/101/config/grid/2643893307$suffix" "$grids/202/config/grid/3123456789$suffix"
+    printf '%s %s %s %s\n' "$name" "$suffix" "$(printf 'old %s' "$name" | wc -c | tr -d ' ')" \
+        "$(printf 'old %s' "$name" | sha256sum | cut -d' ' -f1)" >> "$art/replaced.txt"
+done
+chmod 640 "$grids/101/config/grid/2643893307p.png"
+# A picture of the player's as long as the old cover, and the old cover where he put it himself
+printf 'my, cover.png' > "$grids/101/config/grid/7p.png"
+printf 'old cover.png' > "$grids/101/config/grid/7_hero.png"
+pictures() { (cd "$grids" && for file in */config/grid/*; do printf '%s=%s\n' "${file/config\/grid\//}" "$(cat "$file")"; done); }
+renewed='101/2643893307.png=new wide.png
+101/2643893307_hero.png=new hero.png
+101/2643893307_logo.png=new logo.png
+101/2643893307p.png=new cover.png
+101/7_hero.png=old cover.png
+101/7p.png=my, cover.png
+202/3123456789.png=new wide.png
+202/3123456789_hero.png=new hero.png
+202/3123456789_logo.png=new logo.png
+202/3123456789p.png=new cover.png'
+cp "$installer" "$fixtures/delos-installer.sh"
+HOME="$fixtures/player" XDG_STATE_HOME="$fixtures/state" bash "$fixtures/delos-installer.sh" --refresh-art
+expect "--refresh-art is no error" 0 "$?"
+expect "every account has the new artwork, the player's own stays" "$renewed" "$(pictures | LC_ALL=C sort)"
+expect "the artwork keeps its permissions" 640 "$(stat -c %a "$grids/101/config/grid/2643893307p.png")"
+expect "--refresh-art leaves the last installation's log" "" "$(ls "$fixtures/state" 2>/dev/null)"
+before=$(stat -c '%n %i' "$grids"/*/config/grid/*)
+HOME="$fixtures/player" installer_shell "steam_refresh_art '$art'"
+expect "a second time replaces nothing" "$before" "$(stat -c '%n %i' "$grids"/*/config/grid/*)"
+HOME="$fixtures/nobody" installer_shell "steam_refresh_art '$art'"
+expect "no Steam is no error" 0 "$?"
+
 # --- Steam shortcuts.vdf -----------------------------------------------------------------------------------------------
 if command -v python3 >/dev/null 2>&1; then
     helper="$fixtures/steam_helper.py"

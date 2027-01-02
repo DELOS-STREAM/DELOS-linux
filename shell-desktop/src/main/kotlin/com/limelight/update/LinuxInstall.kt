@@ -44,7 +44,12 @@ internal sealed class LinuxInstall {
         override fun matches(name: String, version: String) = name == "delos-linux-$version-x86_64.flatpak"
 
         override fun installCommands(file: File, work: File) =
-            listOf(listOf("flatpak-spawn", "--host", "flatpak", "install", "--user", "-y", "--reinstall", "--bundle", file.path))
+            listOf(listOf("flatpak-spawn", "--host", "flatpak", "install", "--user", "-y", "--reinstall", "--bundle", file.path),
+                // The sandbox does not reach Steam's artwork (SteamArt does it for the others): the new bundle's installer renews it on the
+                // host. DELOS is installed by then, whatever becomes of this
+                listOf("sh", "-c", "flatpak-spawn --host sh -c \"\$1\" || true", "art", REFRESH_ART))
+
+        private const val REFRESH_ART = "exec bash \"\$(flatpak info --user --show-location $ID)/files/lib/delos/delos-installer.sh\" --refresh-art"
 
         override val relaunch get() = listOf("flatpak-spawn", "--host", "flatpak", "run", ID)
     }

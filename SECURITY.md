@@ -107,7 +107,8 @@ The paired PC or registered console sends video and audio and receives the user'
   runs `pkexec pacman -U`, so the system asks for the password; the Flatpak installs the bundle with the host's
   `flatpak` through `flatpak-spawn --host`. For that the Flatpak holds `--talk-name=org.freedesktop.Flatpak` (owner,
   2026-12-18), which lets DELOS run commands outside its sandbox: the Flatpak's sandbox does not separate DELOS from the
-  user's account.
+  user's account. After the install the same way runs the new bundle's `delos-installer.sh --refresh-art`, which replaces DELOS's own earlier
+  artwork in Steam's grid folders and nothing else.
 
 ### What is encrypted
 

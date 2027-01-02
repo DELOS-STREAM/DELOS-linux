@@ -129,7 +129,11 @@ DELOS for Linux uses the same controller, schedule, offer card and Settings rows
 5. **Start again**: after a successful install the window closes its single instance, starts the installed DELOS with the command
    above and ends (`Updates.restart`, set by DELOS for Linux's window). In Steam's Game Mode it only ends: Steam starts it again
    from the library.
-6. The card's sentences name DELOS, not Android (`UpdateCardTexts.kt`): it downloads, checks, installs and starts again; the Arch
+6. **Artwork in Steam**: a player who has DELOS in Steam gets a new release's artwork. Each start looks beside the window in the grid folders
+   of the system's Steam and replaces what `steam-art/replaced.txt` names, byte for byte an earlier release's; a player's own pictures
+   stay (`SteamArt`). The Flatpak's sandbox does not reach those folders: its update runs the new bundle's `delos-installer.sh --refresh-art`
+   on the host after the install, and the DELOS installer does the same for every package. Steam need not close.
+7. The card's sentences name DELOS, not Android (`UpdateCardTexts.kt`): it downloads, checks, installs and starts again; the Arch
    package adds that the system asks for the password.
 
 ### Testing
