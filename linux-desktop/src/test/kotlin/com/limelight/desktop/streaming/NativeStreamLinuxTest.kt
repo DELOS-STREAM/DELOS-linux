@@ -588,6 +588,33 @@ class NativeStreamLinuxTest {
     }
 
     /**
+     * The default, Lowest latency, hands the decoder only free slots since it may hold a picture for the next refresh: the same clip, decoded
+     * and drawn by the CPU, still reaches the window whole and without a queue.
+     */
+    @Test fun lowestLatencyDrawsTheDecodersFramesFromFreeSlots() {
+        linux()
+        val sample = Files.createTempFile("delos-latency-smoke", ".h264")
+        try {
+            val process = ProcessBuilder(
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=640x400:rate=60",
+                "-frames:v", "180", "-an", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+                "-g", "60", "-bf", "0", "-f", "h264", sample.toString(),
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertEquals(0, process.waitFor(), "clip generation failed: $output")
+            val run = drawPipeline(Files.readAllBytes(sample), null, hardware = false, width = 640, height = 400, fps = 60,
+                mode = com.limelight.desktop.nativeapi.WindowPacingMode.LATENCY)
+            println(run.line)
+            assertTrue(run.cpuSlotRequests >= 176, "the decoder asks for its slots: ${run.cpuSlotRequests}")
+            assertTrue(run.delivered >= 176, "every decoded frame becomes drawable: ${run.line}")
+            assertTrue(run.drawn >= run.delivered * 9 / 10, "nearly every frame is drawn: ${run.line}")
+            assertTrue(run.waitP95Ms < 2 * 1000f / 60, "a frame waits about one refresh at most: ${run.line}")
+        } finally {
+            Files.deleteIfExists(sample)
+        }
+    }
+
+    /**
      * The same measurement for a PyroWave stream (pyrowave_video.h): a synthetic frame from the vendored encoder at 90 fps through the
      * native callbacks, the Vulkan decode and the window's draw, once as GPU slots the window's GL reads and once through the CPU planes.
      * Skipped without a Vulkan device that decodes PyroWave.
@@ -704,8 +731,10 @@ class NativeStreamLinuxTest {
     /** The clip through the video path into a scene drawn as the window paces the stream, on [context]'s GPU when there is one (else Skia's CPU raster). */
     private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean,
                              codec: Int = NativeMoonlightConnection.VIDEO_FORMAT_H264, width: Int = WIDTH, height: Int = HEIGHT, fps: Int = FPS,
-                             refuseGpuSlots: Boolean = false, pacedAfterStart: Boolean? = null): PipelineRun {
+                             refuseGpuSlots: Boolean = false, pacedAfterStart: Boolean? = null,
+                             mode: com.limelight.desktop.nativeapi.WindowPacingMode? = null): PipelineRun {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
+        if (mode != null) renderer.pacing.configure(mode, fps, fps, 4)
         val completions = java.util.concurrent.atomic.AtomicInteger()
         val measuredCompletions = java.util.concurrent.atomic.AtomicInteger()
         val decoderChanges = java.util.concurrent.atomic.AtomicInteger()

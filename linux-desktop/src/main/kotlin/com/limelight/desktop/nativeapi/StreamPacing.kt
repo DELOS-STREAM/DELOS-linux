@@ -10,7 +10,9 @@ import kotlin.concurrent.withLock
  * stream: the DELOS window ([FfmpegVideoRenderer], drawn through [WindowFramePacer]) and the HDR stream window ([HdrFramePacer]). An
  * HDR stream therefore paces exactly as an SDR stream does. It keeps the newest decoded picture and, in a paced mode, the queue of
  * decoded pictures with the refresh each one targets ([PacedFrameQueue], [RefreshFramePacing], [NanoFramePacing], [LinuxPhaseLock]);
- * at each draw the window asks it which picture to show ([beginDraw]). Lowest latency has no queue: each draw shows the newest picture.
+ * at each draw the window asks it which picture to show ([beginDraw]). Lowest latency draws each picture as it comes, one a refresh: the
+ * compositor shows only the last of two pictures drawn for one refresh, so the second is held for the next one, as Android's Phase lock
+ * holds a picture that comes after its refresh's (MediaCodecDecoderRenderer.java, holdPhaseLockOutput): one at most, a newer one replaces it.
  *
  * [T] is the window's picture and [idOf] its presentation number, rising by one per decoded picture. Thread-safe: the decoder
  * publishes from its thread, the window draws on its own.
@@ -22,6 +24,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     @Volatile var arrivalFps: (() -> Int?)? = null
     private var pacedFps = 0
     private var displayHz = 0
+    private var lowestLatency = false
     private var refreshPacing: RefreshFramePacing? = null
     private var nanoPacing: NanoFramePacing? = null
     @Volatile private var phaseLock: LinuxPhaseLock? = null
@@ -36,7 +39,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
 
     /** The mode the stream runs with, before its first picture; [slots] pictures can be held at once (two are being drawn or shown). */
     fun configure(mode: WindowPacingMode, refreshHz: Int, fps: Int, slots: Int) = lock.withLock {
-        if (mode == WindowPacingMode.LATENCY) return@withLock
+        lowestLatency = mode == WindowPacingMode.LATENCY
         pacedFps = fps
         displayHz = refreshHz
         val now = System.nanoTime()
@@ -44,6 +47,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
         when (mode) {
             WindowPacingMode.PHASE_LOCK -> phaseLock = LinuxPhaseLock()
             WindowPacingMode.FAST -> nanoPacing = NanoFramePacing(fps, refreshHz)
+            WindowPacingMode.LATENCY -> Unit
             else -> refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 1_000_000_000L / fps).apply {
                 publish(now + period, now + period - SLACK_NANOS, period)
             }
@@ -60,8 +64,11 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
         if (nanoPacing != null) nanoPacing = NanoFramePacing(fps, displayHz)
     }
 
-    /** A paced mode: pictures wait in a queue for their refresh, and the decoder writes only into slots none of them holds. */
+    /** The stream's mode is set: pictures wait in a queue for their refresh, and the decoder writes only into slots none of them holds. */
     val paced: Boolean get() = queue != null
+
+    /** Lowest latency: a display whose refreshes cannot be read gets every picture at once ([beginDraw] with no period). */
+    val drawsAtOnce: Boolean get() = lowestLatency
 
     val usesPhaseLock: Boolean get() = phaseLock != null
 
@@ -84,11 +91,11 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
             phase?.onDecoded(now)
             followArrival()
             val target = when {
-                phase != null -> 0L
+                phase != null || lowestLatency -> 0L
                 refreshPacing != null -> checkNotNull(refreshPacing).target(now)
                 else -> checkNotNull(nanoPacing).target(now, ptsUs)
             }
-            if (!queue.enqueue(target, slot, picture, replacePending = nanoPacing != null || phase != null)) {
+            if (!queue.enqueue(target, slot, picture, replacePending = nanoPacing != null || phase != null || lowestLatency)) {
                 refreshPacing?.reject(checkNotNull(queue.lastTarget))
                 return@withLock false
             }
@@ -100,7 +107,8 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
 
     /**
      * A draw begins at [now] for the refresh that shows at [present] (one [period] long): the picture it shows, null before the first.
-     * Lowest latency shows the newest; a paced mode the queued one whose refresh has come, else the last one again. [endDraw] follows.
+     * The queued one whose refresh has come, else the last one again; in Lowest latency the newest, unless the refresh has its picture
+     * already ([period] 0: the refreshes are not known, always the newest). [endDraw] follows.
      */
     fun beginDraw(now: Long, present: Long, period: Long): T? = lock.withLock {
         val queue = queue ?: return@withLock newest
@@ -115,6 +123,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
             }
             return@withLock picture
         }
+        if (lowestLatency && period <= 0L) return@withLock queue.beginDraw(Long.MAX_VALUE)
         refreshPacing?.publish(present, present - SLACK_NANOS, period)
         lastGridPeriod = period
         val fast = nanoPacing != null
@@ -259,7 +268,10 @@ internal class PacedDraws<T : Any>(private val pacing: StreamPacing<T>) {
         val measured = vblank?.takeIf { it.alive }
         val period = measured?.periodNanos ?: periodNanos
         val cutoff = now + StreamPacing.SLACK_NANOS - 1
-        val present = measured?.nextAfter(cutoff)?.takeIf { it > 0 }
+        val vblankPresent = measured?.nextAfter(cutoff)?.takeIf { it > 0 }
+        // A clock that only guesses the refreshes' phase would hold pictures that never met
+        if (vblankPresent == null && pacing.drawsAtOnce) return pacing.beginDraw(now, 0L, 0L)
+        val present = vblankPresent
             ?: (clockAnchor + (Math.floorDiv(cutoff - clockAnchor, period) + 1) * period)
         val picture = pacing.beginDraw(now, present, period)
         if (!pacing.usesPhaseLock) return picture

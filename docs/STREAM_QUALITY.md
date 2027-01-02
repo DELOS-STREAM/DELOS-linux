@@ -101,6 +101,26 @@ in `RefreshFramePacing`. Smoothest video and Balanced with FPS limit select queu
 the latter applies Android's cap to PC stream requests without changing PlayStation's 30/60 FPS choices. Fast V-Sync
 uses the NanoPacer stability and stream timestamp rules, keeping only the newest picture while it waits.
 
+Lowest latency draws a picture as soon as it is decoded. When two pictures came within one refresh it used to draw both, the
+compositor showed only the second and the next refresh often had nothing new. The second is now held for the next refresh, one at
+most and replaced by a newer one, as Android's Phase lock holds a late picture (`holdPhaseLockOutput`). Android's own Lowest latency
+still shows the newest at once. Without a readable display refresh nothing is held. `StreamPacingTest`, 900 frames on a simulated
+clock whose phase sweeps across the refresh; lost is a picture nobody saw, the delay is from decoded to its refresh, on average:
+
+| Stream, display, jitter | Lost before | Lost now | Delay before | Delay now |
+|---|---|---|---|---|
+| 60 FPS, 60 Hz, ±1 ms | 9 | 0 | 11.6 ms | 12.6 ms |
+| 60 FPS, 60 Hz, ±2 ms | 19 | 0 | 11.6 ms | 13.6 ms |
+| 60 FPS, 60 Hz, ±4 ms | 38 | 8 | 11.6 ms | 15.3 ms |
+| 60 FPS, 90 Hz, up to ±4 ms | 0 | 0 | 8.9 ms | 8.9 ms |
+| 90 FPS, 90 Hz, ±2 ms | 29 | 7 | 8.9 ms | 10.6 ms |
+| 90 FPS, 90 Hz, ±4 ms | 59 | 38 | 8.9 ms | 10.8 ms |
+| 120 FPS, 120 Hz, ±1 ms | 19 | 1 | 7.5 ms | 8.4 ms |
+| 120 FPS, 120 Hz, ±2 ms | 39 | 24 | 7.5 ms | 8.5 ms |
+| 120 FPS, 120 Hz, ±4 ms | 76 | 58 | 7.5 ms | 8.8 ms |
+
+Pictures that arrive evenly wait for nothing. Not verified on a device yet.
+
 The SDR renderer has two pending picture slots in addition to the slot being displayed and the decoder's write slot.
 An ordered mode trims a persistent backlog after half a second and drops an incoming picture if its queue is already
 full. Waiting pictures do not block the decoder. Warp Drive and Warp 2 ask the PC for two and four times the frame rate,

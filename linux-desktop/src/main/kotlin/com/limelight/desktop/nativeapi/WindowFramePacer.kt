@@ -9,8 +9,9 @@ import java.awt.Window
 import javax.swing.SwingUtilities
 
 /**
- * The stream's frame pacing in the DELOS window. Lowest latency follows Moonlight Qt's Pacer: draw a decoded frame
- * as soon as it arrives, let the newest win, and leave the display's refresh to the compositor.
+ * The stream's frame pacing in the DELOS window. Lowest latency draws a decoded frame as soon as it arrives and leaves the display's
+ * refresh to the compositor, which shows only the last frame drawn before it: a second frame for the same refresh is held for the next
+ * one ([StreamPacing]), where Moonlight Qt's vsync swap makes it wait.
  *
  * Skiko swaps the window with vsync: on Linux the UI thread then blocks in the swap until the compositor has taken the frame,
  * about 9 ms of each 11 ms refresh at 90 Hz (measured on the Steam Deck under KWin), and a frame decoded in that time waits for it.

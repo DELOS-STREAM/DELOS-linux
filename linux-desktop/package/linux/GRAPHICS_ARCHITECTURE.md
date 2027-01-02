@@ -23,11 +23,11 @@ part of Skia's drawing. Two routes reach it, chosen per frame:
   rare formats go through swscale without colour change) and a Skia runtime
   shader makes the colour on the GPU. No swscale colour conversion, no BGRA.
 
-Frame pacing (`Frame pacing: target X Hz` in the log): the newest frame is
-drawn at each window refresh; a frame that arrives before the shown one was
-drawn waits one refresh instead of replacing it, a third replaces the oldest,
-and when two frames were queued at every refresh for half a second the older is
-dropped (Moonlight Qt's `Pacer::handleVsync` rule).
+Frame pacing: Lowest latency draws each frame as soon as it is decoded, one a
+refresh. A frame that comes when its refresh has a picture already is held for
+the next one, and a newer frame takes its place (`StreamPacing`; numbers in
+`docs/STREAM_QUALITY.md`). Where the display's refreshes cannot be read, every
+frame is drawn at once.
 
 First frame: when the connection runs but no frame has come out of the decoder
 10 s later (the connection's own first-frame budget), the start fails with
