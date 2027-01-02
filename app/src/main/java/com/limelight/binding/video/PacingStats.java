@@ -12,7 +12,7 @@ import java.util.Locale;
  */
 final class PacingStats {
     static final String TAG = "DelosPacing";
-    private static final int RING = 32;
+    private static final int RING = 256;
 
     private final long[] ptsUs = new long[RING];
     private final long[] dequeueNs = new long[RING];

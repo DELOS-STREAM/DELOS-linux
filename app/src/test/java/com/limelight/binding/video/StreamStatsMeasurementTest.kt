@@ -48,6 +48,7 @@ class StreamStatsMeasurementTest {
         assertEquals(-1L, timeline.estimate(5))
         assertEquals(40L, timeline.estimate(15))
         assertEquals(50L, timeline.estimate(30))
-        assertEquals(-1L, timeline.estimate(31))
+        assertEquals(60L, timeline.estimate(31))
+        assertEquals(-1L, timeline.estimate(200))
     }
 }

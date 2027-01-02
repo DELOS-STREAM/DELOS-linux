@@ -114,4 +114,46 @@ public class AbFramesTest {
         assertFalse(values.containsKey("toPresentMs"));
         assertFalse(values.containsKey("toPresentP95Ms"));
     }
+
+    /** 120 frames a second for ten seconds on a device whose callbacks only echo the release and come in batches. */
+    private static float echoedLow(int batch, int unknown) {
+        AbFrames frames = new AbFrames();
+        PresentTimelineMath vsyncs = new PresentTimelineMath();
+        frames.presentEstimate = vsyncs::estimate;
+        long frame = 1_000_000_000L / 120;
+        for (int i = 1; i <= 1200; i++) {
+            long at = 1000 * MS + i * frame;
+            vsyncs.record(at + MS, at + 9 * MS);
+            frames.onReleased(i, at - MS, at, at, at);
+            if (i % batch == 0) for (int shown = i - batch + 1; shown <= i; shown++) {
+                long handed = 1000 * MS + shown * frame;
+                if (unknown == 0 || shown % unknown != 0) frames.onPresented(shown, handed);
+            }
+        }
+        return frames.presentedOnePercentLowFps();
+    }
+
+    @Test public void batchedCallbacksMakeNoHitch() {
+        assertEquals(120f, echoedLow(1, 0), 0.5f);
+        assertEquals(120f, echoedLow(120, 0), 0.5f);
+        // Half the frames are forgotten before their callback comes: the gap is not known, so it is no hitch either
+        assertEquals(120f, echoedLow(600, 0), 0.5f);
+    }
+
+    @Test public void aFrameTheDisplayReallyMissedStaysAHitch() {
+        // Every 50th frame has no callback: two frames' time between its neighbours
+        assertEquals(60f, echoedLow(1, 50), 0.5f);
+    }
+
+    @Test public void aFrameHandedOverAfterTheNewestKnownVsyncFollowsItsRhythm() {
+        PresentTimelineMath vsyncs = new PresentTimelineMath();
+        vsyncs.record(100, 300);
+        assertEquals(-1, vsyncs.estimate(150));
+        vsyncs.record(200, 400);
+        assertEquals(400, vsyncs.estimate(150));
+        assertEquals(500, vsyncs.estimate(201));
+        assertEquals(600, vsyncs.estimate(400));
+        // Long after the last vsync nothing is known
+        assertEquals(-1, vsyncs.estimate(1500));
+    }
 }

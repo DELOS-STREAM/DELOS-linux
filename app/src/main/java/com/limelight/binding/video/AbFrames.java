@@ -25,7 +25,8 @@ import java.util.Arrays;
  */
 public final class AbFrames {
     private static final int RING = 512;
-    private static final int PENDING = 64;
+    // The render callbacks come in batches: two seconds of frames at 120 fps
+    private static final int PENDING = 256;
     // A decode time beyond this is a clock mix-up or a stall, not a decode
     private static final long MAX_DECODE_NS = 1_000_000_000L;
     // A real presentation comes at least a latch and a scan-out after the hand-over; a callback time closer than this is
@@ -86,6 +87,11 @@ public final class AbFrames {
         }
     }
 
+    private void breakCadence() {
+        previousPresentNs = 0;
+        presentTimes.breakOff();
+    }
+
     /** A ring of one stage's samples in a window. */
     private static final class Samples {
         private final long[] ring = new long[RING];
@@ -121,6 +127,7 @@ public final class AbFrames {
     // Released frames waiting for their presentation: PTS, when they left the codec, when the display had them
     private final long[] pendingPts = new long[PENDING], pendingDecoded = new long[PENDING], pendingHanded = new long[PENDING];
     private int head, pending;
+    private boolean lost;
     /** Presentation times, for the 1 % low of what the display really showed. */
     private final FrameTimes presentTimes = new FrameTimes();
 
@@ -154,6 +161,7 @@ public final class AbFrames {
         if (pending == PENDING) {
             head = (head + 1) % PENDING;
             pending--;
+            lost = true;
         }
         int tail = (head + pending) % PENDING;
         pendingPts[tail] = ptsUs;
@@ -172,6 +180,9 @@ public final class AbFrames {
         for (int i = 0; i < pending; i++) {
             int slot = (head + i) % PENDING;
             if (pendingPts[slot] != ptsUs) continue;
+            // Frames were forgotten before their callback came: the last known presentation is not the one before this
+            if (lost) breakCadence();
+            lost = false;
             presented++;
             unshown += i;
             unshownTotal += i;
@@ -185,7 +196,12 @@ public final class AbFrames {
                 java.util.function.LongUnaryOperator estimate = presentEstimate;
                 presentNs = estimate != null ? estimate.applyAsLong(handedNs) : -1;
             }
-            if (presentNs > 0) recordShown(presentNs, slot);
+            if (presentNs > 0) {
+                recordShown(presentNs, slot);
+            } else {
+                // Nobody knows when this one was shown: the time between its neighbours is no interval
+                breakCadence();
+            }
             head = (slot + 1) % PENDING;
             pending -= i + 1;
             return;
@@ -195,7 +211,7 @@ public final class AbFrames {
     /** The output changed (upscaler, recovery): frames released before can no longer be matched to a presentation. */
     synchronized void forgetPending() {
         pending = 0;
-        previousPresentNs = 0;
+        breakCadence();
         intervalCount = 0;
     }
 
