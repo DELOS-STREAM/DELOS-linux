@@ -37,7 +37,7 @@
     <string name="xbox_fact_password">비밀번호는 Microsoft에만 입력해요</string>
     <string name="xbox_fact_password_text">휴대폰이나 컴퓨터에서 Microsoft 페이지로 로그인해요. DELOS는 비밀번호를 볼 수 없고 로그인 정보만 이 기기에 암호화해 저장해요.</string>
     <string name="xbox_fact_risk">계정 사용의 책임은 본인에게 있어요</string>
-    <string name="xbox_fact_risk_text">DELOS는 비공식 앱이에요. Microsoft는 타사 앱을 지원하지 않으며 약관에서 금지하고 있어요.</string>
+    <string name="xbox_fact_risk_text">DELOS는 비공식 앱이에요. Microsoft가 만들거나 지원하지 않으며, 사용에 따른 책임은 본인에게 있어요.</string>
     <string name="xbox_continue">계속</string>
     <string name="xbox_step_sign_in">로그인</string>
     <string name="xbox_step_console">콘솔 선택</string>

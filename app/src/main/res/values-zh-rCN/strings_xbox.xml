@@ -37,7 +37,7 @@
     <string name="xbox_fact_password">密码只交给Microsoft</string>
     <string name="xbox_fact_password_text">你在手机或电脑上通过Microsoft的页面登录。DELOS看不到密码，只在本设备上加密保存登录信息。</string>
     <string name="xbox_fact_risk">使用账户的风险由你自行承担</string>
-    <string name="xbox_fact_risk_text">DELOS是非官方应用。Microsoft不支持第三方应用，其条款也禁止使用。</string>
+    <string name="xbox_fact_risk_text">DELOS是非官方应用。它并非由Microsoft开发，也不受其支持，使用风险由你自行承担。</string>
     <string name="xbox_continue">继续</string>
     <string name="xbox_step_sign_in">登录</string>
     <string name="xbox_step_console">选择主机</string>

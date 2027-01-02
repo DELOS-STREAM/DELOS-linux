@@ -311,7 +311,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     // The tab strip, L1 / R1 and taps follow the selected kind at once; the grid and what it loads the one it shows, which turns to the
     // selected one (TabTurn: the old grid leaves, the new one comes in)
     var selected by remember { mutableStateOf(ArtTab.COVER) }
-    val turn = rememberTabTurn(selected, { it.ordinal }, ArtTab.entries.size)
+    val turn = rememberTabTurn({ selected }, { it.ordinal }, ArtTab.entries.size)
     val tab = turn.shown
     // Per tab, for as long as this screen is open
     val filtersByTab = remember { mutableStateMapOf<ArtTab, ArtFilters>() }

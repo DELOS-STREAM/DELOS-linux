@@ -37,7 +37,7 @@
     <string name="xbox_fact_password">パスワードを入力するのは Microsoft だけ</string>
     <string name="xbox_fact_password_text">スマートフォンかパソコンで、Microsoft のページからサインインします。DELOS はパスワードを見ることがなく、サインイン情報だけをこのデバイスに暗号化して保存します。</string>
     <string name="xbox_fact_risk">アカウントの利用は自己責任です</string>
-    <string name="xbox_fact_risk_text">DELOS は非公式アプリです。Microsoft はサードパーティ製アプリをサポートしておらず、規約で禁止しています。</string>
+    <string name="xbox_fact_risk_text">DELOS は非公式アプリです。Microsoft が開発したものではなく、サポートもしていません。自己責任でご利用ください。</string>
     <string name="xbox_continue">続ける</string>
     <string name="xbox_step_sign_in">サインイン</string>
     <string name="xbox_step_console">本体を選ぶ</string>

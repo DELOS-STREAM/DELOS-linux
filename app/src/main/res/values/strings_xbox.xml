@@ -42,7 +42,7 @@
     <string name="xbox_fact_password">Only Microsoft gets your password</string>
     <string name="xbox_fact_password_text">You sign in on a phone or computer, on Microsoft\'s page. DELOS never sees the password; it keeps only the sign-in, encrypted on this device.</string>
     <string name="xbox_fact_risk">You use the account at your own risk</string>
-    <string name="xbox_fact_risk_text">DELOS is an unofficial app. Microsoft does not support third-party apps and its terms forbid them.</string>
+    <string name="xbox_fact_risk_text">DELOS is an unofficial app. Microsoft neither made it nor supports it, and you use it at your own risk.</string>
     <string name="xbox_continue">Continue</string>
     <string name="xbox_step_sign_in">Sign in</string>
     <string name="xbox_step_console">Choose a console</string>

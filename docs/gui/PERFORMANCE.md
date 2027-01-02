@@ -80,7 +80,7 @@ gradients, clips, big pictures and work done on every focus move are for the rev
 | 24 | A text or row that is too long scrolls once and rests at its start (`MarqueeContent`); it scrolls again for another game or when it is focused again. An endless scroll of Home's badges drew the whole screen 40 frames a second at rest, under an open menu too (Android 10 emulator, 2026-12-24). | TV |
 | 25 | A held direction steps every 150 ms (`HoldPace.STEP_MS`; owner, 2026-12-24), not at the system's 50 ms: twenty covers a second are more than anybody reads and more than a TV lays out. Single presses are never dropped; a held Left or Right on a slider keeps the system's pace, as does the cursor of a text field. | everywhere |
 | 26 | While a direction is held (`HoldPace.holding`), nothing is looked up, decoded, blurred or laid out for the games passed: Home shows quiet bars (`heldBlocks`) in place of the logo, the info row, the description and the ratings, and the released game enters. What waits for a rested focus asks `holding`, never a time: a wait shorter than the pace runs out at every step. | everywhere |
-| 27 | A settings list lays out its rows over several frames (`stagedRows`): the first row in the first frame, one more in each, as they enter one after the other anyway. All at once, a tab held the Thor for 80 to 90 ms. A list opened further down (from the search) starts with that row and the screen under it; a TV starts with the rows down to the focused one and lays out what lies under its first screen after it has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. | everywhere |
+| 27 | A settings list lays out its rows over several frames (`stagedRows`): the first row in the first frame, one more in each, as they enter one after the other anyway. All at once, a tab held the Thor for 80 to 90 ms. A list opened further down (from the search) starts with that row and the screen under it; a TV starts with the rows down to the focused one and lays out what lies under its first screen after it has come in. A settings screen starts with the device facts it read last (`SettingsCapabilities.last`), not twice. Each row reads for itself whether it is there (`StagedRow`): read by the list, every new row composed all before it again. The selected tab is read by the header, the turn and the focus alone (`rememberTabTurn`, `HeaderScope`), so a press does not compose the old content once more on its way out. | everywhere |
 | 28 | What is soft, slow and as large as the screen shares one clock of about 30 frames a second while the interface rests (`EffectPace.slow`, `slowAtRest`): the PlayStation's dust, XBOX's wave, the change of the game over the wave, and on those two sides the charging battery. Each alone at 60 had the whole page and every glass on it drawn twice as often. The PC's side stays at 60: its own background draws at that. While the interface moves they take their own steps again: with shared ones the GPU's clock fell between them and a fast scroll lost frames. | everywhere |
 | 28a | The animated background under a game background changes about 30 times a second. On DELOS for Linux, where every frame asked for draws the whole window, it asks for those frames alone on a 60 Hz display (`EffectScene.slower`, `EffectSceneCountTest`): 30 of 60 in place of 60 where nothing else moves. With the game background's tilt on, which moves in every one of the 60, the window is drawn 60 times all the same. | everywhere |
 | 29 | A page with much on it composes its parts in a frame each at its first opening (`CloudDashboard`, `PARTS`), in the order in which they enter. | everywhere |
@@ -275,6 +275,20 @@ AYN Odin 2 Portal Max, 120 Hz, the owner's look, bench build compiled with `spee
 | D-pad, 0.4 s apart | 1.2 to 1.7 % | 0.8 to 1.3 % | 10 ms | 9 ms |
 | D-pad, without a pause | 2.2 to 4.9 % | 1.8 to 2.8 % | 11 ms | 9 ms |
 | flings | 1.8 to 2.0 % | 0.4 to 0.9 % | 11 to 12 ms | 8 to 10 ms |
+
+DELOS for Linux on a Steam Deck (1280 × 800, 90 Hz, Game Mode), Settings, L1 / R1, 4 to the right and 4 back 0.44 s apart, 2027-01-02: refreshes without a
+frame of the interface's own clock from the first press to the last, old and new by turns, two starts each (the code is compiled while it runs, so the first passes are slower):
+
+| Pass after the start | Missed, before | after | Longest frame, before | after |
+|---|---|---|---|---|
+| first | 37, 36 % | **18, 22 %** | 60, 67 ms | 35, 43 ms |
+| second | 20, 20 % | **4, 6 %** | 46, 49 ms | 28, 30 ms |
+| third | 11, 12 % | **3, 2 %** | 36, 37 ms | 25, 25 ms |
+| fourth to sixth | 5 to 11 % | **1 to 3 %** | 76, 70 ms | 28, 25 ms |
+| presses 1.2 s apart, after those | 2, 2 % | **0.3, 0.2 %** | 28, 40 ms | 18, 17 ms |
+
+Part of the longest frames was no tab at all: Skiko asks for a full garbage collection every 30 s while it draws, which held everything for 46 to 68 ms. It runs beside the
+interface now (`-XX:+ExplicitGCInvokesConcurrent` in both launchers): 10 and 12 ms in the two longest.
 
 ## Unverified
 

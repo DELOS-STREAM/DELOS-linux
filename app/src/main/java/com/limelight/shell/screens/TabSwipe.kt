@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusGroup
@@ -173,11 +174,19 @@ internal class TabTurn<T>(first: T) {
 /**
  * The [TabTurn] of a tab row whose content shows [tab]: when it changes (L1 / R1, a tap, a swipe), the content turns, the way from
  * [place] (the tab's place in the row of [count]; [wraps]: the row's L1 / R1 go round). [depth]: how far inside the tab a view is, for a
- * tab with subpages: deeper comes in from the right.
+ * tab with subpages: deeper comes in from the right. [tab] is not read by the screen: its old content, about to leave, is not composed again.
  */
 @Composable
-internal fun <T> rememberTabTurn(tab: T, place: (T) -> Int, count: Int, wraps: Boolean = true, depth: (T) -> Int = { 0 }): TabTurn<T> {
-    val turn = remember { TabTurn(tab) }
+internal fun <T> rememberTabTurn(tab: () -> T, place: (T) -> Int, count: Int, wraps: Boolean = true, depth: (T) -> Int = { 0 }): TabTurn<T> {
+    val turn = remember { TabTurn(Snapshot.withoutReadObservation(tab)) }
+    TurnTo(turn, tab, place, count, wraps, depth)
+    return turn
+}
+
+/** Turns [turn] to what [select] says ([rememberTabTurn]). */
+@Composable
+private fun <T> TurnTo(turn: TabTurn<T>, select: () -> T, place: (T) -> Int, count: Int, wraps: Boolean, depth: (T) -> Int) {
+    val tab = select()
     SideEffect { turn.selected = tab }
     val reduced = LocalReducedMotion.current
     val slidePx = Motion.INFO_SLIDE * LocalStage.current.dpPerPx * LocalDensity.current.density
@@ -191,7 +200,6 @@ internal fun <T> rememberTabTurn(tab: T, place: (T) -> Int, count: Int, wraps: B
         turn.hint = 0
         turn.turn(tab, travel, TabSwipe.look(reduced, TvLook.on), slidePx)
     }
-    return turn
 }
 
 /**
