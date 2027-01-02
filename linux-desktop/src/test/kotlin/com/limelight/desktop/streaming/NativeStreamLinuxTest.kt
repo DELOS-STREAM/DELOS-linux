@@ -332,6 +332,40 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** Disconnect chosen, and the window minimised before the exit portal has played: the console session ends, it is not kept (#121). */
+    @Test fun aConsoleStreamThePlayerLeavesIsNotKeptInTheBackground() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-leave").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            fun keptInTheBackground(leaving: Boolean): Boolean {
+                var kept = false
+                val session = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader,
+                    arrayOf(com.limelight.console.ConsoleConnection::class.java)) { _, method, args ->
+                    if (method.name == "setParkOnStop") kept = args[0] as Boolean
+                    when (method.returnType) {
+                        java.lang.Boolean.TYPE -> false
+                        Integer.TYPE -> 0
+                        else -> null
+                    }
+                } as com.limelight.console.ConsoleConnection
+                val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                    .putExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE, "console")) {}
+                NativeStream::class.java.getDeclaredField("console").apply { isAccessible = true }.set(stream, session)
+                EventQueue.invokeAndWait {
+                    if (leaving) stream.playerLeaves()
+                    stream.park()
+                }
+                StreamStops.awaitIdle { true }
+                return kept
+            }
+            assertTrue(keptInTheBackground(leaving = false))
+            assertFalse(keptInTheBackground(leaving = true))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     /** Closing DELOS during a stream ends it as Android's onStop does, once, and the exit waits for the stop (DELOS-STREAM/DELOS-linux#8, M1). */
     @Test fun closingDelosEndsTheRunningStream() {
         linux()

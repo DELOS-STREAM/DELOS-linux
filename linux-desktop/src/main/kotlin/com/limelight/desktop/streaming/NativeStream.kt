@@ -1124,8 +1124,9 @@ internal class NativeStream(
     fun park() {
         // An XBOX session cannot be kept (ConsoleConnection.parkOnStop): it goes on like a PC stream, or Steam's menu would end a game of the cloud
         if (psConsoleId == null || finishing) return
-        DiagLog.i("Stream", "DELOS went to the background: the console session is kept") // l10n-ignore
-        console?.parkOnStop = true
+        // The player's choice to leave counts while its portal still plays: that session ends, or DELOS would open it again by itself
+        DiagLog.i("Stream", "DELOS went to the background: the console session ${if (playerLeaving) "ends, as chosen" else "is kept"}") // l10n-ignore
+        console?.parkOnStop = !playerLeaving
         finish()
     }
 
