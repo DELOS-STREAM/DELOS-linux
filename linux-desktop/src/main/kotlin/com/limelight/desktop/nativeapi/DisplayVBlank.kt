@@ -2,6 +2,19 @@
 package com.limelight.desktop.nativeapi
 
 import java.lang.reflect.Method
+import kotlin.math.abs
+
+/** The times of a display's refreshes, on [System.nanoTime]'s scale. */
+interface DisplayRefreshes {
+    /** Whether the times still come. */
+    val alive: Boolean
+    val periodNanos: Long
+
+    /** The first refresh after [now], 0 while none was seen. */
+    fun nextAfter(now: Long): Long
+
+    fun stop()
+}
 
 /**
  * The display's vblanks as the kernel times them (DRM_IOCTL_WAIT_VBLANK on the CRTC whose mode period matches the display's
@@ -10,12 +23,13 @@ import java.lang.reflect.Method
  * latest one and the measured period; [stop] ends it. Null from [start] when the source cannot be opened (no DRM device access, a
  * remote session, no Skiko native library yet), and then the pacing falls back to drawing at once.
  */
-class DisplayVBlank private constructor(private val handle: Long, nominalPeriodNanos: Long) {
+class DisplayVBlank private constructor(private val handle: Long, nominalPeriodNanos: Long) : DisplayRefreshes {
     @Volatile private var running = true
     @Volatile var lastNanos = 0L
         private set
-    /** The measured period, smoothed; the nominal one until two vblanks were seen. */
-    @Volatile var periodNanos = nominalPeriodNanos
+    private val period = RefreshPeriod(nominalPeriodNanos)
+    /** The measured period ([RefreshPeriod]). */
+    @Volatile override var periodNanos = nominalPeriodNanos
         private set
     @Volatile var ticks = 0L
         private set
@@ -28,12 +42,7 @@ class DisplayVBlank private constructor(private val handle: Long, nominalPeriodN
                 val tick = bridge!!.waitTick(handle)
                 if (tick < 0) break
                 if (tick == 0L) continue
-                val previous = lastNanos
-                if (previous > 0) {
-                    val interval = tick - previous
-                    // One refresh (not a missed one or a spin): fold it into the period
-                    if (interval > periodNanos / 2 && interval < periodNanos * 3 / 2) periodNanos += (interval - periodNanos) / 16
-                }
+                periodNanos = period.tick(tick)
                 lastNanos = tick
                 ticks++
             }
@@ -47,16 +56,16 @@ class DisplayVBlank private constructor(private val handle: Long, nominalPeriodN
      * The first vblank after [now] as predicted from the last one, also for a [now] before it (the HDR window's frames are timed
      * after the fact, HdrStreamWindow.feedStats); 0 before any was seen or after the source ended.
      */
-    fun nextAfter(now: Long): Long {
+    override fun nextAfter(now: Long): Long {
         val last = lastNanos
         val period = periodNanos
         if (!running || last == 0L || period <= 0) return 0L
         return firstAfter(last, period, now)
     }
 
-    val alive: Boolean get() = running
+    override val alive: Boolean get() = running
 
-    fun stop() {
+    override fun stop() {
         running = false
     }
 
@@ -89,5 +98,37 @@ class DisplayVBlank private constructor(private val handle: Long, nominalPeriodN
             if (handle == 0L) return null
             return DisplayVBlank(handle, period).also { it.thread.start() }
         }
+    }
+}
+
+/** A display's refresh period from the times of its vblanks, smoothed; [nanos], the nominal one, until two were seen. */
+internal class RefreshPeriod(private var nanos: Long) {
+    private var last = 0L
+    private var other = 0L
+    private var others = 0
+
+    fun tick(time: Long): Long {
+        val interval = time - last
+        if (last > 0L) {
+            // One refresh of the known length, not a missed one or a spin
+            if (abs(interval - nanos) < nanos / 4) {
+                nanos += (interval - nanos) / 16
+                others = 0
+            } else {
+                // Another length several times in a row: the display changed its rate (the frame limit in Steam's menu: 90 to 60 Hz)
+                others = if (abs(interval - other) < interval / 20) others + 1 else 1
+                other = interval
+                if (others == CHANGED) {
+                    nanos = interval
+                    others = 0
+                }
+            }
+        }
+        last = time
+        return nanos
+    }
+
+    private companion object {
+        const val CHANGED = 4
     }
 }

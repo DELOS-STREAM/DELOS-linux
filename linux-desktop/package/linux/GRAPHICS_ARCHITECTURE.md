@@ -26,8 +26,10 @@ part of Skia's drawing. Two routes reach it, chosen per frame:
 Frame pacing: Lowest latency draws each frame as soon as it is decoded, one a
 refresh. A frame that comes when its refresh has a picture already is held for
 the next one, and a newer frame takes its place (`StreamPacing`; numbers in
-`docs/STREAM_QUALITY.md`). Where the display's refreshes cannot be read, every
-frame is drawn at once.
+`docs/STREAM_QUALITY.md`). Whatever else redraws the window (the mouse, the
+statistics, an animation) waits for the next frame or the next refresh
+(`PacedDraws`). Where the display's refreshes cannot be read, every frame is
+drawn at once.
 
 First frame: when the connection runs but no frame has come out of the decoder
 10 s later (the connection's own first-frame budget), the start fails with

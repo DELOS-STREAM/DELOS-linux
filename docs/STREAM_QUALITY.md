@@ -119,14 +119,43 @@ clock whose phase sweeps across the refresh; lost is a picture nobody saw, the d
 | 120 FPS, 120 Hz, ±2 ms | 39 | 24 | 7.5 ms | 8.5 ms |
 | 120 FPS, 120 Hz, ±4 ms | 76 | 58 | 7.5 ms | 8.8 ms |
 
-Pictures that arrive evenly wait for nothing. Not verified on a device yet.
+The window draws once a refresh, whatever else asks for a draw (the mouse, the statistics, an animation): each swap before the refresh is
+over shows nothing and takes the window's buffers from the next picture (`PacedDraws`, both windows, every mode; Fast V-Sync and Phase
+lock may draw again when the refresh's picture comes due). Except in Phase lock, a draw counts for a refresh when it begins 6 ms before it
+(two thirds of a refresh on fast displays, at least 3 ms): gamescope on a Steam Deck took a swap that ended 4.5 ms before the refresh, and often none
+later. When every picture has waited for its turn for half a second, the next one replaces the waiting one, so the delay of a stall does
+not stay. `PacedDrawsTest` runs this on a simulated clock.
+
+Steam Deck OLED in Game Mode, SDR HEVC 1280×800, one run each of 10 to 15 s without and with a moving mouse. New framebuffers are the
+refreshes whose picture changed, read from the kernel's planes after each vblank:
+
+| Stream, display | Version | Swaps per second | New framebuffers per second | Pictures drawn per second |
+|---|---|---|---|---|
+| 60 FPS, 60 Hz | 1.7.4 | 106 / 107 | 59.8 / 60.0 | 59.9 / 60.0 |
+| | Now | 60 / 60 | 59.7 / 59.9 | 59.7 / 59.9 |
+| 60 FPS, 60 Hz, full statistics | 1.7.4 | 61 / 60 | 59.2 / 59.3 | 60.0 / 59.9 |
+| | Now | 60 / 60 | 59.4 / 59.6 | 59.5 / 59.6 |
+| 90 FPS, 90 Hz | 1.7.4 | 91 / 90 | 87.8 / 87.6 | 89.9 / 89.9 |
+| | Now | 90 / 90 | 89.8 / 89.4 | 89.8 / 89.4 |
+
+[#68](https://github.com/DELOS-STREAM/DELOS-linux/issues/68) as the player saw it: DELOS started by Steam, SteamOS's own counter (Performance Overlay Level 1)
+read from 20 pictures of the whole screen, one a second, frame limit 60 FPS (60 Hz) in the default profile, full statistics, the mouse moved
+by Steam Input's Joystick Mouse. Lowest, typical and highest value:
+
+| Version, frame pacing | Counter, quick menu closed | Counter, quick menu open |
+|---|---|---|
+| 1.7.4, Lowest latency | 93 / 102 / 106 | 82 / 104 / 108 |
+| 1.7.4, Balanced | 154 / 163 / 170 | 138 / 170 / 185 |
+| Now, Lowest latency | 54 / 60 / 62 | 60 / 60 / 62 |
+| Now, Balanced | 54 / 60 / 61 | 60 / 60 / 62 |
+| Moonlight 6.2.0 with V-Sync | 59 / 60 / 60 | 60 / 60 / 60 |
 
 The SDR renderer has two pending picture slots in addition to the slot being displayed and the decoder's write slot.
 An ordered mode trims a persistent backlog after half a second and drops an incoming picture if its queue is already
 full. Waiting pictures do not block the decoder. Warp Drive and Warp 2 ask the PC for two and four times the frame rate,
 without an upper limit, and show the newest picture.
 
-A picture that waits is drawn halfway between the refresh before its own and the deadline 3 ms before its own
+A picture that waits is drawn halfway between the refresh before its own and that deadline
 (`StreamPacing.drawFor`; at least 1.5 ms before the deadline on fast displays), as Android gives it a time half a refresh early. Drawn at the deadline itself, a timer that woke
 a little late missed the refresh and the pictures behind it moved back too. `StreamPacingTest` runs the decoder, the
 timer (up to 1.2 ms late) and the refreshes on a simulated clock, 900 frames whose phase sweeps across the deadline:

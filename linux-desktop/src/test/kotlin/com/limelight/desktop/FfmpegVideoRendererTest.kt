@@ -3,8 +3,6 @@ package com.limelight.desktop
 
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
-import com.limelight.desktop.nativeapi.PacedDraws
-import com.limelight.desktop.nativeapi.StreamPacing
 import com.limelight.desktop.nativeapi.Yuv420Slot
 import com.limelight.desktop.nativeapi.YuvColour
 import org.junit.Assert.assertArrayEquals
@@ -110,20 +108,6 @@ class FfmpegVideoRendererTest {
         } finally {
             renderer.cleanupVideo()
         }
-    }
-
-    @Test fun aFrameWithoutNewVideoWaitsUntilShortlyBeforeTheEndOfTheNextRefreshOrOneRefresh() {
-        val period = 11_111_111L
-        val slack = StreamPacing.SLACK_NANOS
-        // vblanks at 1 ms + k periods
-        val nextVBlank = { time: Long -> 1_000_000L + ((time - 1_000_000L) / period + 1) * period }
-        // A frame began at 2 ms: its refresh gets no second one, the next refresh's frame may wait until 3 ms before its end
-        assertEquals(1_000_000L + 2 * period - slack, PacedDraws.deadline(2_000_000L, period, slack, nextVBlank))
-        // A frame without video drawn at its deadline: the next one a refresh later, so an animation alone draws once a refresh
-        val atDeadline = 1_000_000L + period - slack
-        assertEquals(atDeadline + period, PacedDraws.deadline(atDeadline, period, slack, nextVBlank))
-        // Without vblank times: one refresh after the last frame
-        assertEquals(2_000_000L + period, PacedDraws.deadline(2_000_000L, period, slack) { 0L })
     }
 
     @Test fun yuvColourFollowsThePicturesMatrixAndRange() {
