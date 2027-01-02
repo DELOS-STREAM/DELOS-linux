@@ -253,8 +253,8 @@ preview line with its own UI and the worker. They are history; where they disagr
 - **Docs:** `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, the HDR section.
 - **Game Mode's frame limiter.** SteamOS's Mesa makes GL swaps wait for the display while the limiter is on (`GAMESCOPE_LIMITER_FILE`),
   even at swap interval 0. DELOS removes the variable from its process (`GamescopeLimiter.kt`): an SDR stream in Returnal at 90 Hz
-  drew 82-88 of 90 frames with it and 89-90 without. The HDR stream window is held by gamescope's Vulkan layer instead and waits
-  on its own thread, where it costs no frame.
+  drew 82-88 of 90 frames with it and 89-90 without. gamescope 3.16's Vulkan layer reads the same variable, so without it
+  the HDR stream window keeps its MAILBOX swapchain there; `StreamPacing` gives it one picture a refresh.
 - **Game Mode input.** Steam hides the Deck's own pad from SDL (`SDL_GAMECONTROLLER_IGNORE_DEVICES`) and gives a virtual
   copy that follows the player's Steam Input layout but has no back buttons. DELOS joins the two into one pad
   (`Pad.steamCopy` in `sdl_controller.cpp`, issue #56): sticks, triggers and buttons from the copy; back buttons, trackpads,

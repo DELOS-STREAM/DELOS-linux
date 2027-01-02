@@ -371,7 +371,8 @@ full screen over the DELOS window, drawn by the HDR presenter
   stream bridge (`HdrFramePacer`) which frame each draw shows and when the
   next draw is due. MAILBOX swapchain where the surface offers it (Wayland
   compositors, gamescope): the compositor shows the newest at its refresh, as
-  the DELOS window's frames are; FIFO made every frame wait for the display
+  the DELOS window's frames are, and `StreamPacing` gives it one frame a
+  refresh, so none replaces another there; FIFO made every frame wait for the display
   and for a free image (about 12 ms on the Steam Deck). Elsewhere, or with
   `DELOS_HDR_PRESENT_MODE=fifo`, FIFO with one queued image (plvk.cpp's
   order). Every 5 s it logs
