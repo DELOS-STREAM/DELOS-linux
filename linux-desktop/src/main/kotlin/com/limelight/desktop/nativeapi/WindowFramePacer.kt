@@ -71,7 +71,7 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
             Attachment(layer, delegate, glRenderer, properties)
         }
         if (attachments.isEmpty()) return
-        val vblank = draws.readVBlanks(refresh)
+        val vblank = draws.readVBlanks(DisplayVBlank.start(refresh))
         val swapping = attachments.any { it.properties != null }
         // The statistics' present times (LinuxPresentTimes): a window that swaps without vsync is shown by the compositor at the next
         // refresh after its swap, by the kernel's vblanks or else this refresh's timer; a vsync swap leaves no estimate

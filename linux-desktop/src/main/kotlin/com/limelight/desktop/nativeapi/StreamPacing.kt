@@ -35,7 +35,13 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     private var lastGridDraw = 0L
     private var lastGridPeriod = 0L
     @Volatile private var newest: T? = null
+    /** When the newest picture was decoded (System.nanoTime). */
+    @Volatile var newestAt = 0L
+        private set
     @Volatile private var lastDrawn = -1L
+
+    /** The presentation number of the last drawn picture, -1 before the first. */
+    val lastDrawnId: Long get() = lastDrawn
 
     /** The mode the stream runs with, before its first picture; [slots] pictures can be held at once (two are being drawn or shown). */
     fun configure(mode: WindowPacingMode, refreshHz: Int, fps: Int, slots: Int) = lock.withLock {
@@ -70,6 +76,9 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     /** Lowest latency: a display whose refreshes cannot be read gets every picture at once ([beginDraw] with no period). */
     val drawsAtOnce: Boolean get() = lowestLatency
 
+    /** Fast V-Sync and Phase lock time each picture within its refresh, so a draw may come before the picture of its refresh is due. */
+    val timesWithinRefresh: Boolean get() = nanoPacing != null || phaseLock != null
+
     val usesPhaseLock: Boolean get() = phaseLock != null
 
     /** Phase lock: until when a draw may wait for a picture predicted for this refresh; 0 for no wait. */
@@ -101,6 +110,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
             }
         }
         newest = picture
+        newestAt = now
         arrived.signalAll()
         true
     }
@@ -168,11 +178,17 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     val hasDrawn: Boolean get() = lastDrawn > 0
 
     /** A picture newer than the last drawn one is there. */
-    val hasUndrawn: Boolean get() = newest.let { it != null && idOf(it) > lastDrawn }
+    val hasUndrawn: Boolean get() = newestId > lastDrawn
+
+    /** The newest picture's presentation number, -1 before the first. */
+    val newestId: Long get() = newest?.let(idOf) ?: -1L
 
     /** Waits until [hasUndrawn] or until [deadlineNanos] (System.nanoTime); returns [hasUndrawn]. */
-    fun awaitFrame(deadlineNanos: Long): Boolean = lock.withLock {
-        while (!hasUndrawn) {
+    fun awaitFrame(deadlineNanos: Long): Boolean = awaitNewer(lastDrawn, deadlineNanos)
+
+    /** Waits until a picture newer than number [id] is there or until [deadlineNanos] (System.nanoTime); returns whether it is. */
+    fun awaitNewer(id: Long, deadlineNanos: Long): Boolean = lock.withLock {
+        while (newestId <= id) {
             val left = deadlineNanos - System.nanoTime()
             if (left <= 0L) return@withLock false
             arrived.awaitNanos(left)
@@ -195,43 +211,64 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
         /** Moonlight Qt's TIMER_SLACK_MS: how long before the vblank a pacer's wait for a frame ends. */
         const val SLACK_NANOS = 3_000_000L
 
+        private const val LATCH_NANOS = 6_000_000L
+
+        /**
+         * How long before a refresh its draw must have begun, two thirds of a short [period]: gamescope took a swap that ended 4.5 ms before
+         * the refresh, often none later (Steam Deck at 60 and 90 Hz), and a draw takes 1.5 ms.
+         */
+        internal fun latch(period: Long): Long = (period * 2 / 3).coerceIn(SLACK_NANOS, LATCH_NANOS)
+
         /** How late the window's timer may wake: Swing's rounds up to a millisecond, and its thread needs a moment. */
         private const val TIMER_NANOS = 1_500_000L
 
         /**
          * When the window draws a queued picture for the refresh at [target]: halfway between the refresh before it and its deadline
-         * ([SLACK_NANOS] before it), on a fast display at least [TIMER_NANOS] before the deadline, so a timer that wakes a little late
+         * ([latch] before it), on a fast display at least [TIMER_NANOS] before the deadline, so a timer that wakes a little late
          * still draws for that refresh. Android gives such a frame a time half a refresh before its target (RefreshRelease.java:125).
          * Drawn at the deadline itself, a late wake counted for the refresh after it and pushed the pictures behind it back.
          */
-        internal fun drawFor(target: Long, period: Long): Long = target - maxOf(SLACK_NANOS + TIMER_NANOS, (period + SLACK_NANOS) / 2)
+        internal fun drawFor(target: Long, period: Long): Long = target - maxOf(latch(period) + TIMER_NANOS, (period + latch(period)) / 2)
     }
 }
 
 /**
- * The draws of the window that presents the stream, paced as Moonlight Qt's Pacer paces them, for both windows ([WindowFramePacer]
- * drives the DELOS window's draws with it, [HdrFramePacer] the HDR stream window's). It knows the display's refreshes (the kernel's
- * vblank times, [DisplayVBlank]; a clock of one refresh where they cannot be read) and asks [pacing] at each draw which picture to show.
- * A draw without a new picture (the interface's animation) waits like Moonlight's pacer does at a vsync: for a decoded frame, or until
- * [StreamPacing.SLACK_NANOS] before the end of the refresh after the one the last draw began in, so an animation draws with the
- * video's frames while they come and once a refresh without them. Owned by the window's drawing thread.
+ * The draws of the window that presents the stream, for both windows ([WindowFramePacer] drives the DELOS window's draws with it,
+ * [HdrFramePacer] the HDR stream window's). It knows the display's refreshes (the kernel's vblank times, [DisplayVBlank]; a clock of one
+ * refresh where they cannot be read) and asks [pacing] at each draw which picture to show.
+ *
+ * A refresh gets one draw, whoever asks for more (a picture that came early, the mouse, the statistics, an animation): the compositor
+ * shows only the last of them, and the window's swap waits once its buffers are used up, which then delays the next picture. A draw
+ * without a new picture waits for one like Moonlight's pacer at a vsync, until shortly before the next refresh ([latch]), so an
+ * animation draws with the video's pictures while they come and once a refresh without them. Owned by the window's drawing thread;
+ * [now] and [await] (until a picture newer than a number is there, or a time) are the real clock outside tests.
  */
-internal class PacedDraws<T : Any>(private val pacing: StreamPacing<T>) {
-    private var vblank: DisplayVBlank? = null
+internal class PacedDraws<T : Any>(
+    private val pacing: StreamPacing<T>,
+    private val now: () -> Long = System::nanoTime,
+    private val await: (newerThan: Long, until: Long) -> Unit = { id, until -> pacing.awaitNewer(id, until) },
+) {
+    private var vblank: DisplayRefreshes? = null
     private var periodNanos = 0L
     private var clockAnchor = 0L
     private var lastStart = 0L
+    /** The refresh the draw in progress, or else the last one, is for; 0 while the refreshes are not measured. */
+    private var refresh = 0L
+    /** The last drawn picture's number when that draw began. */
+    private var drawnBefore = -1L
+    /** Since when every picture waited for its turn, 0 when the last one did not. */
+    private var lateSince = 0L
 
     /** The window draws the stream on a display of [refreshHz]: the clock of its refreshes, until their vblanks are read ([readVBlanks]). */
     fun clock(refreshHz: Int) {
         periodNanos = 1_000_000_000L / refreshHz
-        clockAnchor = System.nanoTime()
+        clockAnchor = now()
     }
 
     /** The display's refreshes come from its vblanks from now on; whether they can be read. */
-    fun readVBlanks(refreshHz: Int): Boolean {
-        vblank = DisplayVBlank.start(refreshHz)
-        return vblank != null
+    fun readVBlanks(source: DisplayRefreshes?): Boolean {
+        vblank = source
+        return source != null
     }
 
     fun stop() {
@@ -240,17 +277,66 @@ internal class PacedDraws<T : Any>(private val pacing: StreamPacing<T>) {
     }
 
     /**
-     * Before a draw: one without a new picture waits for one, at most until the refresh's deadline, unless [due] (a generated frame
-     * of DELOS Tide must make its refresh). Returns when the draw starts.
+     * Before a draw: waits for its turn, unless [due] (a generated frame of DELOS Tide must make its refresh). Returns when the draw
+     * starts.
      */
     fun beforeDraw(due: Boolean = false): Long {
-        val now = System.nanoTime()
-        if (!due && !pacing.usesPhaseLock && !pacing.hasUndrawn && lastStart > 0L && periodNanos > 0L) {
-            val clock = vblank
-            val deadline = deadline(lastStart, periodNanos, StreamPacing.SLACK_NANOS) { if (clock != null && clock.alive) clock.nextAfter(it) else 0L }
-            if (deadline > now) pacing.awaitFrame(deadline)
+        val measured = vblank?.takeIf { it.alive }
+        val waitedFor = when {
+            due || lastStart == 0L -> 0L
+            measured != null && refresh > 0L -> awaitTurn(refresh, measured.periodNanos)
+            else -> {
+                if (!pacing.usesPhaseLock && !pacing.hasUndrawn) await(pacing.lastDrawnId, lastStart + periodNanos)
+                0L
+            }
         }
-        return System.nanoTime().also { lastStart = it }
+        val start = now()
+        lastStart = start
+        drawnBefore = pacing.lastDrawnId
+        // A wait that ended at a refresh's deadline wakes a little after it and is still for that refresh
+        refresh = if (waitedFor > 0L) waitedFor else measured?.let { it.nextAfter(start + latch(it.periodNanos) - 1) } ?: 0L
+        return start
+    }
+
+    /**
+     * Waits until the refresh at [taken], which has its draw, is over, and without a new picture on for one. Returns the refresh after it
+     * when no picture came until its deadline, else 0: the draw is for the refresh it can still make.
+     */
+    private fun awaitTurn(taken: Long, period: Long): Long {
+        // Phase lock's refresh ends at its latch ([LinuxPhaseLock.nextRefreshNs])
+        val over = if (pacing.usesPhaseLock) taken - StreamPacing.SLACK_NANOS else taken
+        if (pacing.timesWithinRefresh && pacing.lastDrawnId == drawnBefore) {
+            // The refresh has no new picture yet: one that came since its draw is asked for at once, a waiting one when it is due
+            if (!pacing.hasUndrawn || pacing.newestAt < lastStart) await(pacing.newestId, minOf(over, pacing.nextDraw() ?: over))
+            if (pacing.hasUndrawn && now() < over) return 0L
+        } else await(Long.MAX_VALUE, over)
+        if (pacing.usesPhaseLock) return 0L
+        val deadline = taken + period - latch(period)
+        val newerThan = when {
+            !pacing.hasUndrawn -> pacing.lastDrawnId
+            // After a stall each picture waits for the one before it, one refresh late for good: after a while, its successor replaces it
+            trimsBacklog(taken, period) -> pacing.newestId
+            else -> return 0L
+        }
+        if (now() >= deadline) return 0L
+        await(newerThan, deadline)
+        return if (pacing.newestId > newerThan) 0L else taken + period
+    }
+
+    /** Phase lock has its own deadline ([LinuxPhaseLock]). */
+    private fun latch(period: Long): Long = if (pacing.usesPhaseLock) StreamPacing.SLACK_NANOS else StreamPacing.latch(period)
+
+    /** Lowest latency: whether the pictures have come early enough for the refresh before theirs ([taken]) for [BACKLOG_NANOS] now. */
+    private fun trimsBacklog(taken: Long, period: Long): Boolean {
+        if (!pacing.drawsAtOnce || taken - pacing.newestAt < latch(period) + StreamPacing.SLACK_NANOS) {
+            lateSince = 0L
+            return false
+        }
+        val time = now()
+        if (lateSince == 0L) lateSince = time
+        if (time - lateSince < BACKLOG_NANOS) return false
+        lateSince = 0L
+        return true
     }
 
     /** The refresh the compositor shows a frame swapped at [swapped] in: the next vblank, else the next tick of the refresh clock. */
@@ -264,22 +350,19 @@ internal class PacedDraws<T : Any>(private val pacing: StreamPacing<T>) {
     /** The picture this draw shows, null before the first; [drawn] follows once the draw is over. */
     fun picture(): T? {
         if (!pacing.paced) return pacing.beginDraw(0L, 0L, 0L)
-        val now = System.nanoTime()
-        val measured = vblank?.takeIf { it.alive }
-        val period = measured?.periodNanos ?: periodNanos
-        val cutoff = now + StreamPacing.SLACK_NANOS - 1
-        val vblankPresent = measured?.nextAfter(cutoff)?.takeIf { it > 0 }
+        val time = now()
         // A clock that only guesses the refreshes' phase would hold pictures that never met
-        if (vblankPresent == null && pacing.drawsAtOnce) return pacing.beginDraw(now, 0L, 0L)
-        val present = vblankPresent
-            ?: (clockAnchor + (Math.floorDiv(cutoff - clockAnchor, period) + 1) * period)
-        val picture = pacing.beginDraw(now, present, period)
+        if (refresh == 0L && pacing.drawsAtOnce) return pacing.beginDraw(time, 0L, 0L)
+        val period = vblank?.takeIf { it.alive }?.periodNanos ?: periodNanos
+        val present = if (refresh > 0L) refresh else
+            clockAnchor + (Math.floorDiv(time + StreamPacing.SLACK_NANOS - 1 - clockAnchor, period) + 1) * period
+        val picture = pacing.beginDraw(time, present, period)
         if (!pacing.usesPhaseLock) return picture
         val waitUntil = pacing.phaseWaitDeadlineNs()
-        if (waitUntil <= now) return picture
+        if (waitUntil <= time) return picture
         // A predicted incoming frame can still make this refresh. Wait outside the pacing's lock so decoding can publish it
         pacing.awaitFrame(waitUntil)
-        return pacing.beginDraw(System.nanoTime(), present, period)
+        return pacing.beginDraw(now(), present, period)
     }
 
     /** The draw is over: when the window must draw again for a queued picture (System.nanoTime), null when none waits. */
@@ -289,15 +372,8 @@ internal class PacedDraws<T : Any>(private val pacing: StreamPacing<T>) {
         return pacing.nextDraw()
     }
 
-    companion object {
-        /**
-         * When a draw without a new picture may start at the latest, after a draw started at [lastStart]: [slack] before the end of
-         * the refresh after the one [lastStart] is in ([nextVBlankAfter], 0 when unknown), so a refresh with a draw gets no second
-         * one; else one [period] after [lastStart].
-         */
-        fun deadline(lastStart: Long, period: Long, slack: Long, nextVBlankAfter: (Long) -> Long): Long {
-            val vblank = nextVBlankAfter(lastStart)
-            return if (vblank > 0L) vblank + period - slack else lastStart + period
-        }
+    private companion object {
+        /** As long as the ordered modes keep a backlog ([RefreshFramePacing]). */
+        const val BACKLOG_NANOS = 500_000_000L
     }
 }

@@ -10,7 +10,7 @@ import com.sun.jna.Native
  * thread and swaps without waiting (WindowFramePacer), so that wait took two thirds of the thread's time, and the statistics or the
  * mouse then cost a frame. A stream's rate is the PC's: DELOS takes the variable out of its own process. gamescope's Vulkan layer reads
  * the limiter from the same file where gamescope has no gamescope_limiter protocol (3.16), so an HDR stream's MAILBOX pictures are not
- * turned into FIFO there either: [com.limelight.desktop.nativeapi.StreamPacing] keeps them one a refresh, as in the DELOS window.
+ * turned into FIFO there either: [com.limelight.desktop.nativeapi.PacedDraws] keeps them one a refresh, as in the DELOS window.
  */
 internal object GamescopeLimiter {
     const val VARIABLE = "GAMESCOPE_LIMITER_FILE"

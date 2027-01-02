@@ -59,7 +59,7 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
         PACE_BEGIN -> {
             if (!vblanks) {
                 vblanks = true
-                draws.readVBlanks(refreshHz)
+                draws.readVBlanks(DisplayVBlank.start(refreshHz))
             }
             val stepDue = stage?.stepDue(System.nanoTime()) == true
             draws.beforeDraw(stepDue)
