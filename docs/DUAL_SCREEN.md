@@ -868,7 +868,7 @@ With the companion planned for display 0 as a `Presentation`:
 
 | Attempt | Observed |
 |---|---|
-| The companion activity started on the other display, `FLAG_NOT_FOCUSABLE` only | the main panel stopped reacting and Android showed "Delos Debug isn't responding" |
+| The companion activity started on the other display, `FLAG_NOT_FOCUSABLE` only | the main panel stopped reacting and Android showed "DELOS DEBUG isn't responding" |
 | `moveTaskToFront` of the owner | nothing changes |
 | The owner started again with the flags of `CompanionSession.returnFocusToOwner` once the companion has resumed | `mTopFocusedDisplayId=0` and the shell's window focused with the companion resumed on the other display, keys reach the shell |
 | An injected tap on the companion | does not move the top focus back to its display |
