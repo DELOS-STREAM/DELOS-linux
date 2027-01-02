@@ -24,11 +24,16 @@ public:
     bool start();
     void stop();
     void cleanup();
+    /** The sound the server holds for the stream, the least since the last write (negative: unknown), and what it takes at once. */
+    struct Queue {
+        float queuedMs = -1;
+        float blockMs = 0;
+    };
     /**
-     * What may shorten a decoded packet [pcm] (interleaved, the stream's channels) before it plays: [queuedMs] is the least sound the
-     * sound server held since the last packet (negative: unknown), [ranDry] whether it ran out of sound since then. The playing thread's.
+     * What may shorten or lengthen a decoded packet [pcm] (interleaved, the stream's channels) before it plays: [queue] as it is then,
+     * [ranDry] whether the server ran out of sound since the last packet. The playing thread's.
      */
-    using BeforePlay = std::function<void(std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry)>;
+    using BeforePlay = std::function<void(std::vector<std::int16_t>& pcm, const Queue& queue, bool ranDry)>;
     /** Decodes and plays a packet; length 0 is a lost one, which Opus conceals. */
     void submit(const unsigned char* packet, int length, const BeforePlay& beforePlay = {});
     std::string backendName() const;
@@ -42,6 +47,8 @@ public:
     bool initializePcm(int sampleRate, int channels, const std::string& sinkMatch);
     /** Plays [frames] interleaved frames; [blocking] waits for room (as Android's AudioTrack write), else drops them. Whether written. */
     bool submitPcm(const std::int16_t* pcm, int frames, bool blocking);
+    /** What waits in front of the next [submitPcm]. */
+    Queue pcmQueue();
 
     /**
      * What playback did so far, for the stream's diagnostic log: the packets handed to [submit], those Opus refused, the sample frames

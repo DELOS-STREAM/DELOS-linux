@@ -40,6 +40,8 @@ class LinuxPsMediaTest {
             repeat(20) { assertTrue(output.play(frame, 480, blocking = true)) }
             // 200 ms of sound written into a 30 ms buffer: the writes waited for the device
             assertTrue((System.nanoTime() - started) / 1_000_000 >= 100)
+            val (queuedMs, blockMs) = output.queue()!!
+            assertTrue("$queuedMs ms wait, $blockMs ms at once", queuedMs in 1f..120f && blockMs in 1f..60f)
         }
     }
 }

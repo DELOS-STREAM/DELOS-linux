@@ -4,11 +4,17 @@ package com.limelight.desktop
 import com.limelight.desktop.input.PadEvent
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.input.ShellKeyMap
+import com.limelight.nvstream.input.ControllerPacket
+import com.limelight.nvstream.jni.MoonBridge
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class SdlControllerTest {
+    private val A = ControllerPacket.A_FLAG
+    private val B = ControllerPacket.B_FLAG
+    private val X = ControllerPacket.X_FLAG
+
     @Test fun nativeRecordsDecodeInOrder() {
         val records = intArrayOf(
             4, 7, 0x28de, 0x1205,
@@ -278,13 +284,17 @@ class SdlControllerTest {
     private class Packets : SdlController.PadSink {
         val masks = ArrayList<Int>()
         val buttons = ArrayList<Int>()
+        /** Player, LI_TOUCH_EVENT_* and finger. */
+        val touches = ArrayList<Triple<Int, Int, Int>>()
         override fun controllerInput(number: Int, activeMask: Int, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int,
                                      leftY: Int, rightX: Int, rightY: Int) {
             masks += activeMask
             this.buttons += buttons
         }
         override fun controllerArrival(number: Int, activeMask: Int, type: Int, buttons: Int, capabilities: Int) = Unit
-        override fun controllerTouch(number: Int, eventType: Int, pointerId: Int, x: Float, y: Float, pressure: Float) = Unit
+        override fun controllerTouch(number: Int, eventType: Int, pointerId: Int, x: Float, y: Float, pressure: Float) {
+            touches += Triple(number, eventType, pointerId)
+        }
         override fun controllerMotion(number: Int, type: Int, x: Float, y: Float, z: Float) = Unit
     }
 
@@ -431,6 +441,92 @@ class SdlControllerTest {
         SdlController.detachVirtualPad()
         SdlController.poll()
         assertEquals("the next takes over", 100, SdlController.gyroRate(second))
+    }
+
+    private fun hold(button: Int, down: Boolean = true) {
+        SdlController.setVirtualButton(button, down)
+        SdlController.poll()
+    }
+
+    /** With "Multiple controllers" off both pads are player 1, who holds what either holds, also once one of them is unplugged. */
+    @Test fun thePadsOfOnePlayerPlayTogether() = withStream(multiController = false) { packets ->
+        attachPad()
+        hold(ShellKeyMap.SDL_A)
+        attachPad()
+        hold(ShellKeyMap.SDL_B)
+        assertEquals(A or B, packets.buttons.last())
+        // The touch controls too
+        SdlController.setOscState(true, X, 0, 0, 0, 0, 0, 0)
+        assertEquals(A or B or X, packets.buttons.last())
+        SdlController.setOscState(false, 0, 0, 0, 0, 0, 0, 0)
+        hold(ShellKeyMap.SDL_B, down = false)
+        assertEquals(A, packets.buttons.last())
+        hold(ShellKeyMap.SDL_B)
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        assertEquals("the one that left held A", B, packets.buttons.last())
+        SdlController.setStreamingForwarding(false)
+        assertEquals("the stream's end lets go of all", 0, packets.buttons.last())
+    }
+
+    @Test fun aPadThatIsTheMouseLeavesWhatTheOtherHolds() = withStream(multiController = false) { packets ->
+        attachPad()
+        hold(ShellKeyMap.SDL_A)
+        val mouse = attachPad()
+        hold(ShellKeyMap.SDL_B)
+        SdlController.setMouseEmulation(mouse, true, 0)
+        SdlController.poll()
+        assertEquals("its own B goes, the other's A stays", A, packets.buttons.last())
+        hold(ShellKeyMap.SDL_B, down = false)
+        hold(ShellKeyMap.SDL_B)
+        assertEquals(A, packets.buttons.last())
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        assertEquals("only the mouse is left", 0, packets.buttons.last())
+    }
+
+    private val down = MoonBridge.LI_TOUCH_EVENT_DOWN.toInt()
+    private val up = MoonBridge.LI_TOUCH_EVENT_UP.toInt()
+
+    @Test fun aPadThatIsUnpluggedLiftsItsFingers() = withStream(multiController = false) { packets ->
+        val first = attachPad()
+        pressA()
+        val second = attachPad()
+        pressA()
+        for (finger in 0..1) SdlController.touchVirtualPad(first, 0, finger, .5f, .5f)
+        SdlController.touchVirtualPad(second, 0, 0, .5f, .5f)
+        packets.touches.clear()
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        assertEquals("finger 0 is the other pad's too", listOf(Triple(0, up, 1)), packets.touches)
+        packets.touches.clear()
+        SdlController.detachVirtualPad()
+        SdlController.poll()
+        assertEquals(listOf(Triple(0, up, 0)), packets.touches)
+    }
+
+    @Test fun aFingerLiftsAsTheMenuTakesThePads() = withStream { packets ->
+        val pad = attachPad()
+        pressA()
+        fun touch(type: Int) = SdlController.touchVirtualPad(pad, type, 0, .5f, .5f)
+        fun menu(open: Boolean) = SdlController.setStreamInput(held = open, controlsHeld = open, guide = false, guideInstance = -1)
+        touch(0)
+        menu(true)
+        SdlController.poll()
+        assertEquals(listOf(Triple(0, down, 0), Triple(0, up, 0)), packets.touches)
+        // What it does until it comes down anew is not the host's, also after the menu
+        touch(1)
+        menu(false)
+        touch(1)
+        touch(2)
+        assertEquals(2, packets.touches.size)
+        touch(0)
+        assertEquals(Triple(0, down, 0), packets.touches.last())
+        // Its lift comes before the poll that would lift it: once
+        menu(true)
+        touch(2)
+        SdlController.poll()
+        assertEquals(listOf(Triple(0, down, 0), Triple(0, up, 0)), packets.touches.drop(2))
     }
 
     @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {

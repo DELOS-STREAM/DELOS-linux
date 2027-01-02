@@ -75,9 +75,10 @@ jmethodID g_adaptive_triggers = nullptr;
 jmethodID g_controller_haptics = nullptr;
 // The one Java array every waveform haptics packet is copied into (cbControllerHaptics: the control receive thread only)
 jbyteArray g_haptics_pcm = nullptr;
-// The sound's catch-up after a stall (NativeConnectionListener.onAudioSetup and onAudioPacket), and the one Java array the decoded
-// packets are copied into (catchUpAudio: the core's audio thread only)
+// The sound that waits (NativeConnectionListener.onAudioSetup, onAudioArrived and onAudioPacket), and the one Java array the decoded
+// packets are copied into (adjustAudio: the core's audio thread only)
 jmethodID g_audio_setup = nullptr;
+jmethodID g_audio_arrived = nullptr;
 jmethodID g_audio_packet = nullptr;
 jshortArray g_audio_pcm = nullptr;
 jmethodID g_video_setup = nullptr;
@@ -102,7 +103,7 @@ std::mutex g_video_decoder_mutex;
 // Every stream's sound output. It has its own lock: one here, held while a packet waited for room, kept the UI thread waiting too when
 // it asked for the numbers (nativeAudioStats, DELOS-STREAM/DELOS-linux#57).
 LinuxAudioRenderer g_audio_renderer;
-// Audio packets left out because Moonlight's playout queue held more than 40 ms (cbAudioSubmit), for the diagnostic log
+// Audio packets left out because Moonlight's playout queue held too much (cbAudioSubmit), for the diagnostic log
 std::atomic<uint64_t> g_audio_queue_drops{0};
 FfmpegVideoSurface g_video_surface{};
 int g_video_format = 0;
@@ -1099,8 +1100,8 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     return result;
 }
 
-/** The stream's sound opened: the listener's catch-up starts anew (Android: AndroidAudioRenderer.setup). */
-void setUpCatchUp(int sampleRate, int channels) {
+/** The stream's sound opened: the listener's backlog starts anew (Android: AndroidAudioRenderer.setup). */
+void setUpBacklog(int sampleRate, int channels) {
     if (g_listener == nullptr || g_audio_setup == nullptr) return;
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
@@ -1108,12 +1109,22 @@ void setUpCatchUp(int sampleRate, int channels) {
     finishCallback(env);
 }
 
+/** Whether the packet with [pendingMs] of sound behind it in the core's queue plays (the shared AudioBacklog.takes). */
+bool takesAudio(int pendingMs) {
+    if (g_listener == nullptr || g_audio_arrived == nullptr) return true;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return true;
+    const jboolean takes = env->CallBooleanMethod(g_listener, g_audio_arrived, pendingMs);
+    if (env->ExceptionCheck()) { finishCallback(env); return true; }
+    return takes == JNI_TRUE;
+}
+
 /**
- * A decoded packet [pcm] before it plays, with [backlogMs] of sound waiting in front of it (negative: unknown): after a stall the
- * listener gives back a shorter one (the shared AudioCatchUp; Android: AndroidAudioRenderer.playDecodedAudio), or the same one with other
- * samples. Any failure leaves it as it is.
+ * A decoded packet [pcm] before it plays, with [backlogMs] of sound waiting in front of it (negative: unknown) at an output that takes
+ * [blockMs] at once: after a stall the listener gives back a shorter one, while hardly any sound waits a longer one (the shared
+ * AudioBacklog.play; Android: AndroidAudioRenderer.playDecodedAudio), or the same one with other samples. Any failure leaves it as it is.
  */
-void catchUpAudio(std::vector<std::int16_t>& pcm, float backlogMs, bool ranDry) {
+void adjustAudio(std::vector<std::int16_t>& pcm, float backlogMs, float blockMs, bool ranDry) {
     if (g_listener == nullptr || g_audio_packet == nullptr || pcm.empty()) return;
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
@@ -1128,12 +1139,12 @@ void catchUpAudio(std::vector<std::int16_t>& pcm, float backlogMs, bool ranDry) 
         if (g_audio_pcm == nullptr) return;
     }
     env->SetShortArrayRegion(g_audio_pcm, 0, size, pcm.data());
-    auto played = static_cast<jshortArray>(env->CallObjectMethod(g_listener, g_audio_packet, g_audio_pcm, backlogMs, ranDry ? JNI_TRUE : JNI_FALSE));
+    auto played = static_cast<jshortArray>(env->CallObjectMethod(g_listener, g_audio_packet, g_audio_pcm, backlogMs, blockMs, ranDry ? JNI_TRUE : JNI_FALSE));
     if (env->ExceptionCheck()) { finishCallback(env); return; }
     if (played == nullptr) return;
-    // The packet itself comes back while nothing is to catch up with, but quieter while a start's loader shows (LaunchFade)
+    // The packet itself comes back while enough sound waits and not too much, but quieter while a start's loader shows (LaunchFade)
     const jsize length = env->GetArrayLength(played);
-    if (length > 0 && length <= size) {
+    if (length > 0) {
         pcm.resize(static_cast<size_t>(length));
         env->GetShortArrayRegion(played, 0, length, pcm.data());
     }
@@ -1152,7 +1163,7 @@ int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, voi
     }
     std::fprintf(stderr, "[DELOS stream] Opus audio initialized: rate=%d channels=%d backend=%s\n",
                  opus->sampleRate, opus->channelCount, g_audio_renderer.backendName().c_str());
-    setUpCatchUp(opus->sampleRate, opus->channelCount);
+    setUpBacklog(opus->sampleRate, opus->channelCount);
     return 0;
 }
 void cbAudioStart() {
@@ -1168,16 +1179,16 @@ void cbAudioStop() { g_audio_renderer.stop(); }
 void cbAudioCleanup() { g_audio_renderer.cleanup(); }
 void cbAudioSubmit(char* data, int length) {
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
-    // Keep the playout queue bounded like Android's audio renderer.
+    // Keep the playout queue bounded like Android's audio renderer: 40 ms, more while the network pauses again and again
     const int pendingMs = LiGetPendingAudioDuration();
-    if (pendingMs > 40) {
+    if (!takesAudio(pendingMs)) {
         g_audio_queue_drops.fetch_add(1, std::memory_order_relaxed);
         return;
     }
     // The write blocks once the server's queue is full, so a backlog waits in that queue and in the core's
     g_audio_renderer.submit(reinterpret_cast<const unsigned char*>(data), length,
-        [pendingMs](std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry) {
-            catchUpAudio(pcm, queuedMs < 0 ? queuedMs : queuedMs + static_cast<float>(pendingMs), ranDry);
+        [pendingMs](std::vector<std::int16_t>& pcm, const LinuxAudioRenderer::Queue& queue, bool ranDry) {
+            adjustAudio(pcm, queue.queuedMs < 0 ? queue.queuedMs : queue.queuedMs + static_cast<float>(pendingMs), queue.blockMs, ranDry);
         });
 }
 
@@ -1235,7 +1246,9 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (g_controller_haptics == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_audio_setup = env->GetMethodID(listenerClass, "onAudioSetup", "(II)V");
     if (g_audio_setup == nullptr && env->ExceptionCheck()) env->ExceptionClear();
-    g_audio_packet = env->GetMethodID(listenerClass, "onAudioPacket", "([SFZ)[S");
+    g_audio_arrived = env->GetMethodID(listenerClass, "onAudioArrived", "(I)Z");
+    if (g_audio_arrived == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_audio_packet = env->GetMethodID(listenerClass, "onAudioPacket", "([SFFZ)[S");
     if (g_audio_packet == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJII)V");
     if (g_video_received == nullptr && env->ExceptionCheck()) env->ExceptionClear();
@@ -1379,12 +1392,13 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     // Two frames of waveform haptics for controller 1: left 0x0102 and right 0x0304, then left -1 and right 0x7fff
     const uint8_t haptics[]{0x02, 0x01, 0x04, 0x03, 0xff, 0xff, 0xff, 0x7f};
     cbControllerHaptics(1, 9, haptics, 2);
-    // A packet the listener may shorten, then what became of it
-    setUpCatchUp(48000, 2);
+    // A packet the listener shortens and then lengthens, and what became of it each time
+    setUpBacklog(48000, 2);
+    if (takesAudio(40) || !takesAudio(35)) return JNI_FALSE;
     std::vector<std::int16_t> sound{1, -1, 2, -2, 3, -3};
-    catchUpAudio(sound, 25.5f, false);
-    catchUpAudio(sound, -1.0f, true);
-    catchUpAudio(sound, 0.0f, false);
+    adjustAudio(sound, 25.5f, 5.0f, false);
+    adjustAudio(sound, -1.0f, 5.0f, true);
+    adjustAudio(sound, 0.0f, 5.0f, false);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
     presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709, false);
@@ -2063,7 +2077,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioChanne
 }
 
 // The audio side of the stream's diagnostic log (LinuxAudioRenderer::Stats): sample rate, channels, packets submitted, packets Opus
-// refused, sample frames written and dropped, packets left out by the 40 ms queue bound, and the loudest sample since the last call
+// refused, sample frames written and dropped, packets left out by the queue bound (AudioBacklog), and the loudest sample since the last call
 // (0: the PC sends silence), the sound server's underruns, the moves to another output, the losses of the output, the last one's reason,
 // the times it opened again and whether it is open. Null while no stream has sound. The UI thread asks.
 extern "C" JNIEXPORT jlongArray JNICALL
@@ -2191,6 +2205,18 @@ Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmPlay(JNIEnv* env, jo
     env->GetShortArrayRegion(pcm, 0, frames * channels, reinterpret_cast<jshort*>(samples.data()));
     if (env->ExceptionCheck()) { env->ExceptionClear(); return JNI_FALSE; }
     return renderer->submitPcm(samples.data(), frames, blocking == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
+}
+
+// What waits in front of the next nativePcmPlay: the sound the server holds and what it takes at once, in ms; null when unknown
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmQueue(JNIEnv* env, jobject, jlong handle) {
+    auto* renderer = reinterpret_cast<LinuxAudioRenderer*>(static_cast<intptr_t>(handle));
+    const auto queue = renderer == nullptr ? LinuxAudioRenderer::Queue{} : renderer->pcmQueue();
+    if (queue.queuedMs < 0) return nullptr;
+    const jfloat values[]{queue.queuedMs, queue.blockMs};
+    jfloatArray result = env->NewFloatArray(2);
+    if (result != nullptr) env->SetFloatArrayRegion(result, 0, 2, values);
+    return result;
 }
 
 // Discards what is queued and plays on (Android's AudioTrack pause, flush, play): DualSenseHaptics.clearSynthesized.

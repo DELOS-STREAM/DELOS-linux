@@ -124,6 +124,8 @@ object SdlController {
     internal fun attachVirtualPad(vendor: Int = 0, product: Int = 0): Int = if (initialized) nativeAttachVirtualPad(vendor, product) else -1
     internal fun gyroRate(instance: Int): Int = nativeGyroRate(instance)
     internal fun setVirtualButton(button: Int, down: Boolean) = nativeSetVirtualButton(button, down)
+    /** A finger on the made-up controller [instance]'s touchpad: [type] 0 down, 1 move, 2 up. */
+    internal fun touchVirtualPad(instance: Int, type: Int, finger: Int, x: Float, y: Float) = nativeTouchVirtualPad(instance, type, finger, x, y)
     internal fun detachVirtualPad() = nativeDetachVirtualPad()
 
     /**
@@ -486,6 +488,7 @@ object SdlController {
     private external fun nativeAttachVirtualPad(vendor: Int, product: Int): Int
     private external fun nativeGyroRate(instance: Int): Int
     private external fun nativeSetVirtualButton(button: Int, down: Boolean)
+    private external fun nativeTouchVirtualPad(instance: Int, type: Int, finger: Int, x: Float, y: Float)
     private external fun nativeDetachVirtualPad()
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
     private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean, batteryReport: Boolean)

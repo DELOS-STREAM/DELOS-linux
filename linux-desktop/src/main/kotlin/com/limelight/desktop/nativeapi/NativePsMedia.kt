@@ -34,12 +34,23 @@ object NativePsMedia {
         return if (handle == 0L) null else PcmOutput(handle, channels)
     }
 
-    /** An open PCM output ([openPcm]). One writing thread at a time; [close] waits for a write in progress. */
-    class PcmOutput internal constructor(private var handle: Long, private val channels: Int) : AutoCloseable {
+    /** What plays PCM ([PcmOutput]). */
+    interface PcmSink : AutoCloseable {
         /** Plays [frames] interleaved frames of [pcm]; [blocking] waits for room (AudioTrack's blocking write), else drops them. */
+        fun play(pcm: ShortArray, frames: Int, blocking: Boolean): Boolean
+
+        /** The sound that still waits to be played, the least since the last [play], and what the output takes at once, in ms; null when unknown. */
+        fun queue(): FloatArray?
+    }
+
+    /** An open PCM output ([openPcm]). One writing thread at a time; [close] waits for a write in progress. */
+    class PcmOutput internal constructor(private var handle: Long, private val channels: Int) : PcmSink {
         @Synchronized
-        fun play(pcm: ShortArray, frames: Int, blocking: Boolean): Boolean =
+        override fun play(pcm: ShortArray, frames: Int, blocking: Boolean): Boolean =
             handle != 0L && frames > 0 && nativePcmPlay(handle, pcm, frames, channels, blocking)
+
+        @Synchronized
+        override fun queue(): FloatArray? = if (handle != 0L) nativePcmQueue(handle) else null
 
         /** Discards the queued frames and plays on (AudioTrack's pause, flush and play). */
         @Synchronized
@@ -63,6 +74,7 @@ object NativePsMedia {
     private external fun nativeVideoStats(): LongArray?
     private external fun nativePcmOpen(sampleRate: Int, channels: Int, sinkMatch: String?): Long
     private external fun nativePcmPlay(handle: Long, pcm: ShortArray, frames: Int, channels: Int, blocking: Boolean): Boolean
+    private external fun nativePcmQueue(handle: Long): FloatArray?
     private external fun nativePcmFlush(handle: Long)
     private external fun nativePcmClose(handle: Long)
 }

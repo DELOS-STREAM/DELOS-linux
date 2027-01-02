@@ -32,6 +32,11 @@ gyroscope and touchpad until the next stream: player 1 is never taken away for i
 
 Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Start pressed alone always reaches the
 PC as it is, and so does Select/View while the PC runs an XBOX or Nintendo controller for the player, and a PlayStation pad's Create always.
+
+With "Multiple controllers" off all pads are player 1, as on Android: the PC gets the buttons of all of them and the touch controls together, of each stick
+axis and trigger the one further from rest. A pad that is unplugged, or is the mouse, takes only what it held itself. Its touchpad's fingers lift with it,
+and as the stream menu, the DELOS keyboard or another window takes the pads; one still down then is not sent until it comes down anew.
+
 In mouse emulation the PC sees the pad at rest (Home held is Task View there too); A and B are the left and
 right mouse buttons, the sticks move the mouse or scroll ("Analog stick for scrolling"), the D-pad scrolls a notch, X held moves a
 fixed amount and Y doubles it.

@@ -3,6 +3,8 @@ package com.limelight.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -241,6 +243,49 @@ val now = places.minOf { it.top }
                 onUi { controls!!.hide() }
                 window.close()
             }
+        }
+    }
+
+    /** How often the picture is told to draw again while [act] runs: what it draws from ([GeranosControls.bounds] reads the same count). */
+    private fun draws(act: () -> Unit): Int {
+        var times = 0
+        val observer = SnapshotStateObserver { it() }
+        onUi { observer.start(); observer.observeReads(Unit, { times++ }) { controls!!.bounds() }; Snapshot.sendApplyNotifications() }
+        times = 0
+        act()
+        onUi { Snapshot.sendApplyNotifications(); observer.stop(); observer.clear() }
+        return times
+    }
+
+    @Test fun onlyAChangeOfThePictureIsDrawn() {
+        val window = window(DECK, GeranosSettings(kind = GeranosKind.ACTION), PlatformSide.PC)
+        fun frames() = draws { repeat(10) { Thread.sleep(8); window.run(1) } }
+        fun touch(act: GeranosControls.() -> Unit) = draws { onUi { controls!!.act() } }
+        try {
+            window.run(30)
+            assertEquals("untouched", 0, frames())
+            val stick = Offset(20 * MM, DECK.height - 20 * MM)
+            assertEquals(1, touch { down(1, stick.x, stick.y) })
+            assertEquals("a resting thumb", 0, frames())
+            assertEquals(1, touch { move(1, stick.x + 6 * MM, stick.y) })
+            assertEquals("held to the side", 0, frames())
+            assertTrue("its state was sent: ${sent.last()}", sent.last()[1] > 0)
+            assertEquals(1, touch { up(1) })
+            val a = main(DECK)
+            val pressed = touch { down(2, a.x, a.y) } + frames() + frames()
+            assertEquals("the press alone", 1, pressed)
+            assertEquals(ControllerPacket.A_FLAG, sent.last()[0])
+            assertEquals("its release", 1, touch { up(2) } + frames())
+            sent.clear()
+            val free = Offset(DECK.width * .62f, DECK.height * .3f)
+            val turn = touch { down(3, free.x, free.y) } + (1..10).sumOf { step -> touch { move(3, free.x + step * MM, free.y) } + draws { Thread.sleep(8); window.run(1) } }
+            assertEquals("the camera is sent and not drawn", 0, turn)
+            assertTrue(sent.any { it[3] != 0 })
+            onUi { controls!!.release() }
+            val out = draws { onUi { controls!!.hide(animated = true) }; repeat(60) { window.draw(8_000_000) } }
+            assertTrue("drawn on their way out alone: $out", out in 11..59)
+        } finally {
+            window.close()
         }
     }
 

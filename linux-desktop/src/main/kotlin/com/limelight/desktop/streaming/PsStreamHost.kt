@@ -2,6 +2,7 @@
 package com.limelight.desktop.streaming
 
 import com.limelight.DelosStreamActivity
+import com.limelight.binding.audio.AudioCatchUp
 import com.limelight.binding.audio.LaunchFade
 import com.limelight.binding.video.ConsoleRate
 import com.limelight.binding.video.LaunchSource
@@ -150,10 +151,15 @@ internal class ConsoleVideoDecoder(
 
 /**
  * A console connection's audio renderer: its decoded PCM on the PulseAudio-protocol output. A blocking write, as Android's AudioTrack: the
- * stream's jitter buffer is paced by the device. Silent behind a start's loader, rising with its opening ([LaunchFade]).
+ * stream's jitter buffer is paced by the device. A packet is made a little longer while hardly any sound waits at the server
+ * ([AudioCatchUp.refill]); the rest of the backlog is the jitter buffer's. Silent behind a start's loader, rising with its opening
+ * ([LaunchFade]).
  */
-internal class ConsoleAudioOutput : AudioRenderer {
-    @Volatile private var output: NativePsMedia.PcmOutput? = null
+internal class ConsoleAudioOutput(
+    private val open: (sampleRate: Int, channels: Int) -> NativePsMedia.PcmSink? = { rate, channels -> NativePsMedia.openPcm(rate, channels) },
+) : AudioRenderer {
+    @Volatile private var output: NativePsMedia.PcmSink? = null
+    private var catchUp: AudioCatchUp? = null
     private var channels = 2
     private var rate = 48_000
     private val launchFade = LaunchFade()
@@ -164,7 +170,8 @@ internal class ConsoleAudioOutput : AudioRenderer {
     override fun setup(audioConfiguration: MoonBridge.AudioConfiguration, sampleRate: Int, samplesPerFrame: Int): Int {
         channels = audioConfiguration.channelCount
         rate = sampleRate
-        output = NativePsMedia.openPcm(sampleRate, channels)
+        catchUp = AudioCatchUp(AudioCatchUp.KEEP_MS, sampleRate, channels)
+        output = open(sampleRate, channels)
         if (output == null) DiagLog.e("PlayStation", "The sound output did not open") // l10n-ignore
         return if (output != null) 0 else -1
     }
@@ -174,8 +181,10 @@ internal class ConsoleAudioOutput : AudioRenderer {
 
     override fun playDecodedAudio(audioData: ShortArray) {
         val output = output ?: return
-        launchFade.apply(audioData, channels, rate, System.nanoTime())
-        output.play(audioData, audioData.size / channels, blocking = true)
+        val now = System.nanoTime()
+        val played = output.queue()?.let { (queuedMs, blockMs) -> catchUp?.refill(audioData, queuedMs, blockMs + 1, now / 1_000_000) } ?: audioData
+        launchFade.apply(played, channels, rate, now)
+        output.play(played, played.size / channels, blocking = true)
     }
 
     override fun cleanup() {

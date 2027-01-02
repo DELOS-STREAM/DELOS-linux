@@ -247,6 +247,12 @@ struct SelectKey {
     bool bumperKept = false;
 };
 
+// A finger on a pad's touchpad that the PC or the console has down, by its id there, at its last place.
+struct HostTouch {
+    uint32_t finger;
+    float x, y;
+};
+
 // One SDL game controller and what the PC knows of it (Android's ControllerHandler context of an input device).
 struct Pad {
     SDL_GameController* controller = nullptr;
@@ -305,6 +311,7 @@ struct Pad {
     bool touchpadClick = false;
     bool touchpadRightClick = false;
     int shellButtons = 0;
+    std::vector<HostTouch> touches;
     // Each trackpad's glide after a flick (as SDL numbers them), and the haptics: the wheel's units and the pointer's pixels since
     // their last tick, and when the last pulse was
     Glide glides[2];
@@ -508,21 +515,22 @@ int selectToHost(SelectKey& key, int buttons, bool playStation) {
 /** ControllerHandler.maxByMagnitude: of two axis values, the one further from rest. */
 template <typename T> T maxByMagnitude(T a, T b) { return std::abs(int(a)) >= std::abs(int(b)) ? a : b; }
 
-/**
- * [state] of controller [number] as the PC gets it: player 1's fused with the on-screen controls' (sendControllerInputPacket), its
- * buttons together and of each axis and trigger the one further from rest. Nothing of them while the stream menu or another window has the input.
- */
+/** Two sources of one player (ControllerHandler.sendPlayerState): the buttons of both, of each axis and trigger the one further from rest. */
+ControllerState fuse(const ControllerState& a, const ControllerState& b) {
+    return {a.buttons | b.buttons, std::max(a.leftTrigger, b.leftTrigger), std::max(a.rightTrigger, b.rightTrigger),
+        maxByMagnitude(a.leftX, b.leftX), maxByMagnitude(a.leftY, b.leftY), maxByMagnitude(a.rightX, b.rightX), maxByMagnitude(a.rightY, b.rightY)};
+}
+
+/** [state] of controller [number] as the PC gets it: player 1's with the on-screen controls', unless the stream menu or another window has the input. */
 ControllerState withOnScreenControls(short number, const ControllerState& state) {
-    if (!oscOn || number != 0 || oscHeld) return state;
-    ControllerState fused = state;
-    fused.buttons |= oscState.buttons;
-    fused.leftTrigger = std::max(state.leftTrigger, oscState.leftTrigger);
-    fused.rightTrigger = std::max(state.rightTrigger, oscState.rightTrigger);
-    fused.leftX = maxByMagnitude(state.leftX, oscState.leftX);
-    fused.leftY = maxByMagnitude(state.leftY, oscState.leftY);
-    fused.rightX = maxByMagnitude(state.rightX, oscState.rightX);
-    fused.rightY = maxByMagnitude(state.rightY, oscState.rightY);
-    return fused;
+    return !oscOn || number != 0 || oscHeld ? state : fuse(state, oscState);
+}
+
+/** All that the pads of player [number] hold as the PC was last to hear of each ([Pad.previous]); one that is the mouse holds nothing. */
+ControllerState heldByPads(short number) {
+    ControllerState held{};
+    for (const Pad& pad : pads) if (pad.announced && pad.previousValid && pad.number == number) held = fuse(held, pad.previous);
+    return held;
 }
 
 /** ControllerHandler.getAttachedControllerMask: a bit for each of [count] pads, from player 1. */
@@ -1433,8 +1441,9 @@ void releaseEmulatedMouse(Pad& pad) {
     pad.mouseLastButtons = 0;
 }
 
-int sendControllerState(short number, const ControllerState& own) {
-    const ControllerState state = withOnScreenControls(number, own);
+/** Player [number]'s state goes out: of all his pads and the on-screen controls together. */
+int sendPlayerState(short number) {
+    const ControllerState state = withOnScreenControls(number, heldByPads(number));
     const uint16_t activeMask = activeControllerMask();
     keepPlayers(number, activeMask);
     ++forwardedControllerEvents;
@@ -1449,6 +1458,21 @@ int sendControllerState(short number, const ControllerState& own) {
             state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
     }
     return lastInputReturnCode;
+}
+
+/**
+ * Lifts the touchpad fingers of [pad], which goes or whose input goes elsewhere (ControllerHandler.releaseTouches). One that another pad of the
+ * same player holds too stays that pad's.
+ */
+void releaseTouches(Pad& pad) {
+    for (const HostTouch& touch : pad.touches) {
+        const bool held = std::any_of(pads.begin(), pads.end(), [&](const Pad& other) {
+            return &other != &pad && other.number == pad.number && std::any_of(other.touches.begin(), other.touches.end(),
+                [&](const HostTouch& its) { return its.finger == touch.finger; });
+        });
+        if (!held) padTouch(static_cast<uint8_t>(pad.number), LI_TOUCH_EVENT_UP, touch.finger, touch.x, touch.y, 0);
+    }
+    pad.touches.clear();
 }
 
 void recordCapturedState(const Pad& pad, const ControllerState& state) {
@@ -1530,6 +1554,7 @@ void announce(Pad& pad) {
  */
 void forwardPads() {
     for (Pad& pad : pads) {
+        if (streamHeld) releaseTouches(pad);
         if (!SDL_GameControllerGetAttached(pad.controller)) continue;
         ControllerState own = readController(inputOf(pad));
         // A console's DualSense touchpad: a press of either trackpad of a pad with two is its click (pressTrackpads)
@@ -1572,27 +1597,27 @@ void forwardPads() {
             // The Guide before the other button, in a packet of its own
             const ControllerState guide = forwardedState(first, pad);
             recordCapturedState(pad, guide);
-            sendControllerState(pad.number, guide);
             pad.previous = guide;
             pad.previousValid = true;
+            sendPlayerState(pad.number);
         }
         if (shareIsScreenshot(pad)) own.buttons &= ~static_cast<int>(MISC_FLAG);
         ControllerState current = forwardedState(own, pad);
         if (pad.mouseEmulation) {
-            // The PC gets a mouse instead and sees the pad at rest (ControllerHandler.sendControllerInputPacket)
+            // The PC gets a mouse instead and sees the pad at rest (ControllerHandler.sendState)
             if (streamHeld) releaseEmulatedMouse(pad);
             else emulateMouse(pad, own);
             current = ControllerState{};
         }
         if (pad.previousValid && current == pad.previous) continue;
         recordCapturedState(pad, current);
-        sendControllerState(pad.number, current);
+        pad.previous = current;
+        pad.previousValid = true;
+        sendPlayerState(pad.number);
         if (inputTiming && padEventStamped && inputTimings.size() < INPUT_TIMINGS_MAX) {
             inputTimings.push_back(static_cast<jint>(std::chrono::duration_cast<std::chrono::microseconds>(padsReadGap).count()));
             inputTimings.push_back(static_cast<jint>((SDL_GetTicks() - padEventStamp) * 1000));
         }
-        pad.previous = current;
-        pad.previousValid = true;
     }
     padEventStamped = false;
 }
@@ -1622,7 +1647,11 @@ void shellPointerButtons() {
 /** Every pad the PC knows goes to rest (the stream ends). */
 void releaseForwardedPads() {
     for (Pad& pad : pads) {
-        if (pad.announced && pad.previousValid) sendControllerState(pad.number, ControllerState{});
+        releaseTouches(pad);
+        pad.previous = ControllerState{};
+    }
+    for (Pad& pad : pads) {
+        if (pad.announced && pad.previousValid) sendPlayerState(pad.number);
         pad.previousValid = false;
     }
 }
@@ -1661,13 +1690,14 @@ void closeController(SDL_JoystickID which) {
     }
     for (auto it = pads.begin(); it != pads.end();) {
         if (it->instance == which) {
-            // ControllerHandler.releaseControllerNumber: the number is freed first, then the pad's rest goes with the new mask,
-            // so the PC removes the pad
+            // ControllerHandler.release: the number is freed first, then what its player holds without the pad goes with the new mask,
+            // so the PC removes one who has nothing else to play with
             releaseControllerNumber(*it);
             if (streamForwarding && it->announced) {
-                const ControllerState released{};
-                recordCapturedState(*it, released);
-                sendControllerState(it->number, released);
+                releaseTouches(*it);
+                recordCapturedState(*it, ControllerState{});
+                it->previousValid = false;
+                sendPlayerState(it->number);
             }
             if (guideInstance == which) guideInstance = -1;
             if (it->mouseEmulation) releaseEmulatedMouse(*it);
@@ -1816,7 +1846,8 @@ void glideTrackpads(Uint32 now) {
  * [trackpadUse] has it: a touch contact for the pad's own touchpad (its number, so only once it is announced), the PC's mouse moved
  * by the first finger down, or the PC's wheel (the Deck's left trackpad, scrolling naturally: the content follows the finger) turned
  * by its flywheel (trackpadReport). A touch never clicks; the wheel ticks each notch, the pointer every so many pixels. While the
- * stream menu holds the pads nothing goes out, but the followed fingers still come and go. Without a stream the shell's pointer
+ * stream menu holds the pads nothing goes out but the lift of a finger the host has down (the others lift with the next poll, releaseTouches,
+ * and are the host's again once they come down anew), but the followed fingers still come and go. Without a stream the shell's pointer
  * (shellPointer) takes the mouse and wheel instead. A finger's pressure presses the first two trackpads of a pad with two
  * (trackpadPressDown; pressTrackpads makes the click of it), whatever they drive.
  */
@@ -1832,10 +1863,18 @@ void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
         const TrackpadUse use = trackpadUse(pad.touchpads, touch.touchpad, !shell && padSink != nullptr, pad.touchpadAnnounced);
         if (use == TRACKPAD_UNUSED) return;
         if (use == TRACKPAD_TOUCHES) {
-            if (shell || !pad.announced || streamHeld) return;
+            if (shell || !pad.announced) return;
             const uint8_t kind = type == SDL_CONTROLLERTOUCHPADDOWN ? LI_TOUCH_EVENT_DOWN
                 : type == SDL_CONTROLLERTOUCHPADUP ? LI_TOUCH_EVENT_UP : LI_TOUCH_EVENT_MOVE;
+            if (streamHeld && kind != LI_TOUCH_EVENT_UP) return;
             const TouchContact contact = touchContact(pad.touchpads, touch.touchpad, touch.finger, touch.x);
+            auto known = std::find_if(pad.touches.begin(), pad.touches.end(), [&](const HostTouch& its) { return its.finger == contact.finger; });
+            if (known == pad.touches.end()) {
+                if (kind != LI_TOUCH_EVENT_DOWN) return;
+                known = pad.touches.insert(known, HostTouch{});
+            }
+            *known = {contact.finger, contact.x, touch.y};
+            if (kind == LI_TOUCH_EVENT_UP) pad.touches.erase(known);
             padTouch(static_cast<uint8_t>(pad.number), kind, contact.finger, contact.x, touch.y, touch.pressure);
             return;
         }
@@ -2088,6 +2127,23 @@ Java_com_limelight_desktop_input_SdlController_nativeSetVirtualButton(JNIEnv*, j
 #if SDL_VERSION_ATLEAST(2, 0, 14)
     std::lock_guard<std::mutex> guard(sdlMutex);
     if (!virtualPads.empty()) SDL_JoystickSetVirtualButton(virtualPads.back(), button, down == JNI_TRUE ? 1 : 0);
+#endif
+}
+
+// A finger on the one touchpad of the made-up controller [instance], which SDL's have none of: [type] 0 down, 1 move, 2 up
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeTouchVirtualPad(JNIEnv*, jobject, jint instance, jint type, jint finger, jfloat x, jfloat y) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (Pad& pad : pads) if (pad.instance == static_cast<SDL_JoystickID>(instance)) pad.touchpads = 1;
+    SDL_ControllerTouchpadEvent touch{};
+    touch.type = type == 0 ? SDL_CONTROLLERTOUCHPADDOWN : type == 1 ? SDL_CONTROLLERTOUCHPADMOTION : SDL_CONTROLLERTOUCHPADUP;
+    touch.timestamp = SDL_GetTicks();
+    touch.which = static_cast<SDL_JoystickID>(instance);
+    touch.finger = finger;
+    touch.x = x;
+    touch.y = y;
+    handleTouchpad(touch, touch.type);
 #endif
 }
 
@@ -2391,7 +2447,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetTouchControls(JNIEnv*, j
 }
 
 // The on-screen controls' state (ControllerHandler.reportOscState): [on] while they show, then player 1 is sent at once with them,
-// fused with the pad that is player 1 (its last state), as the pads' own changes are from now on.
+// fused with the pads that are player 1 (their last states), as the pads' own changes are from now on.
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobject, jboolean on, jint buttons, jint leftTrigger,
                                                                 jint rightTrigger, jint leftX, jint leftY, jint rightX, jint rightY) {
@@ -2407,15 +2463,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobjec
         oscSelect = SelectKey{};
         keepPlayerOne(wasOn);
     }
-    if (!streamForwarding || (!wasOn && !oscOn)) return;
-    ControllerState player1{};
-    for (const Pad& pad : pads) {
-        if (pad.assigned && pad.number == 0 && pad.announced && pad.previousValid) {
-            player1 = pad.previous;
-            break;
-        }
-    }
-    sendControllerState(0, player1);
+    if (streamForwarding && (wasOn || oscOn)) sendPlayerState(0);
 }
 
 // A PlayStation stream's pads ([sink]: SdlController.PadSink) instead of moonlight-common-c's, or the PC's again (null).

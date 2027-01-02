@@ -418,8 +418,8 @@ void lostPacket(int samplesPerFrame) {
            length + "the packet behind it plays");
 }
 
-// What shortens a packet after a stall hears how much sound waits and whether it ran out, and the shorter packet is what plays
-void shortenedPackets() {
+// What changes a packet's length hears how much sound waits, what the server takes at once and whether it ran out, and its packet plays
+void adjustedPackets() {
     LinuxAudioRenderer renderer;
     open(renderer);
     const auto asked = std::chrono::steady_clock::now();
@@ -428,8 +428,9 @@ void shortenedPackets() {
     const auto before = renderer.takeStats().framesWritten;
     std::vector<float> queued;
     std::vector<bool> dry;
-    const auto shorten = [&](std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry) {
-        queued.push_back(queuedMs);
+    const auto shorten = [&](std::vector<std::int16_t>& pcm, const LinuxAudioRenderer::Queue& queue, bool ranDry) {
+        queued.push_back(queue.queuedMs);
+        expect(queue.blockMs == 5, "what the server takes at once is known");
         dry.push_back(ranDry);
         pcm.resize(144 * 2); // 3 ms of the packet's 5
     };
@@ -439,6 +440,11 @@ void shortenedPackets() {
     expect(queued == std::vector<float>({0, 3, 6}), "the sound waiting in the server's queue is known");
     expect(dry == std::vector<bool>({true, false, false}), "sound that ran out is told once");
     expect(renderer.takeStats().framesWritten == before + 3 * 144, "the shortened packets play");
+    timed("a longer packet", 2s, [&] {
+        renderer.submit(kPacket.data(), static_cast<int>(kPacket.size()),
+                        [](std::vector<std::int16_t>& pcm, const LinuxAudioRenderer::Queue&, bool) { pcm.resize(480 * 2); });
+    });
+    expect(renderer.takeStats().framesWritten == before + 3 * 144 + 480, "a longer packet plays whole");
 }
 
 // A DualSense's own output is not opened again: the controller may be gone, and its owner opens the next one
@@ -449,6 +455,9 @@ void namedDevice() {
     expect(renderer.initializePcm(48000, 4, "DualSense") && renderer.start(), "a named device opens");
     const std::vector<std::int16_t> frame(240 * 4);
     expect(renderer.submitPcm(frame.data(), 240, false), "a named device plays");
+    expect(renderer.pcmQueue().queuedMs < 0, "no sound waits that is not played yet");
+    for (int i = 0; i < 3; ++i) renderer.submitPcm(frame.data(), 240, true);
+    expect(renderer.pcmQueue().queuedMs >= 0 && renderer.pcmQueue().blockMs == 5, "once it plays, what waits is known");
     const int connections = server.connections;
     server.dropsClients = true;
     std::this_thread::sleep_for(20ms);
@@ -463,7 +472,7 @@ int main() {
     endDuringWait();
     lostPacket(240);
     lostPacket(480);
-    shortenedPackets();
+    adjustedPackets();
     namedDevice();
     std::printf("[audio output smoke] %s\n", failures == 0 ? "PASSED" : "FAILED");
     return failures == 0 ? 0 : 1;

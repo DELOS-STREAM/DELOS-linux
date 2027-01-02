@@ -57,6 +57,8 @@ struct LinuxAudioRenderer::Impl {
     /** [underruns] as the last packet saw them. The playing thread's. */
     std::uint64_t underrunsSeen = 0;
     std::atomic<std::uint64_t> deviceMoves{0};
+    // Written to the open output so far, in bytes: it plays once the server's prebuf is there (queueOf)
+    size_t writtenBytes = 0;
     std::atomic<std::uint64_t> losses{0};
     std::atomic<std::uint64_t> reopens{0};
     std::atomic<int> lossReason{0};
@@ -239,6 +241,7 @@ void roomTimerFired(pa_mainloop_api*, pa_time_event*, const timeval*, void* user
  */
 bool openPlayback(LinuxAudioRenderer::Impl* impl, pa_usec_t replyTimeoutUsec) {
     impl->replyTimeoutUsec = replyTimeoutUsec;
+    impl->writtenBytes = 0;
     const std::string& sinkMatch = impl->sinkMatch;
     int channels = impl->sourceChannels;
     impl->channels = channels;
@@ -386,19 +389,24 @@ bool outputReady(LinuxAudioRenderer::Impl* impl) {
 }
 
 /**
- * The sound the server holds for the stream, in milliseconds (negative: unknown). Between two writes it only falls, so just before a
- * write it is the least since the last one, as Android's takeLowestAAudio. The caller holds the renderer's lifecycle lock and an output
- * that is ready.
+ * The sound the server holds for the stream. Between two writes it only falls, so just before a write it is the least since the last
+ * one, as Android's takeLowestAAudio; unknown until the first sound plays, for the queue is only filling then. The server asks for more
+ * in steps of minreq, its block. The caller holds the renderer's lifecycle
+ * lock and an output that is ready.
  */
-float queuedMs(LinuxAudioRenderer::Impl* impl) {
+LinuxAudioRenderer::Queue queueOf(LinuxAudioRenderer::Impl* impl) {
     pa_threaded_mainloop_lock(impl->mainloop);
     const size_t writable = pa_stream_writable_size(impl->stream);
     const pa_buffer_attr* granted = pa_stream_get_buffer_attr(impl->stream);
     const size_t target = granted == nullptr ? 0 : granted->tlength;
+    // A block that fills most of the queue could never wait in it beside the next one
+    const size_t block = granted == nullptr ? 0 : std::min<size_t>(granted->minreq, target / 2);
+    const bool plays = granted != nullptr && impl->writtenBytes >= granted->prebuf;
     pa_threaded_mainloop_unlock(impl->mainloop);
-    if (writable == static_cast<size_t>(-1) || target == 0) return -1.0f;
+    if (writable == static_cast<size_t>(-1) || target == 0 || !plays) return {};
     const size_t queued = target - std::min(writable, target);
-    return static_cast<float>(queued) * 1000.0f / static_cast<float>(impl->sampleRate * impl->channels * static_cast<int>(sizeof(std::int16_t)));
+    const float bytesPerMs = static_cast<float>(impl->sampleRate * impl->channels * static_cast<int>(sizeof(std::int16_t))) / 1000.0f;
+    return {static_cast<float>(queued) / bytesPerMs, static_cast<float>(block) / bytesPerMs};
 }
 
 /**
@@ -423,7 +431,10 @@ bool writePlayback(LinuxAudioRenderer::Impl* impl, const std::int16_t* pcm, int 
         pa_threaded_mainloop_wait(impl->mainloop);
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
-    if (written) impl->refusedSince.reset();
+    if (written) {
+        impl->refusedSince.reset();
+        impl->writtenBytes += bytes;
+    }
     else if (blocking && !impl->refusedSince) impl->refusedSince = std::chrono::steady_clock::now();
     return written;
 }
@@ -529,7 +540,7 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length, const B
     if (outputReady(impl.get())) {
         if (beforePlay) {
             const std::uint64_t underruns = impl->underruns.load(std::memory_order_relaxed);
-            beforePlay(pcm, queuedMs(impl.get()), underruns != impl->underrunsSeen);
+            beforePlay(pcm, queueOf(impl.get()), underruns != impl->underrunsSeen);
             impl->underrunsSeen = underruns;
             frames = static_cast<int>(pcm.size()) / impl->sourceChannels;
         }
@@ -540,7 +551,7 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length, const B
             out = impl->folded.data();
         }
         // Waits for room as Android's AudioTrack write blocks (AndroidAudioRenderer.playDecodedAudio): the server's queue stays full
-        // and the backlog waits in the stream core's queue, which cbAudioSubmit bounds at 40 ms as Android does. Dropping a packet
+        // and the backlog waits in the stream core's queue, which cbAudioSubmit bounds as Android does (AudioBacklog). Dropping a packet
         // whenever the queue was full cut the sound in a steady pattern.
         written = writePlayback(impl.get(), out, frames, true);
     }
@@ -572,6 +583,11 @@ bool LinuxAudioRenderer::submitPcm(const std::int16_t* pcm, int frames, bool blo
     if (!impl->started || impl->decoder != nullptr || !outputReady(impl.get())) return false;
     // Blocking, the caller's playback loop is paced by the device; what finds no room in time is dropped rather than stall the caller
     return writePlayback(impl.get(), pcm, frames, blocking);
+}
+
+LinuxAudioRenderer::Queue LinuxAudioRenderer::pcmQueue() {
+    std::lock_guard<std::mutex> guard(impl->submitMutex);
+    return impl->started && impl->open && !impl->streamFailed ? queueOf(impl.get()) : Queue{};
 }
 
 std::string LinuxAudioRenderer::backendName() const {

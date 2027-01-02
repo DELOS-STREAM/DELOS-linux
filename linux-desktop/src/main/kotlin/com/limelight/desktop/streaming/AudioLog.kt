@@ -5,7 +5,7 @@ import com.limelight.desktop.nativeapi.NativeMoonlightConnection.AudioStats
 
 /**
  * The stream's audio line in the diagnostic log, once per A/B sample (5 s): the format, then what changed since the last line (the
- * packets from the PC, the sample frames written to the sound server and dropped, the packets the 40 ms queue bound left out, those
+ * packets from the PC, the sample frames written to the sound server and dropped, the packets the queue bound (AudioBacklog) left out, those
  * Opus refused) and the loudest sample. Tells a silent PC (packets, peak 0) from packets that never come or never play, and says when
  * the sound server moved the stream to another output, when the output was lost and why, and when DELOS opened it again.
  */
